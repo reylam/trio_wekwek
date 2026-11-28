@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DinasTopHeader } from '@/components/layout/DinasLayout';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import {
   ENFORCEMENT_ACTION_LABELS,
   formatWibDateTime,
@@ -63,7 +64,7 @@ export default function ValidationListPage() {
   })();
 
   const reportsQuery = useQuery({
-    queryKey: ['dinas', 'reports', 'list', user?.region.id, activeTab, appliedSearch, page],
+    queryKey: ['dinas', 'reports', 'list', getUserScopeKey(user), activeTab, appliedSearch, page],
     queryFn: () => dinasReportApi.list(queryParams),
     placeholderData: (prev) => prev,
   });

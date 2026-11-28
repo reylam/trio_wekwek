@@ -27,7 +27,9 @@ import {
 } from 'lucide-react';
 import { DinasTopHeader } from '@/components/layout/DinasLayout';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { computeHotspotRadius, escapeHtml, formatKpiSla } from '@/lib/dinasHelpers';
+import { CAPACITY_STATUS_META } from '@/lib/formatters';
 import { dinasAnalyticsApi } from '@/services/dinasApi';
 import { cn } from '@/lib/utils';
 
@@ -80,7 +82,7 @@ export default function DinasDashboardPage() {
   const siteLayerRef = useRef<L.LayerGroup | null>(null);
 
   const analyticsQuery = useQuery({
-    queryKey: ['dinas', 'analytics', user?.region.id],
+    queryKey: ['dinas', 'analytics', getUserScopeKey(user)],
     queryFn: () => dinasAnalyticsApi.getAnalytics(),
     staleTime: 30_000,
   });
@@ -174,6 +176,7 @@ export default function DinasDashboardPage() {
     if (showSites) {
       const siteIcon = createRelocationSitePinIcon();
       for (const site of data.planningMap.relocationSites) {
+        const statusMeta = CAPACITY_STATUS_META[site.capacityStatus];
         const facilitiesHtml = site.facilities
           .slice(0, 4)
           .map(
@@ -184,10 +187,11 @@ export default function DinasDashboardPage() {
 
         const marker = L.marker([site.lat, site.lng], { icon: siteIcon }).addTo(siteLayer);
         marker.bindPopup(
-          `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:210px;">
-            <p style="margin:0;font-size:11px;font-weight:700;color:#059669;">LOKASI BINAAN RESMI</p>
+          `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:225px;">
+            <p style="margin:0;font-size:11px;font-weight:700;color:#059669;">LOKASI BINAAN RESMI • ${escapeHtml(statusMeta.label.toUpperCase())}</p>
             <p style="margin:4px 0 0;font-size:13px;font-weight:700;color:#043FA5;">${escapeHtml(site.name)}</p>
-            <p style="margin:3px 0 6px;font-size:11px;color:#475569;">${escapeHtml(site.address)}</p>
+            <p style="margin:3px 0 5px;font-size:11px;color:#475569;">${escapeHtml(site.address)}</p>
+            <p style="margin:0 0 6px;font-size:11px;color:#0F172A;"><strong>Kapasitas:</strong> ${site.occupiedCapacity}/${site.maxCapacity} terisi • Sisa efektif ${site.effectiveAvailableCapacity} slot</p>
             <div>${facilitiesHtml}</div>
           </div>`,
         );
@@ -312,6 +316,195 @@ export default function DinasDashboardPage() {
                 Penetapan Lokasi Binaan telah diterbitkan
               </p>
             </div>
+          </section>
+
+          {/* Ringkasan Kapasitas Lokasi Binaan Kota */}
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Kapasitas Lokasi Binaan Kota ({data.capacityOverview.totalSites} Lokasi)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Kontrol okupansi slot, alokasi pending validasi, dan peringatan lokasi penuh
+                </p>
+              </div>
+              <Link
+                to="/dinas/lokasi-binaan"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-[#E9F1FD] px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                <span>Kelola Kapasitas Lokasi</span>
+              </Link>
+            </div>
+
+            {(() => {
+              const cap = data.capacityOverview;
+              const utilization =
+                cap.totalMaxCapacity > 0
+                  ? Math.min(100, Math.round((cap.totalOccupiedCapacity / cap.totalMaxCapacity) * 100))
+                  : 0;
+              return (
+                <>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Total Kapasitas
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-extrabold text-slate-900">
+                        {cap.totalMaxCapacity}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Slot Terisi
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-extrabold text-primary">
+                        {cap.totalOccupiedCapacity}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Pending Validasi
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-extrabold text-amber-700">
+                        {cap.totalPendingCapacity}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Sisa Tersedia
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-extrabold text-emerald-700">
+                        {cap.totalAvailableCapacity}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Hampir / Penuh
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-extrabold text-red-700">
+                        {cap.nearFullSitesCount} / {cap.fullSitesCount}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Split / Belum Muat
+                      </p>
+                      <p className="mt-1 font-mono text-xl font-extrabold text-slate-900">
+                        {cap.splitRelocationReportsCount} / {cap.unaccommodatedPklTotal}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600">
+                        Okupansi Keseluruhan Lokasi Binaan
+                      </span>
+                      <span className="font-mono font-bold text-primary">
+                        {utilization}% ({cap.totalOccupiedCapacity}/{cap.totalMaxCapacity} slot)
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all',
+                          utilization >= 100
+                            ? 'bg-red-500'
+                            : utilization >= 80
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500',
+                        )}
+                        style={{ width: `${utilization}%` }}
+                      />
+                    </div>
+                    {cap.unaccommodatedPklTotal > 0 && (
+                      <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                        Perhatian: terdapat {cap.unaccommodatedPklTotal} PKL belum tertampung
+                        karena kapasitas penuh. Pertimbangkan penambahan slot atau lokasi
+                        binaan baru.
+                      </p>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </section>
+
+          {/* Monitoring Kinerja Regu Patroli Satpol PP */}
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Monitoring Kinerja Regu Patroli Satpol PP
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Evaluasi beban laporan, kecepatan SLA, dan tingkat revisi per tim kecamatan
+                </p>
+              </div>
+              <span className="rounded-full bg-canvas px-3 py-1 font-mono text-[11px] font-semibold text-primary">
+                {data.teamPerformance.length} Regu Aktif
+              </span>
+            </div>
+
+            {data.teamPerformance.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-canvas/60 px-6 py-8 text-center text-xs text-slate-500">
+                Belum ada data regu patroli kecamatan yang tercatat untuk kota ini.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                      <th className="py-2.5 pr-4">Regu &amp; Wilayah Kecamatan</th>
+                      <th className="px-3 py-2.5 text-right">Total</th>
+                      <th className="px-3 py-2.5 text-right">Perlu Tindak</th>
+                      <th className="px-3 py-2.5 text-right">Menunggu Validasi</th>
+                      <th className="px-3 py-2.5 text-right">Revisi</th>
+                      <th className="px-3 py-2.5 text-right">Tervalidasi</th>
+                      <th className="px-3 py-2.5 text-right">Rata-Rata SLA</th>
+                      <th className="pl-3 py-2.5 text-right">Tingkat Revisi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.teamPerformance.map((team) => (
+                      <tr key={team.teamId} className="hover:bg-canvas/50">
+                        <td className="py-3 pr-4">
+                          <p className="font-bold text-slate-900">{team.teamName}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {team.assignedDistricts.length > 0
+                              ? team.assignedDistricts.join(', ')
+                              : 'Lintas Kecamatan'}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-bold text-slate-900">
+                          {team.totalReports}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-red-700">
+                          {team.needActionCount}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-primary">
+                          {team.pendingValidationCount}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-amber-700">
+                          {team.needsRevisionCount}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-emerald-700">
+                          {team.validatedCount}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-700">
+                          {formatKpiSla(team.avgResponseSlaMinutes)}
+                        </td>
+                        <td className="pl-3 py-3 text-right font-mono font-semibold text-slate-700">
+                          {team.revisionRatePercent}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           {/* 2 Grafik Recharts */}

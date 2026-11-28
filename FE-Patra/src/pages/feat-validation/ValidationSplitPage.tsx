@@ -20,20 +20,26 @@ import {
 import { DinasTopHeader } from '@/components/layout/DinasLayout';
 import PhotoLightboxModal from '@/components/ui/PhotoLightboxModal';
 import { useToast } from '@/components/ui/Toast';
+import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/apiClient';
+import { extractCapacityReplan, getUserScopeKey } from '@/lib/capacityHelpers';
 import { validateRevisionReason } from '@/lib/dinasHelpers';
 import {
   AUDIT_ACTION_LABELS,
+  CAPACITY_STATUS_META,
   ENFORCEMENT_ACTION_LABELS,
   formatSlaDuration,
   formatWibDateTime,
+  RELOCATION_MATCH_META,
   REPORT_STATUS_META,
 } from '@/lib/formatters';
 import { dinasReportApi } from '@/services/dinasApi';
 import { cn } from '@/lib/utils';
+import type { RelocationAllocationInput, RelocationReplanSuggestion } from '@/types';
 
 export default function ValidationSplitPage() {
   const { reportId } = useParams<{ reportId: string }>();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -42,6 +48,10 @@ export default function ValidationSplitPage() {
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
   const [revisionReason, setRevisionReason] = useState('');
   const [revisionError, setRevisionError] = useState<string | null>(null);
+  const [replanModal, setReplanModal] = useState<{
+    mode: 'APPROVE' | 'ASSIGN';
+    suggestion: RelocationReplanSuggestion;
+  } | null>(null);
   const [pdfActionLoading, setPdfActionLoading] = useState<'download' | 'inline' | null>(
     null,
   );
@@ -50,18 +60,23 @@ export default function ValidationSplitPage() {
   );
 
   const reportQuery = useQuery({
-    queryKey: ['dinas', 'reports', 'detail', reportId],
+    queryKey: ['dinas', 'reports', 'detail', getUserScopeKey(user), reportId],
     queryFn: () => dinasReportApi.getById(reportId!),
     enabled: Boolean(reportId),
   });
 
   const report = reportQuery.data;
 
-  // Otomatis pilih lokasi binaan terdekat #1 saat opsi tersedia
+  // Otomatis pilih lokasi binaan terdekat yang masih memiliki sisa kapasitas efektif
   useEffect(() => {
     if (!report) return;
     if (!selectedSiteId && report.nearestRelocationSites.length > 0) {
-      setSelectedSiteId(report.nearestRelocationSites[0].id);
+      const firstAvailable = report.nearestRelocationSites.find(
+        (site) => site.effectiveAvailableCapacity > 0,
+      );
+      setSelectedSiteId(
+        firstAvailable ? firstAvailable.id : report.nearestRelocationSites[0].id,
+      );
     }
   }, [report, selectedSiteId]);
 
@@ -71,18 +86,28 @@ export default function ValidationSplitPage() {
   };
 
   const approveMutation = useMutation({
-    mutationFn: () => dinasReportApi.validate(reportId!, { decision: 'APPROVE' }),
+    mutationFn: (overrideAllocations?: RelocationAllocationInput[]) =>
+      dinasReportApi.validate(reportId!, {
+        decision: 'APPROVE',
+        ...(overrideAllocations ? { overrideAllocations } : {}),
+      }),
     onSuccess: async (updated) => {
+      setReplanModal(null);
       await invalidateAllDinas();
       pushToast({
         variant: 'success',
         title: `Laporan ${updated.reportCode} Disetujui`,
         description: updated.relocationRequested
-          ? 'Anda dapat langsung menetapkan arahan Lokasi Binaan dan mengunduh PDF.'
+          ? 'Kapasitas relokasi terkunci dan Berita Acara PDF 1 halaman siap diunduh.'
           : 'Berita Acara PDF 1 halaman kini siap diunduh.',
       });
     },
     onError: (err) => {
+      const replan = extractCapacityReplan(err);
+      if (replan) {
+        setReplanModal({ mode: 'APPROVE', suggestion: replan });
+        return;
+      }
       pushToast({
         variant: 'error',
         title: 'Validasi Gagal',
@@ -121,11 +146,17 @@ export default function ValidationSplitPage() {
   });
 
   const relocationMutation = useMutation({
-    mutationFn: () =>
-      dinasReportApi.assignRelocation(reportId!, {
-        relocationSiteId: selectedSiteId,
-      }),
+    mutationFn: (allocations?: RelocationAllocationInput[]) =>
+      dinasReportApi.assignRelocation(
+        reportId!,
+        allocations
+          ? { allocations }
+          : {
+              relocationSiteId: selectedSiteId,
+            },
+      ),
     onSuccess: async (updated) => {
+      setReplanModal(null);
       await invalidateAllDinas();
       pushToast({
         variant: 'success',
@@ -134,6 +165,11 @@ export default function ValidationSplitPage() {
       });
     },
     onError: (err) => {
+      const replan = extractCapacityReplan(err);
+      if (replan) {
+        setReplanModal({ mode: 'ASSIGN', suggestion: replan });
+        return;
+      }
       pushToast({
         variant: 'error',
         title: 'Gagal Menetapkan Relokasi',
@@ -256,6 +292,11 @@ export default function ValidationSplitPage() {
                 {report.isSimulationMode && (
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
                     Mode Simulasi
+                  </span>
+                )}
+                {report.assignedTeam && (
+                  <span className="rounded-full border border-primary/20 bg-[#E9F1FD] px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    {report.assignedTeam.name}
                   </span>
                 )}
               </div>
@@ -426,6 +467,71 @@ export default function ValidationSplitPage() {
 
       {/* Workspace Keputusan & Penetapan Relokasi / Unduh PDF */}
       <section className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+        {/* Ringkasan Rekomendasi & Alokasi Relokasi 4-Tier */}
+        {(report.relocationRequested || report.relocationAllocations.length > 0) && (
+          <div className="mb-5 rounded-2xl border border-slate-200 bg-canvas/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Compass className="h-4 w-4 text-primary" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  Rekomendasi &amp; Alokasi Relokasi Otomatis
+                </h3>
+              </div>
+              {report.relocationMatchStatus && (
+                <span
+                  className={cn(
+                    'rounded-full border px-2.5 py-0.5 text-[11px] font-bold',
+                    RELOCATION_MATCH_META[report.relocationMatchStatus].badgeClass,
+                  )}
+                >
+                  {RELOCATION_MATCH_META[report.relocationMatchStatus].label}
+                </span>
+              )}
+            </div>
+            {report.relocationMatchStatus && (
+              <p className="mt-1 text-xs text-slate-600">
+                {RELOCATION_MATCH_META[report.relocationMatchStatus].description}
+              </p>
+            )}
+
+            {report.relocationAllocations.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {report.relocationAllocations.map((alloc) => (
+                  <div
+                    key={alloc.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 font-mono text-[10px] font-bold text-primary">
+                        #{alloc.rankOrder}
+                      </span>
+                      <span className="font-bold text-slate-900">
+                        {alloc.relocationSiteName}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {alloc.isRecommended ? 'Rekomendasi Sistem' : 'Penyesuaian Sudin'}
+                      </span>
+                    </div>
+                    <span className="font-mono font-bold text-primary">
+                      {alloc.allocatedCount} PKL
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {report.unaccommodatedPklCount > 0 && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Terdapat {report.unaccommodatedPklCount} PKL belum tertampung oleh
+                  kapasitas lokasi binaan aktif saat ini.
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {report.status === 'PENDING_VALIDATION' && (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -450,7 +556,7 @@ export default function ValidationSplitPage() {
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => approveMutation.mutate()}
+                onClick={() => approveMutation.mutate(undefined)}
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-primary/90 disabled:opacity-50"
               >
                 {approveMutation.isPending ? (
@@ -559,13 +665,15 @@ export default function ValidationSplitPage() {
                 ) : (
                   <>
                     <p className="mt-1 text-xs text-slate-500">
-                      Pilih 1 dari 3 lokasi binaan terdekat (berdasarkan jarak Haversine)
-                      untuk diterbitkan sebagai arahan relokasi pada Berita Acara:
+                      Pilih lokasi binaan terdekat yang masih memiliki slot efektif untuk
+                      diterbitkan sebagai arahan relokasi pada Berita Acara:
                     </p>
 
                     <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                       {report.nearestRelocationSites.map((site) => {
                         const checked = selectedSiteId === site.id;
+                        const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
+                        const isFull = site.effectiveAvailableCapacity <= 0;
                         return (
                           <label
                             key={site.id}
@@ -574,6 +682,7 @@ export default function ValidationSplitPage() {
                               checked
                                 ? 'border-primary bg-[#E9F1FD]/60 ring-1 ring-primary'
                                 : 'border-slate-200 bg-white hover:border-accent',
+                              isFull && 'opacity-75',
                             )}
                           >
                             <div>
@@ -585,14 +694,35 @@ export default function ValidationSplitPage() {
                                   onChange={() => setSelectedSiteId(site.id)}
                                   className="mt-1 accent-primary"
                                 />
-                                <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-primary shadow-sm">
-                                  {site.distanceLabel}
-                                </span>
+                                <div className="flex flex-wrap items-center justify-end gap-1">
+                                  <span
+                                    className={cn(
+                                      'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                                      capMeta.badgeClass,
+                                    )}
+                                  >
+                                    {capMeta.label}
+                                  </span>
+                                  <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-primary shadow-sm">
+                                    {site.distanceLabel}
+                                  </span>
+                                </div>
                               </div>
                               <p className="mt-2 text-sm font-bold text-slate-900">
                                 {site.name}
                               </p>
                               <p className="mt-1 text-xs text-slate-600">{site.address}</p>
+                              <div className="mt-2 rounded-lg bg-canvas px-2.5 py-1.5 font-mono text-[10px] text-slate-700">
+                                Terisi {site.occupiedCapacity}/{site.maxCapacity} • Pending{' '}
+                                {site.pendingCapacity} • Sisa efektif{' '}
+                                <strong
+                                  className={
+                                    isFull ? 'text-red-700' : 'text-emerald-700'
+                                  }
+                                >
+                                  {site.effectiveAvailableCapacity}
+                                </strong>
+                              </div>
                             </div>
 
                             <div className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-2.5">
@@ -619,7 +749,7 @@ export default function ValidationSplitPage() {
                       <button
                         type="button"
                         disabled={!selectedSiteId || relocationMutation.isPending}
-                        onClick={() => relocationMutation.mutate()}
+                        onClick={() => relocationMutation.mutate(undefined)}
                         className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-primary/90 disabled:opacity-50"
                       >
                         {relocationMutation.isPending ? (
@@ -737,6 +867,148 @@ export default function ValidationSplitPage() {
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 )}
                 <span>Kirim Permintaan Revisi</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Re-Plan Kapasitas Penuh (409 CAPACITY_EXCEEDED) */}
+      {replanModal && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]">
+          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Kapasitas Lokasi Penuh — Re-Plan Otomatis
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Lokasi pilihan tidak lagi mencukupi saat konfirmasi. Sistem menyiapkan
+                  rencana alokasi pengganti berdasarkan sisa slot efektif terbaru.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplanModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Tutup modal re-plan kapasitas"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    'rounded-full border px-2.5 py-0.5 text-[11px] font-bold',
+                    RELOCATION_MATCH_META[replanModal.suggestion.relocationMatchStatus]
+                      .badgeClass,
+                  )}
+                >
+                  {
+                    RELOCATION_MATCH_META[replanModal.suggestion.relocationMatchStatus]
+                      .label
+                  }
+                </span>
+                <span className="text-xs text-slate-600">
+                  {
+                    RELOCATION_MATCH_META[replanModal.suggestion.relocationMatchStatus]
+                      .description
+                  }
+                </span>
+              </div>
+
+              {replanModal.suggestion.skippedFullSites.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="font-bold">Lokasi dilewati karena penuh / tidak cukup:</p>
+                  <ul className="mt-1 space-y-0.5 text-[11px]">
+                    {replanModal.suggestion.skippedFullSites.map((s) => (
+                      <li key={s.id}>
+                        • {s.name} (sisa efektif {s.effectiveAvailableCapacity} slot)
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {replanModal.suggestion.allocations.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-slate-800">
+                    Usulan Alokasi Baru:
+                  </p>
+                  {replanModal.suggestion.allocations.map((alloc) => (
+                    <div
+                      key={alloc.relocationSiteId}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-canvas/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-slate-900">
+                          #{alloc.rankOrder} {alloc.relocationSiteName}
+                        </p>
+                        <p className="font-mono text-[10px] text-slate-500">
+                          Jarak {alloc.distanceLabel}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-mono font-bold text-primary">
+                        {alloc.allocatedCount} PKL
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                  Semua lokasi binaan aktif saat ini penuh.{' '}
+                  <Link
+                    to="/dinas/lokasi-binaan"
+                    className="font-bold underline"
+                    onClick={() => setReplanModal(null)}
+                  >
+                    Tambah kapasitas di menu Data Lokasi Binaan
+                  </Link>
+                  .
+                </div>
+              )}
+
+              {replanModal.suggestion.unaccommodatedPklCount > 0 && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Masih ada {replanModal.suggestion.unaccommodatedPklCount} PKL belum
+                    tertampung jika rencana ini diterapkan.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setReplanModal(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={replanModal.suggestion.allocations.length === 0 || isBusy}
+                onClick={() => {
+                  const overrideAllocations = replanModal.suggestion.allocations.map(
+                    (a) => ({
+                      relocationSiteId: a.relocationSiteId,
+                      allocatedCount: a.allocatedCount,
+                    }),
+                  );
+                  if (replanModal.mode === 'APPROVE') {
+                    approveMutation.mutate(overrideAllocations);
+                  } else {
+                    relocationMutation.mutate(overrideAllocations);
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:opacity-50"
+              >
+                {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Terapkan Re-Plan &amp; Lanjutkan</span>
               </button>
             </div>
           </div>

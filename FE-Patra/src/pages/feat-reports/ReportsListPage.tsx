@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { reportApi } from '@/services/api';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import { SatpolRadioOfficerSvg } from '@/components/reports/SatpolIllustrations';
@@ -107,7 +108,7 @@ export default function ReportsListPage() {
 
   // Gunakan pageSize maksimal 50 sesuai listReportsQuerySchema BE-Patra
   const reportsQuery = useQuery({
-    queryKey: ['reports', 'list', user?.region.id, 'all-summary'],
+    queryKey: ['reports', 'list', getUserScopeKey(user), 'all-summary'],
     queryFn: () => reportApi.list({ pageSize: 50 }),
     enabled: Boolean(user),
     staleTime: 20_000,

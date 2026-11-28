@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi, reportApi } from '@/services/api';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
@@ -47,6 +48,7 @@ function formatDistanceLabel(km: number): string {
 export default function CctvLivePage() {
   const { cameraId } = useParams<{ cameraId: string }>();
   const { user } = useAuth();
+  const scopeKey = getUserScopeKey(user);
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -54,8 +56,8 @@ export default function CctvLivePage() {
 
   const backToCamerasPath = useMemo(() => {
     const state = location.state as { returnTo?: unknown } | null;
-    return resolveCctvReturnPath(state?.returnTo, getSavedCctvListViewState(user?.region.id));
-  }, [location.state, user?.region.id]);
+    return resolveCctvReturnPath(state?.returnTo, getSavedCctvListViewState(scopeKey));
+  }, [location.state, scopeKey]);
 
   const [telemetry, setTelemetry] = useState<CctvLiveTelemetry | null>(null);
   const [clockText, setClockText] = useState(() => formatHeaderClock());
@@ -79,14 +81,14 @@ export default function CctvLivePage() {
   }, [cameraId]);
 
   const cameraQuery = useQuery({
-    queryKey: ['cctv', 'detail', user?.region.id, cameraId],
+    queryKey: ['cctv', 'detail', scopeKey, cameraId],
     queryFn: () => cctvApi.getById(cameraId!),
     enabled: Boolean(cameraId && user),
   });
 
   // Ambil daftar kamera sekota (Region-Locked) untuk Rekomendasi CCTV di bawah preview
   const cityCamerasQuery = useQuery({
-    queryKey: ['cctv', 'list', user?.region.id],
+    queryKey: ['cctv', 'list', scopeKey],
     queryFn: () => cctvApi.list(),
     enabled: Boolean(user),
     staleTime: 5 * 60_000,

@@ -39,8 +39,8 @@ test('parseCommaTags memisahkan koma/baris baru secara unik dan menangani string
   assert.deepEqual(parseCommaTags('  , \n  '), []);
 });
 
-test('validateRelocationSiteForm valid menghasilkan payload tanpa field kuota', () => {
-  const res = validateRelocationSiteForm({
+test('validateRelocationSiteForm valid menghasilkan payload dengan default maupun kapasitas eksplisit tanpa field quota', () => {
+  const defaultRes = validateRelocationSiteForm({
     name: 'Selter PKL Taman Menteri Supeno',
     address: 'Jl. Taman Menteri Supeno No. 1, Semarang',
     lat: '-6.992712',
@@ -49,16 +49,91 @@ test('validateRelocationSiteForm valid menghasilkan payload tanpa field kuota', 
     facilitiesRaw: 'Air Bersih, Listrik, Mushola',
   });
 
-  assert.equal(res.valid, true);
-  assert.deepEqual(res.value, {
+  assert.equal(defaultRes.valid, true);
+  assert.deepEqual(defaultRes.value, {
     name: 'Selter PKL Taman Menteri Supeno',
     address: 'Jl. Taman Menteri Supeno No. 1, Semarang',
     lat: -6.992712,
     lng: 110.420185,
     tradeCategories: ['Kuliner', 'Minuman'],
     facilities: ['Air Bersih', 'Listrik', 'Mushola'],
+    maxCapacity: 20,
+    occupiedCapacity: 0,
   });
-  assert.equal('quota' in (res.value as object), false);
+  assert.equal('quota' in (defaultRes.value as object), false);
+
+  const customRes = validateRelocationSiteForm({
+    name: 'Sentra Binaan Kebon Kacang',
+    address: 'Jl. Kebon Kacang Raya, Jakarta Pusat',
+    lat: '-6.191200',
+    lng: '106.817800',
+    tradeCategoriesRaw: 'Kuliner, Jajanan',
+    facilitiesRaw: 'Listrik, Parkir',
+    maxCapacity: '30',
+    occupiedCapacity: '12',
+  });
+
+  assert.equal(customRes.valid, true);
+  assert.equal(customRes.value?.maxCapacity, 30);
+  assert.equal(customRes.value?.occupiedCapacity, 12);
+});
+
+test('validateRelocationSiteForm menolak kapasitas invalid atau terisi melebihi kapasitas maksimal', () => {
+  const zeroMax = validateRelocationSiteForm({
+    name: 'Lokbin Contoh',
+    address: 'Jl. Contoh No. 1',
+    lat: -6.2,
+    lng: 106.8,
+    tradeCategoriesRaw: 'Kuliner',
+    facilitiesRaw: 'Listrik',
+    maxCapacity: '0',
+    occupiedCapacity: '0',
+  });
+  assert.equal(zeroMax.valid, false);
+  assert.ok(zeroMax.errors.maxCapacity);
+
+  const negativeOcc = validateRelocationSiteForm({
+    name: 'Lokbin Contoh',
+    address: 'Jl. Contoh No. 1',
+    lat: -6.2,
+    lng: 106.8,
+    tradeCategoriesRaw: 'Kuliner',
+    facilitiesRaw: 'Listrik',
+    maxCapacity: '25',
+    occupiedCapacity: '-1',
+  });
+  assert.equal(negativeOcc.valid, false);
+  assert.ok(negativeOcc.errors.occupiedCapacity);
+
+  const decimalOrOverflow = validateRelocationSiteForm({
+    name: 'Lokbin Contoh',
+    address: 'Jl. Contoh No. 1',
+    lat: -6.2,
+    lng: 106.8,
+    tradeCategoriesRaw: 'Kuliner',
+    facilitiesRaw: 'Listrik',
+    maxCapacity: '12.5',
+    occupiedCapacity: '5001',
+  });
+  assert.equal(decimalOrOverflow.valid, false);
+  assert.ok(decimalOrOverflow.errors.maxCapacity);
+  assert.ok(decimalOrOverflow.errors.occupiedCapacity);
+
+  const exceeded = validateRelocationSiteForm({
+    name: 'Lokbin Contoh',
+    address: 'Jl. Contoh No. 1',
+    lat: -6.2,
+    lng: 106.8,
+    tradeCategoriesRaw: 'Kuliner',
+    facilitiesRaw: 'Listrik',
+    maxCapacity: '20',
+    occupiedCapacity: '25',
+  });
+  assert.equal(exceeded.valid, false);
+  assert.equal(
+    exceeded.errors.occupiedCapacity,
+    'Slot terisi tidak boleh melebihi kapasitas maksimal.',
+  );
 });
 
 test('validateRelocationSiteForm menolak field kosong dan koordinat di luar batas', () => {

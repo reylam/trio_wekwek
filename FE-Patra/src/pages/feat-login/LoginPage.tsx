@@ -18,27 +18,39 @@ import polisiLoginMobileUrl from '@/assets/images/Polisi Login Mobile.png';
 
 const DEMO_ACCOUNTS = [
   {
-    demoKey: 'satpol-semarang',
-    label: 'Satpol PP',
-    city: 'Kota Semarang (54 CCTV)',
+    demoKey: 'satpol-jkp-tanah-abang',
+    label: 'Satpol PP Alpha',
+    city: 'Jakpus • Tanah Abang',
     role: 'SATPOL_PP' as const,
   },
   {
-    demoKey: 'satpol-jkt-pusat',
-    label: 'Satpol PP',
-    city: 'Jakarta Pusat (30 CCTV)',
+    demoKey: 'satpol-jkp-menteng-gambir',
+    label: 'Satpol PP Bravo',
+    city: 'Jakpus • Menteng & Gambir',
     role: 'SATPOL_PP' as const,
   },
   {
-    demoKey: 'dinas-semarang',
-    label: 'Dinas UMKM',
-    city: 'Kota Semarang',
-    role: 'DINAS_UMKM' as const,
+    demoKey: 'satpol-smg-tengah',
+    label: 'Satpol PP Tengah',
+    city: 'Semarang Tengah',
+    role: 'SATPOL_PP' as const,
+  },
+  {
+    demoKey: 'satpol-smg-selatan-barat',
+    label: 'Satpol PP Sel-Bar',
+    city: 'Semarang Sel & Barat',
+    role: 'SATPOL_PP' as const,
   },
   {
     demoKey: 'dinas-jkt-pusat',
     label: 'Sudin PPKUKM',
-    city: 'Jakarta Pusat',
+    city: 'Jakarta Pusat (Kota)',
+    role: 'DINAS_UMKM' as const,
+  },
+  {
+    demoKey: 'dinas-semarang',
+    label: 'Dinas UMKM',
+    city: 'Kota Semarang (Kota)',
     role: 'DINAS_UMKM' as const,
   },
 ];

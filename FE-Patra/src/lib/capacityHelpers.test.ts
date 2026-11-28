@@ -4,8 +4,38 @@ import { ApiError } from './apiClient.ts';
 import {
   computeSiteCapacityMetrics,
   extractCapacityReplan,
+  getUserScopeKey,
   isDistrictAllowedForUser,
 } from './capacityHelpers.ts';
+
+test('getUserScopeKey memisahkan cache antar tim Satpol PP maupun Sudin di kota yang sama', () => {
+  const tanahAbang = {
+    id: 'user-alpha',
+    role: 'SATPOL_PP' as const,
+    region: { id: 'reg-jkp' },
+    team: { id: 'team-alpha' },
+  };
+  const mentengGambir = {
+    id: 'user-bravo',
+    role: 'SATPOL_PP' as const,
+    region: { id: 'reg-jkp' },
+    team: { id: 'team-bravo' },
+  };
+  const sudinJakpus = {
+    id: 'user-sudin',
+    role: 'DINAS_UMKM' as const,
+    region: { id: 'reg-jkp' },
+    team: null,
+  };
+
+  assert.notEqual(getUserScopeKey(tanahAbang), getUserScopeKey(mentengGambir));
+  assert.notEqual(getUserScopeKey(tanahAbang), getUserScopeKey(sudinJakpus));
+  assert.equal(getUserScopeKey(tanahAbang), getUserScopeKey({ ...tanahAbang }));
+
+  // Edge / fallback cases
+  assert.equal(getUserScopeKey(null), 'anonymous');
+  assert.equal(getUserScopeKey(undefined), 'anonymous');
+});
 
 test('computeSiteCapacityMetrics menghitung status AVAILABLE, NEAR_FULL, FULL, dan edge bounds', () => {
   const avail = computeSiteCapacityMetrics(25, 10, 2);

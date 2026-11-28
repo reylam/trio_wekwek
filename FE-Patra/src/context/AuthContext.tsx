@@ -7,12 +7,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   getStoredToken,
   onUnauthorized,
   setOfflinePreviewDemoKey,
   setStoredToken,
 } from '@/lib/apiClient';
+import { clearSavedCctvListViewState } from '@/lib/cameraThumbnailHelpers';
 import { authApi, IS_BACKEND_ENABLED } from '@/services/api';
 import { offlineMock } from '@/services/offlineMock';
 import type { AuthUserDto } from '@/types';
@@ -29,8 +31,14 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUserDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const resetSessionCaches = useCallback(() => {
+    queryClient.clear();
+    clearSavedCctvListViewState();
+  }, [queryClient]);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onUnauthorized(() => {
       setStoredToken(null);
       setOfflinePreviewDemoKey(null);
+      resetSessionCaches();
       setUser(null);
     });
 
@@ -79,31 +88,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       onUnauthorized(null);
     };
-  }, []);
+  }, [resetSessionCaches]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const data = await authApi.login(email, password);
-    setStoredToken(data.token);
-    if (data.token.startsWith('mock:')) {
-      setOfflinePreviewDemoKey(data.token.slice('mock:'.length));
-    } else {
-      setOfflinePreviewDemoKey(null);
-    }
-    setUser(data.user);
-    return data.user;
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const data = await authApi.login(email, password);
+      resetSessionCaches();
+      setStoredToken(data.token);
+      if (data.token.startsWith('mock:')) {
+        setOfflinePreviewDemoKey(data.token.slice('mock:'.length));
+      } else {
+        setOfflinePreviewDemoKey(null);
+      }
+      setUser(data.user);
+      return data.user;
+    },
+    [resetSessionCaches],
+  );
 
-  const demoLogin = useCallback(async (demoKey: string) => {
-    const data = await authApi.demoLogin(demoKey);
-    setStoredToken(data.token);
-    if (data.token.startsWith('mock:')) {
-      setOfflinePreviewDemoKey(demoKey);
-    } else {
-      setOfflinePreviewDemoKey(null);
-    }
-    setUser(data.user);
-    return data.user;
-  }, []);
+  const demoLogin = useCallback(
+    async (demoKey: string) => {
+      const data = await authApi.demoLogin(demoKey);
+      resetSessionCaches();
+      setStoredToken(data.token);
+      if (data.token.startsWith('mock:')) {
+        setOfflinePreviewDemoKey(demoKey);
+      } else {
+        setOfflinePreviewDemoKey(null);
+      }
+      setUser(data.user);
+      return data.user;
+    },
+    [resetSessionCaches],
+  );
 
   const updatePhoneNumber = useCallback(async (noTelp: string) => {
     const updatedUser = await authApi.updatePhoneNumber(noTelp);
@@ -115,8 +132,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authApi.logout();
     setStoredToken(null);
     setOfflinePreviewDemoKey(null);
+    resetSessionCaches();
     setUser(null);
-  }, []);
+  }, [resetSessionCaches]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

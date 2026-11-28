@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { reportApi } from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
 import {
   SatpolConcernedOfficerSvg,
   SatpolHappyOfficerSvg,
@@ -26,10 +27,13 @@ import PhotoLightboxModal from '@/components/ui/PhotoLightboxModal';
 import { useToast } from '@/components/ui/Toast';
 import { compressImageToJpeg } from '@/lib/imageCompress';
 import { ApiError } from '@/lib/apiClient';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import {
   AUDIT_ACTION_LABELS,
+  CAPACITY_STATUS_META,
   ENFORCEMENT_ACTION_LABELS,
   formatWibDateTime,
+  RELOCATION_MATCH_META,
   REPORT_STATUS_META,
 } from '@/lib/formatters';
 import { buildGoogleMapsRouteUrl } from '@/lib/reportHelpers';
@@ -47,6 +51,8 @@ type SubmissionView = 'form' | 'success' | 'error';
 
 export default function ReportDetailPage() {
   const { reportId } = useParams<{ reportId: string }>();
+  const { user } = useAuth();
+  const scopeKey = getUserScopeKey(user);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -72,7 +78,7 @@ export default function ReportDetailPage() {
   } | null>(null);
 
   const reportQuery = useQuery({
-    queryKey: ['reports', 'detail', reportId],
+    queryKey: ['reports', 'detail', scopeKey, reportId],
     queryFn: () => reportApi.getById(reportId!),
     enabled: Boolean(reportId),
   });
@@ -112,7 +118,7 @@ export default function ReportDetailPage() {
       );
     },
     onSuccess: (updated) => {
-      queryClient.setQueryData(['reports', 'detail', reportId], updated);
+      queryClient.setQueryData(['reports', 'detail', scopeKey, reportId], updated);
       void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: ['cctv'] });
       setFormError(null);
@@ -490,6 +496,12 @@ export default function ReportDetailPage() {
                         {report.lat.toFixed(5)}, {report.lng.toFixed(5)}
                       </span>
                     </div>
+                    {report.assignedTeam && (
+                      <div>
+                        <span className="font-semibold">Patrol Team:</span>{' '}
+                        <span>{report.assignedTeam.name}</span>
+                      </div>
+                    )}
                   </dl>
                 </div>
 
@@ -538,11 +550,48 @@ export default function ReportDetailPage() {
               </ol>
             </div>
 
-            {/* Relocation Sites & Guides Card (TANPA KUOTA) */}
+            {/* Relocation Sites & Guides Card (Dengan Kapasitas & Waterfall 4-Tier) */}
             <div className="relative overflow-hidden rounded-2xl bg-[#DCE8F8] p-4 shadow-sm sm:pr-36">
-              <h2 className="text-base font-extrabold text-primary">
-                Relocation Sites &amp; Guides
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-extrabold text-primary">
+                  Relocation Sites &amp; Guides
+                </h2>
+                {report.relocationMatchStatus && (
+                  <span
+                    className={cn(
+                      'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                      RELOCATION_MATCH_META[report.relocationMatchStatus].badgeClass,
+                    )}
+                  >
+                    {RELOCATION_MATCH_META[report.relocationMatchStatus].label}
+                  </span>
+                )}
+              </div>
+
+              {report.relocationAllocations.length > 0 && (
+                <div className="mt-2 rounded-xl bg-white/80 p-2.5 text-[11px] text-primary">
+                  <p className="font-bold">Rekomendasi Alokasi Otomatis:</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {report.relocationAllocations.map((alloc) => (
+                      <li key={alloc.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">
+                          #{alloc.rankOrder} {alloc.relocationSiteName}
+                        </span>
+                        <span className="shrink-0 font-mono font-bold">
+                          {alloc.allocatedCount} PKL
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {report.unaccommodatedPklCount > 0 && (
+                <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-700">
+                  {report.unaccommodatedPklCount} PKL belum tertampung — koordinasikan
+                  dengan Sudin UMKM.
+                </p>
+              )}
 
               <p className="mt-2 text-xs font-bold underline underline-offset-2 text-primary">
                 Nearest Designated Sites:
@@ -553,9 +602,10 @@ export default function ReportDetailPage() {
                   Belum ada data Lokasi Binaan terdaftar di kota ini.
                 </p>
               ) : (
-                <div className="mt-1.5 space-y-1.5 text-[11px] text-primary">
+                <div className="mt-1.5 space-y-2 text-[11px] text-primary">
                   {report.nearestRelocationSites.map((site, index) => {
                     const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
+                    const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
                     return (
                       <div key={site.id}>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -563,6 +613,14 @@ export default function ReportDetailPage() {
                           <span className="font-medium">{site.name}</span>
                           <span className="font-mono font-bold">
                             • ±{site.distanceLabel}
+                          </span>
+                          <span
+                            className={cn(
+                              'rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold',
+                              capMeta.badgeClass,
+                            )}
+                          >
+                            {capMeta.label}
                           </span>
                           {siteRoute && (
                             <a
@@ -575,6 +633,10 @@ export default function ReportDetailPage() {
                             </a>
                           )}
                         </div>
+                        <p className="font-mono text-[10px] text-primary/85">
+                          Slot: {site.occupiedCapacity}/{site.maxCapacity} terisi • Sisa
+                          efektif {site.effectiveAvailableCapacity} slot
+                        </p>
                         {site.facilities.length > 0 && (
                           <p className="text-[10px] text-primary/75">
                             Fasilitas: {site.facilities.join(', ')}
@@ -870,9 +932,23 @@ export default function ReportDetailPage() {
                   </span>
                 </div>
 
-                {report.relocationSiteName && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
-                    Arahan Relokasi Ditetapkan: {report.relocationSiteName}
+                {(report.relocationSiteName || report.relocationAllocations.length > 0) && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+                    {report.relocationSiteName && (
+                      <p className="font-semibold">
+                        Arahan Relokasi Ditetapkan: {report.relocationSiteName}
+                      </p>
+                    )}
+                    {report.relocationAllocations.length > 1 && (
+                      <ul className="mt-1 space-y-0.5 text-[11px]">
+                        {report.relocationAllocations.map((alloc) => (
+                          <li key={alloc.id}>
+                            • #{alloc.rankOrder} {alloc.relocationSiteName}:{' '}
+                            <strong className="font-mono">{alloc.allocatedCount} PKL</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 )}
               </div>

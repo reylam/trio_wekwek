@@ -14,6 +14,7 @@ import {
   generateRealisticDefaultPhone,
   validateIndonesianLocalPhone,
 } from '@/lib/phoneHelpers';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cn } from '@/lib/utils';
 import type { ViolationReportDto } from '@/types';
 
@@ -151,7 +152,7 @@ export default function ProfilePage() {
   const isSatpol = user?.role === 'SATPOL_PP';
 
   const reportsQuery = useQuery({
-    queryKey: ['profile', 'reports', user?.role, user?.region.id],
+    queryKey: ['profile', 'reports', getUserScopeKey(user)],
     queryFn: () =>
       isSatpol
         ? reportApi.list({ pageSize: 50 })

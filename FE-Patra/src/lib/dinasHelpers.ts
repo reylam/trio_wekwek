@@ -66,10 +66,36 @@ export interface RelocationSiteFormDraft {
   lng: number | string;
   tradeCategoriesRaw: string;
   facilitiesRaw: string;
+  maxCapacity?: number | string;
+  occupiedCapacity?: number | string;
+}
+
+function parseCapacityField(
+  raw: number | string | undefined,
+  defaultValue: number,
+  min: number,
+  max: number,
+  label: string,
+): { value: number; error?: string } {
+  if (raw === undefined) {
+    return { value: defaultValue };
+  }
+  const str = typeof raw === 'string' ? raw.trim() : String(raw);
+  if (str === '') {
+    return { value: defaultValue, error: `${label} wajib diisi.` };
+  }
+  const num = Number(str);
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+    return {
+      value: defaultValue,
+      error: `${label} harus berupa bilangan bulat antara ${min} hingga ${max}.`,
+    };
+  }
+  return { value: num };
 }
 
 /**
- * Memvalidasi input form Lokasi Binaan tanpa kolom kuota sesuai data_contract.md.
+ * Memvalidasi input form Lokasi Binaan termasuk kapasitas maksimal dan slot terisi.
  */
 export function validateRelocationSiteForm(input: RelocationSiteFormDraft): {
   valid: boolean;
@@ -114,6 +140,36 @@ export function validateRelocationSiteForm(input: RelocationSiteFormDraft): {
     errors.facilities = 'Isi minimal 1 fasilitas lokasi binaan (pisahkan dengan koma).';
   }
 
+  const parsedMax = parseCapacityField(
+    input.maxCapacity,
+    20,
+    1,
+    5000,
+    'Kapasitas maksimal',
+  );
+  if (parsedMax.error) {
+    errors.maxCapacity = parsedMax.error;
+  }
+
+  const parsedOccupied = parseCapacityField(
+    input.occupiedCapacity,
+    0,
+    0,
+    5000,
+    'Slot terisi',
+  );
+  if (parsedOccupied.error) {
+    errors.occupiedCapacity = parsedOccupied.error;
+  }
+
+  if (
+    !parsedMax.error &&
+    !parsedOccupied.error &&
+    parsedOccupied.value > parsedMax.value
+  ) {
+    errors.occupiedCapacity = 'Slot terisi tidak boleh melebihi kapasitas maksimal.';
+  }
+
   if (Object.keys(errors).length > 0) {
     return { valid: false, errors };
   }
@@ -127,6 +183,8 @@ export function validateRelocationSiteForm(input: RelocationSiteFormDraft): {
       lng: Number(lng.toFixed(6)),
       tradeCategories,
       facilities,
+      maxCapacity: parsedMax.value,
+      occupiedCapacity: parsedOccupied.value,
     },
     errors: {},
   };

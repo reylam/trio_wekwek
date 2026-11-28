@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi, reportApi, zoneApi } from '@/services/api';
 import { useToast } from '@/components/ui/Toast';
 import {
@@ -105,22 +106,24 @@ export default function RegionalMapPage() {
     editModeRef.current = editMode;
   }, [editMode]);
 
+  const scopeKey = getUserScopeKey(user);
+
   const camerasQuery = useQuery({
-    queryKey: ['cctv', 'list', user?.region.id],
+    queryKey: ['cctv', 'list', scopeKey],
     queryFn: () => cctvApi.list(),
     enabled: Boolean(user),
     staleTime: 5 * 60_000,
   });
 
   const zonesQuery = useQuery({
-    queryKey: ['zones', user?.region.id],
+    queryKey: ['zones', scopeKey],
     queryFn: () => zoneApi.list(),
     enabled: Boolean(user),
     staleTime: 30_000,
   });
 
   const activeReportsQuery = useQuery({
-    queryKey: ['reports', 'map-active', user?.region.id],
+    queryKey: ['reports', 'map-active', scopeKey],
     queryFn: () =>
       reportApi.list({
         statuses: ['NEED_ACTION', 'NEEDS_REVISION'],

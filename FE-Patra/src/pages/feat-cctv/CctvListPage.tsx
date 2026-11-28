@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi } from '@/services/api';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import CameraThumbnail from '@/components/cctv/CameraThumbnail';
@@ -37,7 +38,7 @@ export default function CctvListPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const regionId = user?.region.id ?? '';
+  const scopeKey = getUserScopeKey(user);
 
   const initialViewRef = useRef<{
     page: number;
@@ -49,7 +50,7 @@ export default function CctvListPage() {
 
   if (initialViewRef.current === null) {
     const parsed = parseCctvListSearchParams(searchParams);
-    const saved = getSavedCctvListViewState(user?.region.id);
+    const saved = getSavedCctvListViewState(scopeKey);
     const useSaved = !parsed.hasParams && saved !== null;
     const page = useSaved ? saved.page : parsed.page;
     const searchQueryInit = useSaved ? saved.searchQuery : parsed.searchQuery;
@@ -75,7 +76,7 @@ export default function CctvListPage() {
   );
   const [currentPage, setCurrentPage] = useState(initialViewRef.current.page);
   const pendingScrollYRef = useRef<number | null>(initialViewRef.current.pendingScrollY);
-  const prevRegionIdRef = useRef<string | undefined>(user?.region.id);
+  const prevScopeKeyRef = useRef<string>(scopeKey);
 
   // Sinkronkan URL bila posisi/filter dipulihkan dari state sesi (mis. klik menu sidebar)
   useEffect(() => {
@@ -91,21 +92,20 @@ export default function CctvListPage() {
     );
   }, [setSearchParams]);
 
-  // Reset hanya saat wilayah akun benar-benar berganti (bukan saat mount kembali)
+  // Reset saat akun/tim atau wilayah berganti (termasuk pindah tim dalam kota yang sama)
   useEffect(() => {
-    const nextRegionId = user?.region.id;
-    if (prevRegionIdRef.current && nextRegionId && prevRegionIdRef.current !== nextRegionId) {
+    if (prevScopeKeyRef.current !== scopeKey) {
       setSearchQuery('');
       setSelectedDistrict('');
       setCurrentPage(1);
       pendingScrollYRef.current = null;
       setSearchParams({}, { replace: true });
     }
-    prevRegionIdRef.current = nextRegionId;
-  }, [user?.region.id, setSearchParams]);
+    prevScopeKeyRef.current = scopeKey;
+  }, [scopeKey, setSearchParams]);
 
   const camerasQuery = useQuery({
-    queryKey: ['cctv', 'list', user?.region.id],
+    queryKey: ['cctv', 'list', scopeKey],
     queryFn: () => cctvApi.list(),
     enabled: Boolean(user),
     staleTime: 5 * 60_000,
@@ -159,24 +159,24 @@ export default function CctvListPage() {
 
     const raf = window.requestAnimationFrame(() => {
       pendingScrollYRef.current = null;
-      consumeSavedCctvScrollY(user?.region.id);
+      consumeSavedCctvScrollY(scopeKey);
       window.scrollTo({ top: targetY, behavior: 'auto' });
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [camerasQuery.isLoading, filteredCameras.length, user?.region.id]);
+  }, [camerasQuery.isLoading, filteredCameras.length, scopeKey]);
 
   const persistViewState = useCallback(
     (next: { page: number; searchQuery: string; selectedDistrict: string; scrollY: number }) => {
       setSearchParams(buildCctvListSearchParams(next), { replace: true });
       saveCctvListViewState({
-        regionId,
+        regionId: scopeKey,
         page: next.page,
         searchQuery: next.searchQuery,
         selectedDistrict: next.selectedDistrict,
         scrollY: next.scrollY,
       });
     },
-    [regionId, setSearchParams],
+    [scopeKey, setSearchParams],
   );
 
   const handleSearchChange = (nextQuery: string) => {
@@ -225,7 +225,7 @@ export default function CctvListPage() {
       selectedDistrict,
     };
     saveCctvListViewState({
-      regionId,
+      regionId: scopeKey,
       ...view,
       scrollY: window.scrollY,
     });

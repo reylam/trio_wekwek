@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { reportApi } from '@/services/api';
 import { PatraWordmark } from '@/components/ui/PatraLogo';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
@@ -33,7 +34,7 @@ function SatpolNotificationBell() {
   const [bellOpen, setBellOpen] = useState(false);
 
   const activeReportsQuery = useQuery({
-    queryKey: ['reports', 'active-bell', user?.region.id],
+    queryKey: ['reports', 'active-bell', getUserScopeKey(user)],
     queryFn: () =>
       reportApi.list({
         statuses: ['NEED_ACTION', 'NEEDS_REVISION'],
@@ -136,6 +137,12 @@ function SatpolNotificationBell() {
   );
 }
 
+function formatDistrictBadge(districts: string[]): string {
+  if (districts.length === 0) return 'Lintas Kecamatan';
+  if (districts.length <= 2) return districts.join(', ');
+  return `${districts.slice(0, 2).join(', ')} +${districts.length - 2}`;
+}
+
 export function SatpolTopHeader({
   title,
   subtitle,
@@ -172,6 +179,16 @@ export function SatpolTopHeader({
               <h1 className="break-words text-lg font-extrabold leading-snug tracking-tight text-primary sm:text-2xl lg:text-[28px]">
                 {title ?? `${user?.region.city ?? ''}, ${user?.region.province ?? ''}`}
               </h1>
+              {user?.team && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-[#E9F1FD] px-3 py-1 text-[11px] font-bold text-primary">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span>{user.team.name}</span>
+                  <span className="text-primary/60">•</span>
+                  <span className="font-semibold text-primary/80">
+                    {formatDistrictBadge(user.team.assignedDistricts)}
+                  </span>
+                </span>
+              )}
             </div>
             <p className="mt-1 font-mono text-[11px] font-medium text-primary/75 sm:text-sm">
               {subtitle ?? clockText}
@@ -333,9 +350,14 @@ export default function SatpolLayout() {
         <div className="mb-3 rounded-xl bg-canvas px-3 py-2.5 text-[11px] text-slate-500">
           <div className="flex items-center gap-1.5 font-semibold text-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Region-Locked Access</span>
+            <span>{user?.team ? 'District-Locked Patrol' : 'Region-Locked Access'}</span>
           </div>
           <p className="mt-0.5 truncate">{user?.region.satpolAgencyName}</p>
+          {user?.team && (
+            <p className="mt-0.5 truncate font-semibold text-primary/80">
+              {user.team.name} ({formatDistrictBadge(user.team.assignedDistricts)})
+            </p>
+          )}
         </div>
 
         <button

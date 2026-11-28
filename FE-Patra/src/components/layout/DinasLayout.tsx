@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { dinasReportApi } from '@/services/dinasApi';
 import { PatraWordmark } from '@/components/ui/PatraLogo';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
@@ -49,7 +50,7 @@ export function DinasTopHeader({
   }, []);
 
   const pendingQuery = useQuery({
-    queryKey: ['dinas', 'reports', 'pending-bell', user?.region.id],
+    queryKey: ['dinas', 'reports', 'pending-bell', getUserScopeKey(user)],
     queryFn: () =>
       dinasReportApi.list({
         statuses: ['PENDING_VALIDATION'],
@@ -199,7 +200,7 @@ export default function DinasLayout() {
   const [modalType, setModalType] = useState<'profile' | 'help' | null>(null);
 
   const pendingBadgeQuery = useQuery({
-    queryKey: ['dinas', 'reports', 'pending-bell', user?.region.id],
+    queryKey: ['dinas', 'reports', 'pending-bell', getUserScopeKey(user)],
     queryFn: () =>
       dinasReportApi.list({
         statuses: ['PENDING_VALIDATION'],

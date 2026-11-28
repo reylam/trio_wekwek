@@ -12,6 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 import { escapeHtml } from '@/lib/dinasHelpers';
+import { CAPACITY_STATUS_META } from '@/lib/formatters';
 import { buildGoogleMapsRouteUrl } from '@/lib/reportHelpers';
 import { publicApi } from '@/services/publicApi';
 import { cn } from '@/lib/utils';
@@ -206,15 +207,17 @@ export default function PublicGreenZonesPage() {
       }).addTo(layer);
 
       const gmapsUrl = buildGoogleMapsRouteUrl(site.lat, site.lng);
+      const statusMeta = CAPACITY_STATUS_META[site.capacityStatus];
       const routeLinkHtml = gmapsUrl
         ? `<p style="margin:6px 0 0;"><a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:700;color:#043FA5;text-decoration:underline;">Buka Rute di Google Maps &rarr;</a></p>`
         : '';
 
       marker.bindPopup(
         `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:225px;padding:10px 12px;">
-          <p style="margin:0;font-size:10px;font-weight:700;letter-spacing:0.05em;color:#059669;">ZONA HIJAU · LOKASI BINAAN UMKM</p>
+          <p style="margin:0;font-size:10px;font-weight:700;letter-spacing:0.05em;color:#059669;">ZONA HIJAU · ${escapeHtml(statusMeta.label.toUpperCase())}</p>
           <p style="margin:4px 0 0;font-size:13px;font-weight:700;color:#0F172A;">${escapeHtml(site.name)}</p>
           <p style="margin:3px 0 6px;font-size:11px;color:#475569;line-height:1.35;">${escapeHtml(site.address)}</p>
+          <p style="margin:0 0 4px;font-size:11px;color:#0F172A;"><strong>Kapasitas:</strong> ${site.occupiedCapacity}/${site.maxCapacity} terisi • Sisa efektif ${site.effectiveAvailableCapacity} slot</p>
           <p style="margin:0;font-size:11px;color:#0F172A;"><strong>Kategori:</strong> ${escapeHtml(site.tradeCategories.join(', '))}</p>
           <p style="margin:2px 0 0;font-size:11px;color:#0F172A;"><strong>Fasilitas:</strong> ${escapeHtml(site.facilities.join(', '))}</p>
           ${routeLinkHtml}
@@ -482,6 +485,7 @@ export default function PublicGreenZonesPage() {
               filteredSites.map((site) => {
                 const isFocused = focusedSiteId === site.id;
                 const routeUrl = buildGoogleMapsRouteUrl(site.lat, site.lng);
+                const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
 
                 return (
                   <article
@@ -499,9 +503,19 @@ export default function PublicGreenZonesPage() {
                           <MapPin className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <h2 className="text-sm font-bold text-slate-950">
-                            {site.name}
-                          </h2>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-sm font-bold text-slate-950">
+                              {site.name}
+                            </h2>
+                            <span
+                              className={cn(
+                                'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                                capMeta.badgeClass,
+                              )}
+                            >
+                              {capMeta.label}
+                            </span>
+                          </div>
                           <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                             {site.address}
                           </p>
@@ -533,6 +547,29 @@ export default function PublicGreenZonesPage() {
                             <ExternalLink className="h-3 w-3" />
                           </a>
                         )}
+                      </div>
+                    </div>
+
+                    {/* Ketersediaan Kapasitas Slot */}
+                    <div className="mt-3 rounded-lg border border-slate-100 bg-[#F8FAFC] px-3 py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-slate-700">
+                          Terisi{' '}
+                          <span className="font-mono font-bold text-slate-900">
+                            {site.occupiedCapacity}/{site.maxCapacity}
+                          </span>{' '}
+                          slot
+                        </span>
+                        <span className="font-mono font-bold text-emerald-700">
+                          Sisa efektif {site.effectiveAvailableCapacity} slot (
+                          {site.occupancyPercent}%)
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className={cn('h-full rounded-full transition-all', capMeta.barClass)}
+                          style={{ width: `${Math.min(100, site.occupancyPercent)}%` }}
+                        />
                       </div>
                     </div>
 

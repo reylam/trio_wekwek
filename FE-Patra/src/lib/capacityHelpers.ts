@@ -69,3 +69,23 @@ export function isDistrictAllowedForUser(
   }
   return assigned.some((d) => d.trim().toLowerCase() === target);
 }
+
+export interface UserScopeInput {
+  id: string;
+  role: AuthUserDto['role'];
+  region: { id: string };
+  team: { id: string } | null;
+}
+
+/**
+ * Menghasilkan kunci scope cache unik per kota, role, regu patroli, dan user ID
+ * agar pergantian akun di kota yang sama (mis. Tim Tanah Abang -> Tim Menteng) tidak saling membocorkan cache.
+ */
+export function getUserScopeKey(
+  user: UserScopeInput | null | undefined,
+): string {
+  if (!user) {
+    return 'anonymous';
+  }
+  return `${user.region.id}:${user.role}:${user.team?.id ?? 'city'}:${user.id}`;
+}
