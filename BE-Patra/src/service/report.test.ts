@@ -332,6 +332,9 @@ function makeTestHarness(opts: { cooldownSec?: number; nowMs?: number } = {}) {
         afterImageUrl: null,
         actionType: null,
         actualPklCount: null,
+        educatedPklCount: 0,
+        relocatedPklCount: 0,
+        enforcedPklCount: 0,
         educationNotes: null,
         actionByUserId: null,
         actionSubmittedAt: null,
@@ -471,6 +474,9 @@ function makeTestHarness(opts: { cooldownSec?: number; nowMs?: number } = {}) {
       rec.afterImageUrl = updateData.afterImageUrl;
       rec.actionType = updateData.actionType;
       rec.actualPklCount = updateData.actualPklCount;
+      rec.educatedPklCount = updateData.educatedPklCount;
+      rec.relocatedPklCount = updateData.relocatedPklCount;
+      rec.enforcedPklCount = updateData.enforcedPklCount;
       rec.educationNotes = updateData.educationNotes;
       rec.relocationRequested = updateData.relocationRequested;
       rec.actionByUserId = updateData.actionByUserId;
@@ -1841,6 +1847,128 @@ test('Waterfall relocation, pendingCapacity collision avoidance, race 409 CAPACI
     const splitPdfText = Buffer.from(await splitPdfRes.arrayBuffer()).toString('latin1');
     const pageObjects = splitPdfText.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? [];
     assert.equal(pageObjects.length, 1);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  }
+});
+
+test('Post-education 3-response breakdown (Pindah Mandiri / Direlokasi / Penindakan) only reserves & commits relocatedPklCount', async () => {
+  const harness = makeTestHarness();
+  const { app, relocationSites } = harness;
+  const siteNear = relocationSites.find((s) => s.id === 'site-near')!;
+  const siteMid = relocationSites.find((s) => s.id === 'site-mid')!;
+  siteNear.maxCapacity = 15;
+  siteNear.occupiedCapacity = 10;
+  siteNear.pendingCapacity = 0;
+  siteMid.maxCapacity = 20;
+  siteMid.occupiedCapacity = 10;
+  siteMid.pendingCapacity = 0;
+  const server = app.listen(0);
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    // 1. Create report (5 PKL)
+    const createdRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'MANUAL',
+        currentActiveViolators: 5,
+        maxConfidence: 0.91,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(createdRes.status, 201);
+    const repId = ((await createdRes.json()) as any).data.report.id as string;
+
+    // 2. Failure edge case: mismatched actualPklCount vs breakdown sum -> 400 INVALID_PKL_BREAKDOWN
+    const badRes = await fetch(`${baseUrl}/api/reports/${repId}/action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeActionForm({
+        actualPklCount: 5,
+        educatedPklCount: 1,
+        relocatedPklCount: 2,
+        enforcedPklCount: 1,
+        educationNotes: 'Total rincian 4 tidak sama dengan 5.',
+      }),
+    });
+    assert.equal(badRes.status, 400);
+    assert.equal(((await badRes.json()) as any).error.code, 'INVALID_PKL_BREAKDOWN');
+
+    // 3. Normal mixed breakdown: 1 Pindah Mandiri + 3 Direlokasi + 1 Penindakan = 5 PKL aktual -> hanya 3 slot ditahan & dipotong
+    const okActionRes = await fetch(`${baseUrl}/api/reports/${repId}/action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeActionForm({
+        educatedPklCount: 1,
+        relocatedPklCount: 3,
+        enforcedPklCount: 1,
+        educationNotes: 'Semua 5 PKL diedukasi: 1 pindah mandiri, 3 relokasi, 1 penindakan lanjutan.',
+      }),
+    });
+    assert.equal(okActionRes.status, 200);
+    const okActionJson = (await okActionRes.json()) as any;
+    assert.equal(okActionJson.data.report.actualPklCount, 5);
+    assert.equal(okActionJson.data.report.educatedPklCount, 1);
+    assert.equal(okActionJson.data.report.relocatedPklCount, 3);
+    assert.equal(okActionJson.data.report.enforcedPklCount, 1);
+    assert.equal(okActionJson.data.report.relocationRequested, true);
+    assert.equal(okActionJson.data.report.actionType, 'RELOCATION_ASSISTANCE');
+    assert.equal(okActionJson.data.report.relocationAllocations[0].allocatedCount, 3);
+
+    // Sudin approve -> siteNear hanya terpotong 3 slot (10 -> 13), bukan 5
+    const approveRes = await fetch(`${baseUrl}/api/reports/${repId}/validate`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${DINAS_JKT_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ decision: 'APPROVE' }),
+    });
+    assert.equal(approveRes.status, 200);
+    assert.equal(siteNear.occupiedCapacity, 13);
+
+    // 4. Edge case: relocatedPklCount = 0 (2 Pindah Mandiri + 1 Penindakan) -> tidak meminta relokasi & tidak memotong slot
+    const secondRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'MANUAL',
+        currentActiveViolators: 3,
+        maxConfidence: 0.88,
+        isSimulationMode: false,
+      }),
+    });
+    const rep2Id = ((await secondRes.json()) as any).data.report.id as string;
+    const noRelocAction = await fetch(`${baseUrl}/api/reports/${rep2Id}/action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeActionForm({
+        educatedPklCount: 2,
+        relocatedPklCount: 0,
+        enforcedPklCount: 1,
+        educationNotes: '2 pindah mandiri dan 1 menolak (penindakan lanjutan), 0 butuh lapak.',
+      }),
+    });
+    assert.equal(noRelocAction.status, 200);
+    const noRelocJson = (await noRelocAction.json()) as any;
+    assert.equal(noRelocJson.data.report.actualPklCount, 3);
+    assert.equal(noRelocJson.data.report.relocationRequested, false);
+    assert.equal(noRelocJson.data.report.relocationAllocations.length, 0);
+
+    const approve2 = await fetch(`${baseUrl}/api/reports/${rep2Id}/validate`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${DINAS_JKT_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ decision: 'APPROVE' }),
+    });
+    assert.equal(approve2.status, 200);
+    assert.equal(siteNear.occupiedCapacity, 13);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }

@@ -318,6 +318,62 @@ export default function DinasDashboardPage() {
             </div>
           </section>
 
+          {/* Rekap Hasil Respons PKL Pasca-Edukasi (Tervalidasi) */}
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Rekap Hasil Respons PKL (Laporan Tervalidasi)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Seluruh PKL menerima edukasi awal, kemudian dipetakan berdasarkan
+                  respons akhir di lapangan
+                </p>
+              </div>
+              <span className="rounded-full bg-canvas px-3 py-1 font-mono text-[11px] font-bold text-primary">
+                Total Aktual: {data.actionSummary.totalActualPkl} PKL
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                  Pindah Mandiri (Selesai)
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-800">
+                  {data.actionSummary.educatedPklTotal} PKL
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  Mengosongkan lokasi sendiri tanpa butuh lapak baru
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-primary/20 bg-[#E9F1FD]/60 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-primary">
+                  Direlokasi ke Lokasi Binaan
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold text-primary">
+                  {data.actionSummary.relocatedPklTotal} PKL
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  Kooperatif pindah &amp; masuk alokasi slot Sudin PPKUKM
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  Menolak / Penindakan Lanjutan
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold text-amber-900">
+                  {data.actionSummary.enforcedPklTotal} PKL
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  Pelanggar bertahan / berulang (titik tetap dipantau)
+                </p>
+              </div>
+            </div>
+          </section>
+
           {/* Ringkasan Kapasitas Lokasi Binaan Kota */}
           <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4">

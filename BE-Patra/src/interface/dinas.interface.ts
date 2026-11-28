@@ -28,6 +28,13 @@ export interface DinasCapacityOverviewDto {
   unaccommodatedPklTotal: number;
 }
 
+export interface DinasActionSummaryDto {
+  totalActualPkl: number;
+  educatedPklTotal: number;
+  relocatedPklTotal: number;
+  enforcedPklTotal: number;
+}
+
 export interface DinasAnalyticsData {
   kpi: {
     totalIncomingReports: number;
@@ -35,6 +42,7 @@ export interface DinasAnalyticsData {
     avgResponseSlaMinutes: number | null;
     totalRelocationDirected: number;
   };
+  actionSummary: DinasActionSummaryDto;
   capacityOverview: DinasCapacityOverviewDto;
   teamPerformance: DinasTeamPerformanceDto[];
   dailyTrend: Array<{

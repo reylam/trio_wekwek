@@ -761,6 +761,9 @@ let mockReports: ViolationReportDetailDto[] = [
     afterImageUrl: null,
     actionType: null,
     actualPklCount: null,
+    educatedPklCount: 0,
+    relocatedPklCount: 0,
+    enforcedPklCount: 0,
     educationNotes: null,
     relocationRequested: false,
     actionByUserId: null,
@@ -827,6 +830,9 @@ let mockReports: ViolationReportDetailDto[] = [
     afterImageUrl: AFTER_PLACEHOLDER,
     actionType: 'EDUCATION_WARNING',
     actualPklCount: 1,
+    educatedPklCount: 1,
+    relocatedPklCount: 0,
+    enforcedPklCount: 0,
     educationNotes: 'Dilakukan himbauan lisan kepada pedagang minuman keliling.',
     relocationRequested: false,
     actionByUserId: 'u-satpol-jkp',
@@ -911,6 +917,9 @@ let mockReports: ViolationReportDetailDto[] = [
     afterImageUrl: AFTER_PLACEHOLDER,
     actionType: 'RELOCATION_ASSISTANCE',
     actualPklCount: 3,
+    educatedPklCount: 0,
+    relocatedPklCount: 3,
+    enforcedPklCount: 0,
     educationNotes:
       'Pedagang telah diberikan edukasi persuasif dan bersedia diarahkan ke Lokasi Binaan terdekat.',
     relocationRequested: true,
@@ -991,6 +1000,9 @@ let mockReports: ViolationReportDetailDto[] = [
     afterImageUrl: null,
     actionType: null,
     actualPklCount: null,
+    educatedPklCount: 0,
+    relocatedPklCount: 0,
+    enforcedPklCount: 0,
     educationNotes: null,
     relocationRequested: false,
     actionByUserId: null,
@@ -1057,6 +1069,9 @@ let mockReports: ViolationReportDetailDto[] = [
     afterImageUrl: AFTER_PLACEHOLDER,
     actionType: 'ADMINISTRATIVE_ACTION',
     actualPklCount: 1,
+    educatedPklCount: 0,
+    relocatedPklCount: 0,
+    enforcedPklCount: 1,
     educationNotes: 'Diberikan teguran tertulis dan sosialisasi kawasan cagar budaya.',
     relocationRequested: false,
     actionByUserId: 'u-satpol-smg',
@@ -1128,6 +1143,9 @@ let mockReports: ViolationReportDetailDto[] = [
     afterImageUrl: AFTER_PLACEHOLDER,
     actionType: 'RELOCATION_ASSISTANCE',
     actualPklCount: 3,
+    educatedPklCount: 0,
+    relocatedPklCount: 3,
+    enforcedPklCount: 0,
     educationNotes:
       'Tiga pedagang kuliner diarahkan dan difasilitasi ke Sentra Kuliner PKL Simpang Lima.',
     relocationRequested: true,
@@ -1505,6 +1523,9 @@ export const offlineMock = {
       afterImageUrl: null,
       actionType: null,
       actualPklCount: null,
+      educatedPklCount: 0,
+      relocatedPklCount: 0,
+      enforcedPklCount: 0,
       educationNotes: null,
       relocationRequested: false,
       actionByUserId: null,
@@ -1592,15 +1613,48 @@ export const offlineMock = {
     if (!target) throw new Error('Laporan tidak ditemukan.');
     const now = new Date().toISOString();
     const prevStatus = target.status;
+
+    const hasBreakdown =
+      payload.educatedPklCount !== undefined ||
+      payload.relocatedPklCount !== undefined ||
+      payload.enforcedPklCount !== undefined;
+    const edu = hasBreakdown
+      ? (payload.educatedPklCount ?? 0)
+      : !payload.relocationRequested && payload.actionType !== 'ADMINISTRATIVE_ACTION'
+        ? (payload.actualPklCount ?? 0)
+        : 0;
+    const rel = hasBreakdown
+      ? (payload.relocatedPklCount ?? 0)
+      : payload.relocationRequested
+        ? (payload.actualPklCount ?? 0)
+        : 0;
+    const enf = hasBreakdown
+      ? (payload.enforcedPklCount ?? 0)
+      : !payload.relocationRequested && payload.actionType === 'ADMINISTRATIVE_ACTION'
+        ? (payload.actualPklCount ?? 0)
+        : 0;
+    const totalActual = hasBreakdown ? edu + rel + enf : (payload.actualPklCount ?? 0);
+    const relocationRequested = hasBreakdown ? rel > 0 : Boolean(payload.relocationRequested);
+    const derivedActionType =
+      payload.actionType ??
+      (rel > 0
+        ? 'RELOCATION_ASSISTANCE'
+        : enf > 0
+          ? 'ADMINISTRATIVE_ACTION'
+          : 'EDUCATION_WARNING');
+
     target.status = 'PENDING_VALIDATION';
     target.afterImageUrl = URL.createObjectURL(afterFile);
-    target.actionType = payload.actionType;
-    target.actualPklCount = payload.actualPklCount;
+    target.actionType = derivedActionType;
+    target.actualPklCount = totalActual;
+    target.educatedPklCount = edu;
+    target.relocatedPklCount = rel;
+    target.enforcedPklCount = enf;
     target.educationNotes = payload.educationNotes;
-    target.relocationRequested = payload.relocationRequested;
+    target.relocationRequested = relocationRequested;
     target.actionByUserId = user.id;
     target.actionSubmittedAt = target.actionSubmittedAt ?? now;
-    if (!payload.relocationRequested || payload.actualPklCount === 0) {
+    if (!relocationRequested || rel === 0) {
       target.relocationMatchStatus = null;
       target.unaccommodatedPklCount = 0;
       target.relocationAllocations = [];
@@ -1628,9 +1682,12 @@ export const offlineMock = {
       toStatus: 'PENDING_VALIDATION',
       note: payload.educationNotes,
       metadata: {
-        actionType: payload.actionType,
-        actualPklCount: payload.actualPklCount,
-        relocationRequested: payload.relocationRequested,
+        actionType: derivedActionType,
+        actualPklCount: totalActual,
+        educatedPklCount: edu,
+        relocatedPklCount: rel,
+        enforcedPklCount: enf,
+        relocationRequested,
       },
       createdAt: now,
     });

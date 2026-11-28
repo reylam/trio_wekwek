@@ -191,6 +191,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'RELOCATION_ASSISTANCE',
         actualPklCount: 3,
+        educatedPklCount: 0,
+        relocatedPklCount: 3,
+        enforcedPklCount: 0,
         educationNotes:
           'Pendataan 3 pedagang minuman & jajanan kaki lima di trotoar Sarinah. Pedagang bersedia diarahkan ke lokasi binaan terdekat.',
         relocationRequested: true,
@@ -280,6 +283,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'RELOCATION_ASSISTANCE',
         actualPklCount: 2,
+        educatedPklCount: 0,
+        relocatedPklCount: 2,
+        enforcedPklCount: 0,
         educationNotes: 'Edukasi Perda Ketertiban Umum dan pengajuan penempatan di Lokbin JP 25.',
         relocationRequested: true,
         actionByUserId: 'usr-satpol-jkt',
@@ -372,6 +378,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'RELOCATION_ASSISTANCE',
         actualPklCount: 2,
+        educatedPklCount: 0,
+        relocatedPklCount: 2,
+        enforcedPklCount: 0,
         educationNotes: 'Penataan persuasif berjalan kondusif.',
         relocationRequested: true,
         actionByUserId: 'usr-satpol-jkt',
@@ -498,6 +507,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'RELOCATION_ASSISTANCE',
         actualPklCount: 4,
+        educatedPklCount: 0,
+        relocatedPklCount: 4,
+        enforcedPklCount: 0,
         educationNotes:
           'Pendekatan humanis kepada 4 pelaku usaha kuliner di trotoar Pandanaran. Memohon penetapan Selter Binaan terdekat dari Dinas Koperasi & UKM.',
         relocationRequested: true,
@@ -587,6 +599,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'RELOCATION_ASSISTANCE',
         actualPklCount: 2,
+        educatedPklCount: 0,
+        relocatedPklCount: 2,
+        enforcedPklCount: 0,
         educationNotes: 'Pedagang menyetujui arahan relokasi ke sentra binaan.',
         relocationRequested: true,
         actionByUserId: 'usr-satpol-smg',
@@ -679,6 +694,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'RELOCATION_ASSISTANCE',
         actualPklCount: 3,
+        educatedPklCount: 0,
+        relocatedPklCount: 3,
+        enforcedPklCount: 0,
         educationNotes: 'Pendampingan bersama pengurus paguyuban UMKM.',
         relocationRequested: true,
         actionByUserId: 'usr-satpol-smg',
@@ -740,6 +758,9 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         ),
         actionType: 'EDUCATION_WARNING',
         actualPklCount: 2,
+        educatedPklCount: 2,
+        relocatedPklCount: 0,
+        enforcedPklCount: 0,
         educationNotes: 'Edukasi lisan diberikan di lokasi.',
         relocationRequested: false,
         actionByUserId: 'usr-satpol-smg',
@@ -844,6 +865,41 @@ function buildMockAnalytics(state: MockRegionState): DinasAnalyticsData {
     (r) => r.relocationSiteId !== null,
   ).length;
 
+  const actionSummary: DinasAnalyticsData['actionSummary'] = validatedReports.reduce(
+    (acc, r) => {
+      const actual = Math.max(0, r.actualPklCount ?? 0);
+      const hasExplicit =
+        (r.educatedPklCount ?? 0) + (r.relocatedPklCount ?? 0) + (r.enforcedPklCount ?? 0) >
+        0;
+      const edu = hasExplicit
+        ? (r.educatedPklCount ?? 0)
+        : !r.relocationRequested && r.actionType !== 'ADMINISTRATIVE_ACTION'
+          ? actual
+          : 0;
+      const rel = hasExplicit
+        ? (r.relocatedPklCount ?? 0)
+        : r.relocationRequested
+          ? actual
+          : 0;
+      const enf = hasExplicit
+        ? (r.enforcedPklCount ?? 0)
+        : !r.relocationRequested && r.actionType === 'ADMINISTRATIVE_ACTION'
+          ? actual
+          : 0;
+      acc.totalActualPkl += hasExplicit ? edu + rel + enf : actual;
+      acc.educatedPklTotal += edu;
+      acc.relocatedPklTotal += rel;
+      acc.enforcedPklTotal += enf;
+      return acc;
+    },
+    {
+      totalActualPkl: 0,
+      educatedPklTotal: 0,
+      relocatedPklTotal: 0,
+      enforcedPklTotal: 0,
+    },
+  );
+
   const activeSites = state.sites.filter((s) => s.isActive);
   const capacityOverview: DinasAnalyticsData['capacityOverview'] = {
     totalSites: activeSites.length,
@@ -939,6 +995,7 @@ function buildMockAnalytics(state: MockRegionState): DinasAnalyticsData {
       avgResponseSlaMinutes,
       totalRelocationDirected,
     },
+    actionSummary,
     capacityOverview,
     teamPerformance,
     dailyTrend,

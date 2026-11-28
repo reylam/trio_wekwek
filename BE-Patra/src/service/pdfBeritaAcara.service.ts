@@ -41,9 +41,9 @@ const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 const ACTION_TYPE_LABEL: Record<EnforcementActionType, string> = {
-  EDUCATION_WARNING: 'Edukasi & Teguran Persuasif',
-  ADMINISTRATIVE_ACTION: 'Tindakan Administratif',
-  RELOCATION_ASSISTANCE: 'Pendampingan Relokasi',
+  EDUCATION_WARNING: 'Pindah Mandiri (Pasca Edukasi)',
+  ADMINISTRATIVE_ACTION: 'Menolak / Penindakan Lanjutan',
+  RELOCATION_ASSISTANCE: 'Direlokasi ke Lokasi Binaan',
 };
 
 const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
@@ -129,6 +129,9 @@ export interface BeritaAcaraContext {
   isSimulationMode: boolean;
   detectedCount: number;
   actualPklCount: number | null;
+  educatedPklCount: number;
+  relocatedPklCount: number;
+  enforcedPklCount: number;
   actionType: EnforcementActionType | null;
   educationNotes: string | null;
   createdAt: Date;
@@ -181,6 +184,9 @@ export function buildBeritaAcaraContext(
     isSimulationMode: record.isSimulationMode,
     detectedCount: record.detectedCount,
     actualPklCount: record.actualPklCount,
+    educatedPklCount: record.educatedPklCount ?? 0,
+    relocatedPklCount: record.relocatedPklCount ?? 0,
+    enforcedPklCount: record.enforcedPklCount ?? 0,
     actionType: record.actionType,
     educationNotes: record.educationNotes,
     createdAt: record.createdAt,
@@ -431,8 +437,10 @@ export function renderBeritaAcaraPdf(
       ['Durasi SLA Respon', formatSlaDuration(ctx.createdAt, ctx.actionSubmittedAt)],
       ['Waktu Validasi Dinas', formatWib(ctx.validatedAt)],
       [
-        'Jumlah PKL (Terdeteksi / Aktual)',
-        `${ctx.detectedCount} / ${ctx.actualPklCount ?? '-'}`,
+        'Jumlah PKL (AI / Aktual)',
+        ctx.actualPklCount === null
+          ? `${ctx.detectedCount} / -`
+          : `${ctx.detectedCount} / ${ctx.actualPklCount} (Mandiri ${ctx.educatedPklCount}, Relokasi ${ctx.relocatedPklCount}, Tindak ${ctx.enforcedPklCount})`,
       ],
       ['Status Laporan', 'TERVALIDASI (VALIDATED)'],
     ];

@@ -81,20 +81,52 @@ export const relocationAllocationInputSchema = z.object({
 
 export type RelocationAllocationInput = z.infer<typeof relocationAllocationInputSchema>;
 
-export const submitReportActionSchema = z.object({
-  actionType: enforcementActionTypeSchema,
-  actualPklCount: z
-    .number()
-    .int('Estimasi jumlah PKL aktual harus bilangan bulat.')
-    .min(0, 'Estimasi jumlah PKL aktual minimal 0.'),
-  educationNotes: z
-    .string()
-    .trim()
-    .min(5, 'Catatan edukasi minimal 5 karakter.')
-    .max(1000),
-  relocationRequested: z.boolean().default(false),
-  allocations: z.array(relocationAllocationInputSchema).min(1).optional(),
-});
+export const submitReportActionSchema = z
+  .object({
+    actionType: enforcementActionTypeSchema.optional(),
+    actualPklCount: z
+      .number()
+      .int('Estimasi jumlah PKL aktual harus bilangan bulat.')
+      .min(0, 'Estimasi jumlah PKL aktual minimal 0.')
+      .max(5000)
+      .optional(),
+    educatedPklCount: z
+      .number()
+      .int('Jumlah PKL pindah mandiri harus bilangan bulat.')
+      .min(0, 'Jumlah PKL pindah mandiri minimal 0.')
+      .max(5000)
+      .optional(),
+    relocatedPklCount: z
+      .number()
+      .int('Jumlah PKL direlokasi harus bilangan bulat.')
+      .min(0, 'Jumlah PKL direlokasi minimal 0.')
+      .max(5000)
+      .optional(),
+    enforcedPklCount: z
+      .number()
+      .int('Jumlah PKL penindakan lanjutan harus bilangan bulat.')
+      .min(0, 'Jumlah PKL penindakan lanjutan minimal 0.')
+      .max(5000)
+      .optional(),
+    educationNotes: z
+      .string()
+      .trim()
+      .min(5, 'Catatan edukasi minimal 5 karakter.')
+      .max(1000),
+    relocationRequested: z.boolean().default(false),
+    allocations: z.array(relocationAllocationInputSchema).min(1).optional(),
+  })
+  .refine(
+    (data) =>
+      data.educatedPklCount !== undefined ||
+      data.relocatedPklCount !== undefined ||
+      data.enforcedPklCount !== undefined ||
+      (data.actionType !== undefined && data.actualPklCount !== undefined),
+    {
+      message:
+        'Wajib mengisi rincian respons PKL atau pasangan actionType dan actualPklCount.',
+    },
+  );
 
 export type SubmitReportActionInput = z.infer<typeof submitReportActionSchema>;
 
@@ -171,6 +203,9 @@ export interface ViolationReportDto {
   afterImageUrl: string | null;
   actionType: EnforcementActionType | null;
   actualPklCount: number | null;
+  educatedPklCount: number;
+  relocatedPklCount: number;
+  enforcedPklCount: number;
   educationNotes: string | null;
   relocationRequested: boolean;
   actionByUserId: string | null;

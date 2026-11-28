@@ -36,16 +36,12 @@ import {
   RELOCATION_MATCH_META,
   REPORT_STATUS_META,
 } from '@/lib/formatters';
-import { buildGoogleMapsRouteUrl } from '@/lib/reportHelpers';
-import type { EnforcementActionType, ViolationReportDetailDto } from '@/types';
+import {
+  buildGoogleMapsRouteUrl,
+  computePklResponseSummary,
+} from '@/lib/reportHelpers';
+import type { ViolationReportDetailDto } from '@/types';
 import { cn } from '@/lib/utils';
-
-// KONTRAK DATA: EnforcementActionType wajib single-select dari 3 enum resmi BE-Patra
-const ACTION_OPTIONS: Array<{ value: EnforcementActionType; label: string }> = [
-  { value: 'EDUCATION_WARNING', label: 'Issue Warning (Edukasi)' },
-  { value: 'RELOCATION_ASSISTANCE', label: 'Relocated Vendor' },
-  { value: 'ADMINISTRATIVE_ACTION', label: 'Enforcement' },
-];
 
 type SubmissionView = 'form' | 'success' | 'error';
 
@@ -60,11 +56,10 @@ export default function ReportDetailPage() {
   const [afterFile, setAfterFile] = useState<File | null>(null);
   const [afterPreviewUrl, setAfterPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [actionType, setActionType] =
-    useState<EnforcementActionType>('EDUCATION_WARNING');
-  const [actualPklCount, setActualPklCount] = useState<string>('1');
+  const [educatedPklCount, setEducatedPklCount] = useState<string>('1');
+  const [relocatedPklCount, setRelocatedPklCount] = useState<string>('0');
+  const [enforcedPklCount, setEnforcedPklCount] = useState<string>('0');
   const [educationNotes, setEducationNotes] = useState('');
-  const [relocationRequested, setRelocationRequested] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
 
@@ -88,10 +83,30 @@ export default function ReportDetailPage() {
   // Prefill form dari data laporan (hanya saat report.id berubah agar input tidak tertimpa)
   useEffect(() => {
     if (!report) return;
-    setActualPklCount(String(report.actualPklCount ?? report.detectedCount));
-    if (report.actionType) setActionType(report.actionType);
+    const savedEdu = report.educatedPklCount ?? 0;
+    const savedRel = report.relocatedPklCount ?? 0;
+    const savedEnf = report.enforcedPklCount ?? 0;
+    if (savedEdu + savedRel + savedEnf > 0) {
+      setEducatedPklCount(String(savedEdu));
+      setRelocatedPklCount(String(savedRel));
+      setEnforcedPklCount(String(savedEnf));
+    } else {
+      const baseTotal = Math.max(0, report.actualPklCount ?? report.detectedCount);
+      if (report.actionType === 'RELOCATION_ASSISTANCE' || report.relocationRequested) {
+        setEducatedPklCount('0');
+        setRelocatedPklCount(String(baseTotal));
+        setEnforcedPklCount('0');
+      } else if (report.actionType === 'ADMINISTRATIVE_ACTION') {
+        setEducatedPklCount('0');
+        setRelocatedPklCount('0');
+        setEnforcedPklCount(String(baseTotal));
+      } else {
+        setEducatedPklCount(String(baseTotal));
+        setRelocatedPklCount('0');
+        setEnforcedPklCount('0');
+      }
+    }
     if (report.educationNotes) setEducationNotes(report.educationNotes);
-    setRelocationRequested(report.relocationRequested);
   }, [report?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -100,19 +115,36 @@ export default function ReportDetailPage() {
     };
   }, [afterPreviewUrl]);
 
+  const parseCountField = (raw: string): number => {
+    if (raw.trim() === '') return 0;
+    if (!/^-?\d+$/.test(raw.trim())) return Number.NaN;
+    return Number.parseInt(raw.trim(), 10);
+  };
+
+  const responseSummary = computePklResponseSummary({
+    educated: parseCountField(educatedPklCount),
+    relocated: parseCountField(relocatedPklCount),
+    enforced: parseCountField(enforcedPklCount),
+  });
+
   const submitMutation = useMutation({
     mutationFn: async () => {
       if (!reportId || !afterFile) {
         throw new Error('Foto bukti After wajib diunggah.');
       }
-      const parsedCount = Number.parseInt(actualPklCount, 10);
+      if (responseSummary.hasInvalidInput) {
+        throw new Error('Jumlah PKL pada tiap respons harus berupa bilangan bulat 0 atau lebih.');
+      }
       return reportApi.submitAction(
         reportId,
         {
-          actionType,
-          actualPklCount: Number.isNaN(parsedCount) ? 0 : Math.max(0, parsedCount),
+          educatedPklCount: responseSummary.educated,
+          relocatedPklCount: responseSummary.relocated,
+          enforcedPklCount: responseSummary.enforced,
+          actionType: responseSummary.primaryActionType,
+          actualPklCount: responseSummary.totalActual,
           educationNotes: educationNotes.trim(),
-          relocationRequested,
+          relocationRequested: responseSummary.relocationRequested,
         },
         afterFile,
       );
@@ -186,6 +218,10 @@ export default function ReportDetailPage() {
       setFormError('Mohon ambil atau pilih Foto Bukti After terlebih dahulu.');
       return;
     }
+    if (responseSummary.hasInvalidInput) {
+      setFormError('Jumlah PKL pada setiap kategori respons harus berupa bilangan bulat ≥ 0.');
+      return;
+    }
     if (educationNotes.trim().length < 5) {
       setFormError('Catatan edukasi/lapangan wajib diisi minimal 5 karakter.');
       return;
@@ -232,16 +268,21 @@ export default function ReportDetailPage() {
                   {REPORT_STATUS_META[lastSubmittedReport.status].shortLabel}
                 </dd>
 
-                <dt className="text-slate-400 sm:col-span-5">Action Type</dt>
+                <dt className="text-slate-400 sm:col-span-5">Ringkasan Tindak Lanjut</dt>
                 <dd className="font-semibold text-primary sm:col-span-7">
                   {lastSubmittedReport.actionType
                     ? ENFORCEMENT_ACTION_LABELS[lastSubmittedReport.actionType]
                     : '-'}
                 </dd>
 
-                <dt className="text-slate-400 sm:col-span-5">Estimated Vendor Count</dt>
+                <dt className="text-slate-400 sm:col-span-5">Total PKL Aktual</dt>
                 <dd className="font-semibold text-primary sm:col-span-7">
-                  {lastSubmittedReport.actualPklCount ?? 0} Vendors
+                  <div>{lastSubmittedReport.actualPklCount ?? 0} PKL</div>
+                  <div className="mt-1 text-[11px] font-medium text-slate-500">
+                    Mandiri: {lastSubmittedReport.educatedPklCount ?? 0} • Relokasi:{' '}
+                    {lastSubmittedReport.relocatedPklCount ?? 0} • Penindakan:{' '}
+                    {lastSubmittedReport.enforcedPklCount ?? 0}
+                  </div>
                 </dd>
 
                 <dt className="text-slate-400 sm:col-span-5">Field Education Notes</dt>
@@ -250,12 +291,12 @@ export default function ReportDetailPage() {
                 </dd>
 
                 <dt className="text-slate-400 sm:col-span-5">
-                  MSME Agency Coordination
+                  Koordinasi Lokasi Binaan
                 </dt>
                 <dd className="font-semibold text-primary sm:col-span-7">
                   {lastSubmittedReport.relocationRequested
-                    ? 'Forwarded to Dinas UMKM'
-                    : 'Not Required'}
+                    ? `Otomatis diteruskan ke Sudin PPKUKM (${lastSubmittedReport.relocatedPklCount ?? 0} slot)`
+                    : 'Tidak perlu alokasi lapak (0 relokasi)'}
                 </dd>
 
                 <dt className="text-slate-400 sm:col-span-5">Evidence</dt>
@@ -677,7 +718,7 @@ export default function ReportDetailPage() {
             </div>
           )}
 
-          <div className="flex flex-1 flex-col justify-center p-5 sm:p-8 lg:p-10">
+          <div className="flex flex-1 flex-col justify-start p-5 sm:p-8 lg:p-10">
             {canSubmitAction ? (
               <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl space-y-5">
                 {formError && (
@@ -739,45 +780,137 @@ export default function ReportDetailPage() {
                   )}
                 </label>
 
-                {/* Action Type (Single-Select Sesuai Enum Kontrak BE-Patra) */}
+                {/* Hasil Respons PKL Pasca-Edukasi (3-Outcome Breakdown) */}
                 <div>
-                  <label className="block text-base font-extrabold text-primary">
-                    Action Type
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-4">
-                    {ACTION_OPTIONS.map((opt) => {
-                      const selected = actionType === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setActionType(opt.value)}
-                          className="inline-flex items-center gap-2 text-xs font-medium text-primary"
-                        >
-                          <span
-                            className={cn(
-                              'flex h-5 w-5 items-center justify-center rounded-full border-2 transition',
-                              selected
-                                ? 'border-primary bg-primary/15'
-                                : 'border-accent bg-white',
-                            )}
-                          >
-                            {selected && (
-                              <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-                            )}
-                          </span>
-                          <span className={selected ? 'font-bold' : 'font-medium'}>
-                            {opt.label}
-                          </span>
-                        </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-base font-extrabold text-primary">
+                      Hasil Respons PKL Pasca-Edukasi
+                    </label>
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
+                        AI: {report.detectedCount} PKL
+                      </span>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-primary">
+                        Aktual: {responseSummary.totalActual} PKL
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    Seluruh PKL diedukasi secara persuasif terlebih dahulu. Isikan jumlah PKL pada masing-masing respons di bawah ini.
+                  </p>
+
+                  {/* Preset 1-Klik untuk kasus seragam */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {(() => {
+                      const base = Math.max(
+                        1,
+                        responseSummary.totalActual > 0
+                          ? responseSummary.totalActual
+                          : report.detectedCount,
                       );
-                    })}
+                      const applyPreset = (edu: number, rel: number, enf: number) => {
+                        setEducatedPklCount(String(edu));
+                        setRelocatedPklCount(String(rel));
+                        setEnforcedPklCount(String(enf));
+                      };
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => applyPreset(base, 0, 0)}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                          >
+                            Semua Pindah Mandiri ({base})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => applyPreset(0, base, 0)}
+                            className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-blue-100"
+                          >
+                            Semua Direlokasi ({base})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => applyPreset(0, 0, base)}
+                            className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100"
+                          >
+                            Semua Penindakan ({base})
+                          </button>
+                        </>
+                      );
+                    })()}
+                  </div>
+
+                  {/* 3 Input Jumlah Respons PKL */}
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3">
+                      <label
+                        htmlFor="educatedPklCount"
+                        className="block text-xs font-extrabold text-emerald-900"
+                      >
+                        Pindah Mandiri
+                      </label>
+                      <input
+                        id="educatedPklCount"
+                        type="number"
+                        min={0}
+                        max={200}
+                        value={educatedPklCount}
+                        onChange={(e) => setEducatedPklCount(e.target.value)}
+                        className="mt-1.5 w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-mono text-sm font-bold text-primary focus:border-primary focus:outline-none"
+                      />
+                      <p className="mt-1 text-[10px] leading-tight text-slate-500">
+                        Mengosongkan tempat sendiri, 0 slot lapak
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+                      <label
+                        htmlFor="relocatedPklCount"
+                        className="block text-xs font-extrabold text-primary"
+                      >
+                        Direlokasi (Lokbin)
+                      </label>
+                      <input
+                        id="relocatedPklCount"
+                        type="number"
+                        min={0}
+                        max={200}
+                        value={relocatedPklCount}
+                        onChange={(e) => setRelocatedPklCount(e.target.value)}
+                        className="mt-1.5 w-full rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-mono text-sm font-bold text-primary focus:border-primary focus:outline-none"
+                      />
+                      <p className="mt-1 text-[10px] leading-tight text-slate-500">
+                        Bersedia pindah &amp; masuk waterfall kuota
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3">
+                      <label
+                        htmlFor="enforcedPklCount"
+                        className="block text-xs font-extrabold text-amber-900"
+                      >
+                        Menolak / Penindakan
+                      </label>
+                      <input
+                        id="enforcedPklCount"
+                        type="number"
+                        min={0}
+                        max={200}
+                        value={enforcedPklCount}
+                        onChange={(e) => setEnforcedPklCount(e.target.value)}
+                        className="mt-1.5 w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 font-mono text-sm font-bold text-primary focus:border-primary focus:outline-none"
+                      />
+                      <p className="mt-1 text-[10px] leading-tight text-slate-500">
+                        Penindakan lanjutan &amp; pantauan hotspot
+                      </p>
+                    </div>
                   </div>
                 </div>
 
-                {/* Field Education Notes + Vendor Count + Relocation Checkbox */}
+                {/* Field Education Notes + Total Aktual & Info Relokasi Otomatis */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                  <div className="sm:col-span-7">
+                  <div className="flex flex-col sm:col-span-7">
                     <label
                       htmlFor="educationNotes"
                       className="block text-base font-extrabold text-primary"
@@ -789,42 +922,52 @@ export default function ReportDetailPage() {
                       rows={5}
                       value={educationNotes}
                       onChange={(e) => setEducationNotes(e.target.value)}
-                      placeholder="Type here..."
-                      className="mt-2 w-full rounded-2xl border border-primary/50 bg-white px-4 py-3 text-xs leading-relaxed text-primary placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+                      placeholder="Catat hasil pendekatan persuasif, alasan PKL pindah mandiri/relokasi/menolak..."
+                      className="mt-2 min-h-[124px] w-full flex-1 rounded-2xl border border-primary/50 bg-white px-4 py-3 text-xs leading-relaxed text-primary placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
                     />
                   </div>
 
-                  <div className="space-y-4 sm:col-span-5">
+                  <div className="space-y-3 sm:col-span-5">
                     <div>
-                      <label
-                        htmlFor="actualPklCount"
-                        className="block text-base font-extrabold text-primary"
-                      >
-                        Vendor Count
-                      </label>
-                      <input
-                        id="actualPklCount"
-                        type="number"
-                        min={0}
-                        max={200}
-                        value={actualPklCount}
-                        onChange={(e) => setActualPklCount(e.target.value)}
-                        className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 font-mono text-sm font-bold text-primary focus:border-primary focus:bg-white focus:outline-none"
-                      />
+                      <div className="flex items-center justify-between">
+                        <span className="block text-base font-extrabold text-primary">
+                          Vendor Count
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-400">
+                          Total Otomatis
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 font-mono text-sm font-bold tabular-nums text-primary">
+                        <span>{responseSummary.totalActual} PKL</span>
+                        <span className="font-sans text-[10px] font-medium tabular-nums text-slate-500">
+                          ({responseSummary.educated} / {responseSummary.relocated} /{' '}
+                          {responseSummary.enforced})
+                        </span>
+                      </div>
                     </div>
 
-                    <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-xs leading-snug text-primary">
-                      <input
-                        type="checkbox"
-                        checked={relocationRequested}
-                        onChange={(e) => setRelocationRequested(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-primary accent-primary"
-                      />
-                      <span>
-                        Vendor <span className="underline">willing to move</span> to
-                        nearest designated site (Forward to MSME Agency).
-                      </span>
-                    </label>
+                    <div
+                      className={cn(
+                        'flex min-h-[80px] items-center rounded-xl border px-3.5 py-2.5 text-xs leading-snug',
+                        responseSummary.relocationRequested
+                          ? 'border-blue-200 bg-blue-50 text-primary'
+                          : 'border-slate-200 bg-slate-50 text-slate-600',
+                      )}
+                    >
+                      {responseSummary.relocationRequested ? (
+                        <p className="font-medium">
+                          <span className="font-bold">Otomatis diteruskan</span> ke Sudin PPKUKM untuk alokasi{' '}
+                          <span className="font-bold">
+                            {responseSummary.relocated} slot Lokasi Binaan
+                          </span>
+                          .
+                        </p>
+                      ) : (
+                        <p className="font-medium">
+                          0 PKL direlokasi (tidak memakai slot Lokasi Binaan). Kasus tetap dikirim ke Sudin untuk verifikasi.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -891,7 +1034,9 @@ export default function ReportDetailPage() {
                 </div>
 
                 <div>
-                  <h2 className="text-base font-extrabold text-primary">Action Type</h2>
+                  <h2 className="text-base font-extrabold text-primary">
+                    Ringkasan Tindak Lanjut
+                  </h2>
                   <div className="mt-1.5 rounded-xl border border-primary/50 px-4 py-2.5 text-xs font-medium text-primary">
                     {report.actionType
                       ? ENFORCEMENT_ACTION_LABELS[report.actionType]
@@ -900,9 +1045,22 @@ export default function ReportDetailPage() {
                 </div>
 
                 <div>
-                  <h2 className="text-base font-extrabold text-primary">Vendor Count</h2>
-                  <div className="mt-1.5 rounded-xl border border-primary/50 px-4 py-2.5 text-xs font-medium text-primary">
-                    {report.actualPklCount ?? '-'} Vendors
+                  <h2 className="text-base font-extrabold text-primary">
+                    Total PKL Aktual &amp; Rincian Respons
+                  </h2>
+                  <div className="mt-1.5 rounded-xl border border-primary/50 px-4 py-2.5 text-xs text-primary">
+                    <div className="font-bold">{report.actualPklCount ?? '-'} PKL</div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-emerald-800">
+                        Pindah Mandiri: {report.educatedPklCount ?? 0}
+                      </span>
+                      <span className="rounded-md bg-blue-50 px-2 py-0.5 text-primary">
+                        Direlokasi: {report.relocatedPklCount ?? 0}
+                      </span>
+                      <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800">
+                        Penindakan: {report.enforcedPklCount ?? 0}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -915,21 +1073,17 @@ export default function ReportDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2.5 pt-1 text-xs text-primary">
-                  <span
-                    className={cn(
-                      'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                      report.relocationRequested
-                        ? 'border-primary bg-primary text-white'
-                        : 'border-slate-300 bg-white',
-                    )}
-                  >
-                    {report.relocationRequested && <Check className="h-3 w-3 stroke-[3]" />}
-                  </span>
-                  <span>
-                    Vendor <span className="underline">willing to move</span> to nearest
-                    designated site (Forward to MSME Agency).
-                  </span>
+                <div
+                  className={cn(
+                    'rounded-xl border px-4 py-2.5 text-xs font-medium',
+                    report.relocationRequested
+                      ? 'border-blue-200 bg-blue-50 text-primary'
+                      : 'border-slate-200 bg-slate-50 text-slate-600',
+                  )}
+                >
+                  {report.relocationRequested
+                    ? `Otomatis diteruskan ke Sudin PPKUKM untuk alokasi ${report.relocatedPklCount ?? 0} slot Lokasi Binaan.`
+                    : 'Tidak memerlukan slot Lokasi Binaan (0 PKL direlokasi).'}
                 </div>
 
                 {(report.relocationSiteName || report.relocationAllocations.length > 0) && (

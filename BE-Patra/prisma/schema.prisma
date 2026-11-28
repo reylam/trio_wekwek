@@ -225,10 +225,13 @@ model ViolationReport {
   beforeImageUrl              String
   isSimulationMode            Boolean                      @default(false)
 
-  // Data penindakan Satpol PP (After)
+  // Data penindakan Satpol PP (After & Rincian Respons PKL Pasca-Edukasi)
   afterImageUrl               String?
   actionType                  EnforcementActionType?
   actualPklCount              Int?
+  educatedPklCount            Int                          @default(0)
+  relocatedPklCount           Int                          @default(0)
+  enforcedPklCount            Int                          @default(0)
   educationNotes              String?
   relocationRequested         Boolean                      @default(false)
   actionByUserId              String?

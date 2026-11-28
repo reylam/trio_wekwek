@@ -84,9 +84,9 @@ export const REPORT_STATUS_META: Record<
 };
 
 export const ENFORCEMENT_ACTION_LABELS: Record<EnforcementActionType, string> = {
-  EDUCATION_WARNING: 'Edukasi & Himbauan',
-  ADMINISTRATIVE_ACTION: 'Penertiban Administratif',
-  RELOCATION_ASSISTANCE: 'Pendampingan Relokasi',
+  EDUCATION_WARNING: 'Pindah Mandiri (Pasca Edukasi)',
+  ADMINISTRATIVE_ACTION: 'Menolak / Penindakan Lanjutan',
+  RELOCATION_ASSISTANCE: 'Direlokasi ke Lokasi Binaan',
 };
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {

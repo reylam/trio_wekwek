@@ -448,11 +448,27 @@ export default function ValidationSplitPage() {
                 <dt className="text-slate-400">Permintaan Relokasi</dt>
                 <dd className="mt-0.5 font-semibold">
                   {report.relocationRequested ? (
-                    <span className="text-primary">Ya, butuh Lokasi Binaan</span>
+                    <span className="text-primary">
+                      Ya, {report.relocatedPklCount > 0 ? report.relocatedPklCount : (report.actualPklCount ?? 0)} PKL ke Lokasi Binaan
+                    </span>
                   ) : (
-                    <span className="text-slate-500">Tidak diajukan</span>
+                    <span className="text-slate-500">
+                      Tidak (Pindah Mandiri / Penindakan)
+                    </span>
                   )}
                 </dd>
+              </div>
+              <div className="col-span-2 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-[11px]">
+                <span className="font-bold text-slate-600">Respons Pasca-Edukasi:</span>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono font-semibold text-emerald-700">
+                  Pindah Mandiri: {report.educatedPklCount}
+                </span>
+                <span className="rounded-full bg-[#E9F1FD] px-2 py-0.5 font-mono font-semibold text-primary">
+                  Direlokasi: {report.relocatedPklCount}
+                </span>
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono font-semibold text-amber-800">
+                  Penindakan: {report.enforcedPklCount}
+                </span>
               </div>
               <div className="col-span-2 border-t border-slate-200/70 pt-2.5">
                 <dt className="text-slate-400">Catatan Edukasi Lapangan</dt>

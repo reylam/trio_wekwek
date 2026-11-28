@@ -4,8 +4,38 @@ import {
   buildGoogleMapsRouteUrl,
   buildPaginationItems,
   computeDurationDisplay,
+  computePklResponseSummary,
   computeReportCounts,
 } from './reportHelpers.ts';
+
+test('computePklResponseSummary menghitung rincian respons pasca-edukasi dan menolak angka negatif/non-integer', () => {
+  const mixed = computePklResponseSummary({ educated: 1, relocated: 3, enforced: 1 });
+  assert.deepEqual(mixed, {
+    educated: 1,
+    relocated: 3,
+    enforced: 1,
+    totalActual: 5,
+    relocationRequested: true,
+    primaryActionType: 'RELOCATION_ASSISTANCE',
+    hasInvalidInput: false,
+  });
+
+  const selfVacateOnly = computePklResponseSummary({ educated: 2, relocated: 0, enforced: 0 });
+  assert.equal(selfVacateOnly.totalActual, 2);
+  assert.equal(selfVacateOnly.relocationRequested, false);
+  assert.equal(selfVacateOnly.primaryActionType, 'EDUCATION_WARNING');
+
+  const zeroAll = computePklResponseSummary({ educated: 0, relocated: 0, enforced: 0 });
+  assert.equal(zeroAll.totalActual, 0);
+  assert.equal(zeroAll.relocationRequested, false);
+  assert.equal(zeroAll.hasInvalidInput, false);
+
+  const negative = computePklResponseSummary({ educated: -1, relocated: 2, enforced: 0 });
+  assert.equal(negative.hasInvalidInput, true);
+
+  const decimal = computePklResponseSummary({ educated: 1.5, relocated: 0, enforced: 0 });
+  assert.equal(decimal.hasInvalidInput, true);
+});
 
 test('computeReportCounts menghitung total dan setiap status dengan tepat termasuk array kosong', () => {
   const counts = computeReportCounts([

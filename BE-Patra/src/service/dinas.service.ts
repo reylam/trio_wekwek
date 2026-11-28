@@ -43,6 +43,10 @@ export function createDinasService(deps: DinasServiceDeps = {}) {
       const totalIncomingReports = reports.length;
       let validatedCount = 0;
       let totalRelocationDirected = 0;
+      let totalActualPkl = 0;
+      let educatedPklTotal = 0;
+      let relocatedPklTotal = 0;
+      let enforcedPklTotal = 0;
       let slaSumMinutes = 0;
       let slaCount = 0;
       let splitRelocationReportsCount = 0;
@@ -103,6 +107,32 @@ export function createDinasService(deps: DinasServiceDeps = {}) {
           if (r.relocationSiteId !== null) {
             totalRelocationDirected++;
           }
+          const reportActual = Math.max(0, r.actualPklCount ?? 0);
+          const hasExplicitBreakdown =
+            (r.educatedPklCount ?? 0) +
+              (r.relocatedPklCount ?? 0) +
+              (r.enforcedPklCount ?? 0) >
+            0;
+          const eduCount = hasExplicitBreakdown
+            ? (r.educatedPklCount ?? 0)
+            : !r.relocationRequested && r.actionType !== 'ADMINISTRATIVE_ACTION'
+              ? reportActual
+              : 0;
+          const relCount = hasExplicitBreakdown
+            ? (r.relocatedPklCount ?? 0)
+            : r.relocationRequested
+              ? reportActual
+              : 0;
+          const enfCount = hasExplicitBreakdown
+            ? (r.enforcedPklCount ?? 0)
+            : !r.relocationRequested && r.actionType === 'ADMINISTRATIVE_ACTION'
+              ? reportActual
+              : 0;
+          totalActualPkl += hasExplicitBreakdown ? eduCount + relCount + enfCount : reportActual;
+          educatedPklTotal += eduCount;
+          relocatedPklTotal += relCount;
+          enforcedPklTotal += enfCount;
+
           validatedPoints.push({
             id: r.id,
             lat: r.lat,
@@ -254,6 +284,12 @@ export function createDinasService(deps: DinasServiceDeps = {}) {
           validatedPercent,
           avgResponseSlaMinutes,
           totalRelocationDirected,
+        },
+        actionSummary: {
+          totalActualPkl,
+          educatedPklTotal,
+          relocatedPklTotal,
+          enforcedPklTotal,
         },
         capacityOverview: {
           totalSites: mappedSites.length,

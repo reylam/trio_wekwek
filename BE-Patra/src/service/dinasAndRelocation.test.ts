@@ -361,6 +361,11 @@ test('GET /api/dinas/analytics computes KPIs, WIB 30d trend, 24 peak hours, top 
         lng: 106.8229,
         detectedCount: 2,
         actualPklCount: 3,
+        actionType: 'RELOCATION_ASSISTANCE',
+        relocationRequested: true,
+        educatedPklCount: 1,
+        relocatedPklCount: 2,
+        enforcedPklCount: 0,
         assignedTeamId: 'team-jkp-1',
         // created 2026-11-22T18:00:00Z -> 2026-11-23 01:00 WIB (+45 menit SLA)
         createdAt: new Date('2026-11-22T18:00:00.000Z'),
@@ -581,6 +586,12 @@ test('GET /api/dinas/analytics computes KPIs, WIB 30d trend, 24 peak hours, top 
       validatedPercent: 28.6,
       avgResponseSlaMinutes: 30,
       totalRelocationDirected: 1,
+    });
+    assert.deepEqual(d.actionSummary, {
+      totalActualPkl: 3,
+      educatedPklTotal: 1,
+      relocatedPklTotal: 2,
+      enforcedPklTotal: 0,
     });
 
     // Tren 30 hari WIB berakhir di 2026-11-23 (karena 2026-11-22T20:00Z = 2026-11-23 03:00 WIB)

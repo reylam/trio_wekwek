@@ -147,6 +147,9 @@ erDiagram
         string afterImageUrl
         EnforcementActionType actionType
         int actualPklCount
+        int educatedPklCount
+        int relocatedPklCount
+        int enforcedPklCount
         string educationNotes
         boolean relocationRequested
         string actionByUserId FK
@@ -434,10 +437,13 @@ model ViolationReport {
   beforeImageUrl              String
   isSimulationMode            Boolean                      @default(false)
 
-  // Data penindakan Satpol PP (After)
+  // Data penindakan Satpol PP (After & Rincian Respons PKL Pasca-Edukasi)
   afterImageUrl               String?
   actionType                  EnforcementActionType?
   actualPklCount              Int?
+  educatedPklCount            Int                          @default(0)
+  relocatedPklCount           Int                          @default(0)
+  enforcedPklCount            Int                          @default(0)
   educationNotes              String?
   relocationRequested         Boolean                      @default(false)
   actionByUserId              String?
@@ -731,13 +737,16 @@ Dikirim sebagai `multipart/form-data`:
 `multipart/form-data`:
 
 - Field `afterPhoto`: File JPEG/PNG/WebP (`≤ 4 MB`)
-- Field `payload`: JSON string (field `allocations` bersifat opsional; jika dikosongkan saat `relocationRequested: true`, backend menyelaraskan dengan rekomendasi awal terhadap `actualPklCount`):
+- Field `payload`: JSON string (mendukung rincian 3 respons PKL pasca-edukasi persuasif: `educatedPklCount`, `relocatedPklCount`, `enforcedPklCount`; hanya `relocatedPklCount` yang memicu penahanan slot `pendingCapacity` & waterfall; field `allocations` opsional):
 
 ```json
 {
+  "educatedPklCount": 1,
+  "relocatedPklCount": 2,
+  "enforcedPklCount": 0,
   "actionType": "RELOCATION_ASSISTANCE",
-  "actualPklCount": 2,
-  "educationNotes": "Pedagang telah diedukasi secara persuasif terkait larangan berjualan di trotoar dan bersedia pindah ke Lokasi Binaan terdekat.",
+  "actualPklCount": 3,
+  "educationNotes": "Semua PKL diedukasi secara persuasif; 1 PKL bersedia pindah mandiri dan 2 PKL bersedia direlokasi ke Lokasi Binaan terdekat.",
   "relocationRequested": true,
   "allocations": [
     { "relocationSiteId": "site-jkp-2", "allocatedCount": 2 }
@@ -796,6 +805,12 @@ Dikirim sebagai `multipart/form-data`:
       "validatedPercent": 78.1,
       "avgResponseSlaMinutes": 38,
       "totalRelocationDirected": 14
+    },
+    "actionSummary": {
+      "totalActualPkl": 42,
+      "educatedPklTotal": 18,
+      "relocatedPklTotal": 16,
+      "enforcedPklTotal": 8
     },
     "capacityOverview": {
       "totalSites": 3,

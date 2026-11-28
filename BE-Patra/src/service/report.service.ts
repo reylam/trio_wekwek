@@ -5,6 +5,7 @@ import type {
   AuditLogDto,
   AutoDetectPayload,
   AutoDetectResponseData,
+  EnforcementActionType,
   JwtUserPayload,
   ListReportsQuery,
   RelocationMatchStatus,
@@ -97,6 +98,9 @@ export function mapReportToDto(record: ReportRecord): ViolationReportDto {
     afterImageUrl: record.afterImageUrl,
     actionType: record.actionType,
     actualPklCount: record.actualPklCount,
+    educatedPklCount: record.educatedPklCount ?? 0,
+    relocatedPklCount: record.relocatedPklCount ?? 0,
+    enforcedPklCount: record.enforcedPklCount ?? 0,
     educationNotes: record.educationNotes,
     relocationRequested: record.relocationRequested,
     actionByUserId: record.actionByUserId,
@@ -145,6 +149,91 @@ function toCreateAllocations(
     rankOrder: a.rankOrder,
     isRecommended,
   }));
+}
+
+export interface ResolvedPklResponseBreakdown {
+  educatedPklCount: number;
+  relocatedPklCount: number;
+  enforcedPklCount: number;
+  actualPklCount: number;
+  relocationRequested: boolean;
+  actionType: EnforcementActionType;
+}
+
+/**
+ * Menormalkan rincian respons PKL pasca-edukasi (Pindah Mandiri, Direlokasi, Penindakan Lanjutan).
+ * Mendukung payload baru (3 angka rincian) maupun payload legacy (`actionType` + `actualPklCount` + `relocationRequested`).
+ */
+export function resolvePklResponseBreakdown(
+  input: SubmitReportActionInput,
+): ResolvedPklResponseBreakdown {
+  const hasBreakdown =
+    input.educatedPklCount !== undefined ||
+    input.relocatedPklCount !== undefined ||
+    input.enforcedPklCount !== undefined;
+
+  if (hasBreakdown) {
+    const educated = input.educatedPklCount ?? 0;
+    const relocated = input.relocatedPklCount ?? 0;
+    const enforced = input.enforcedPklCount ?? 0;
+    const actualPklCount = educated + relocated + enforced;
+
+    if (input.actualPklCount !== undefined && input.actualPklCount !== actualPklCount) {
+      throw new AppError(
+        400,
+        'INVALID_PKL_BREAKDOWN',
+        'Total rincian respons PKL harus sama dengan jumlah PKL aktual.',
+      );
+    }
+
+    const relocationRequested = relocated > 0;
+    const actionType: EnforcementActionType =
+      relocated > 0
+        ? 'RELOCATION_ASSISTANCE'
+        : enforced > 0
+          ? 'ADMINISTRATIVE_ACTION'
+          : 'EDUCATION_WARNING';
+
+    return {
+      educatedPklCount: educated,
+      relocatedPklCount: relocated,
+      enforcedPklCount: enforced,
+      actualPklCount,
+      relocationRequested,
+      actionType,
+    };
+  }
+
+  const actualPklCount = input.actualPklCount ?? 0;
+  if (input.relocationRequested) {
+    const relocationRequested = actualPklCount > 0;
+    return {
+      educatedPklCount: 0,
+      relocatedPklCount: actualPklCount,
+      enforcedPklCount: 0,
+      actualPklCount,
+      relocationRequested,
+      actionType: input.actionType ?? 'RELOCATION_ASSISTANCE',
+    };
+  }
+  if (input.actionType === 'ADMINISTRATIVE_ACTION') {
+    return {
+      educatedPklCount: 0,
+      relocatedPklCount: 0,
+      enforcedPklCount: actualPklCount,
+      actualPklCount,
+      relocationRequested: false,
+      actionType: 'ADMINISTRATIVE_ACTION',
+    };
+  }
+  return {
+    educatedPklCount: actualPklCount,
+    relocatedPklCount: 0,
+    enforcedPklCount: 0,
+    actualPklCount,
+    relocationRequested: false,
+    actionType: input.actionType ?? 'EDUCATION_WARNING',
+  };
 }
 
 export interface ReportServiceDeps {
@@ -628,20 +717,22 @@ export function createReportService(deps: ReportServiceDeps = {}) {
         );
       }
 
+      const breakdown = resolvePklResponseBreakdown(input);
+
       let recommendedRelocationSiteId: string | null =
         existing.recommendedRelocationSiteId ?? null;
       let relocationMatchStatus: RelocationMatchStatus | null = null;
       let unaccommodatedPklCount = 0;
       let replaceAllocations: CreateReportAllocationData[] = [];
 
-      if (input.relocationRequested && input.actualPklCount > 0) {
+      if (breakdown.relocationRequested && breakdown.relocatedPklCount > 0) {
         if (input.allocations?.length) {
           const checked = await validateAndBuildCommitGuards({
             reportId: existing.id,
             regionId: existing.regionId,
             reportLat: existing.lat,
             reportLng: existing.lng,
-            requiredCount: input.actualPklCount,
+            requiredCount: breakdown.relocatedPklCount,
             rawAllocations: input.allocations,
             isRecommended: false,
           });
@@ -660,7 +751,7 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           const plan = selectRecommendedRelocationPlan(
             existing.lat,
             existing.lng,
-            input.actualPklCount,
+            breakdown.relocatedPklCount,
             activeSites,
           );
           recommendedRelocationSiteId = plan.recommendedRelocationSiteId;
@@ -683,10 +774,13 @@ export function createReportService(deps: ReportServiceDeps = {}) {
         {
           status: 'PENDING_VALIDATION',
           afterImageUrl,
-          actionType: input.actionType,
-          actualPklCount: input.actualPklCount,
+          actionType: breakdown.actionType,
+          actualPklCount: breakdown.actualPklCount,
+          educatedPklCount: breakdown.educatedPklCount,
+          relocatedPklCount: breakdown.relocatedPklCount,
+          enforcedPklCount: breakdown.enforcedPklCount,
           educationNotes: input.educationNotes.trim(),
-          relocationRequested: input.relocationRequested,
+          relocationRequested: breakdown.relocationRequested,
           actionByUserId: user.sub,
           actionSubmittedAt,
           recommendedRelocationSiteId,
@@ -702,9 +796,12 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           toStatus: 'PENDING_VALIDATION',
           note: input.educationNotes.trim(),
           metadata: {
-            actionType: input.actionType,
-            actualPklCount: input.actualPklCount,
-            relocationRequested: input.relocationRequested,
+            actionType: breakdown.actionType,
+            actualPklCount: breakdown.actualPklCount,
+            educatedPklCount: breakdown.educatedPklCount,
+            relocatedPklCount: breakdown.relocatedPklCount,
+            enforcedPklCount: breakdown.enforcedPklCount,
+            relocationRequested: breakdown.relocationRequested,
             ...(isRevisionResubmit && existing.afterImageUrl
               ? { previousAfterImageUrl: existing.afterImageUrl }
               : {}),
@@ -779,7 +876,10 @@ export function createReportService(deps: ReportServiceDeps = {}) {
         return this.formatDetail(updated, sites);
       }
 
-      const requiredCount = existing.actualPklCount ?? existing.detectedCount;
+      const requiredCount =
+        existing.relocatedPklCount > 0
+          ? existing.relocatedPklCount
+          : (existing.actualPklCount ?? existing.detectedCount);
       const isOverridden = Boolean(input.overrideAllocations?.length);
       const rawAllocations = isOverridden
         ? input.overrideAllocations!
@@ -930,7 +1030,12 @@ export function createReportService(deps: ReportServiceDeps = {}) {
         );
       }
 
-      const requiredCount = Math.max(1, existing.actualPklCount ?? existing.detectedCount);
+      const requiredCount = Math.max(
+        1,
+        existing.relocatedPklCount > 0
+          ? existing.relocatedPklCount
+          : (existing.actualPklCount ?? existing.detectedCount),
+      );
       const rawAllocations = input.allocations?.length
         ? input.allocations
         : [{ relocationSiteId: input.relocationSiteId!, allocatedCount: requiredCount }];

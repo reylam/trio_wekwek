@@ -75,6 +75,9 @@ export interface ReportRecord {
   afterImageUrl: string | null;
   actionType: EnforcementActionType | null;
   actualPklCount: number | null;
+  educatedPklCount: number;
+  relocatedPklCount: number;
+  enforcedPklCount: number;
   educationNotes: string | null;
   relocationRequested: boolean;
   actionByUserId: string | null;
@@ -143,6 +146,9 @@ export interface SubmitActionUpdateData {
   afterImageUrl: string;
   actionType: EnforcementActionType;
   actualPklCount: number;
+  educatedPklCount: number;
+  relocatedPklCount: number;
+  enforcedPklCount: number;
   educationNotes: string;
   relocationRequested: boolean;
   actionByUserId: string;
@@ -264,6 +270,9 @@ function mapPrismaReport(row: Prisma.ViolationReportGetPayload<object>): ReportR
     afterImageUrl: row.afterImageUrl,
     actionType: (row.actionType as EnforcementActionType | null) ?? null,
     actualPklCount: row.actualPklCount,
+    educatedPklCount: row.educatedPklCount,
+    relocatedPklCount: row.relocatedPklCount,
+    enforcedPklCount: row.enforcedPklCount,
     educationNotes: row.educationNotes,
     relocationRequested: row.relocationRequested,
     actionByUserId: row.actionByUserId,

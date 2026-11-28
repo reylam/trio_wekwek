@@ -360,6 +360,7 @@ Untuk mewujudkan peran Sudin sebagai **controller dan monitor**, kontrak data an
 
 1. **Perluasan `DinasAnalyticsData` (`GET /api/dinas/analytics`):**
    - Pertahankan seluruh field lama (`kpi`, `dailyTrend`, `peakHoursWib`, `topHotspotStreets`, `planningMap`).
+   - Tambahkan objek **`actionSummary`** untuk merangkum respons PKL pasca-edukasi pada laporan tervalidasi (`totalActualPkl`, `educatedPklTotal`, `relocatedPklTotal`, `enforcedPklTotal`).
    - Tambahkan field kapasitas pada `planningMap.relocationSites[]` (`maxCapacity`, `occupiedCapacity`, `pendingCapacity`, `availableCapacity`, `effectiveAvailableCapacity`, `occupancyPercent`, `capacityStatus`).
    - Tambahkan objek **`capacityOverview`**:
      - `totalSites`, `totalMaxCapacity`, `totalOccupiedCapacity`, `totalPendingCapacity`, `totalAvailableCapacity`.
@@ -393,7 +394,7 @@ Seluruh delta di bawah ini telah disinkronkan secara lengkap ke [.agent/rules/da
 | **`User`** | Tambah `teamId String?` (FK -> `PatrolTeam`, `onDelete: SetNull`), index `[regionId, role, teamId]` | Mengikat akun Satpol PP ke tim & wilayah tugasnya. |
 | **`RestrictedZone`** | Tambah `district String?`, index `[regionId, district, isActive]` | Mendukung hard-lock CRUD zona per kecamatan. |
 | **`RelocationSite`** | Tambah `maxCapacity Int @default(20)`, `occupiedCapacity Int @default(0)` | Pengelolaan daya tampung PKL (mengganti catatan *tanpa kuota*). |
-| **`ViolationReport`** | Tambah `assignedTeamId String?`, `recommendedRelocationSiteId String?`, `relocationMatchStatus RelocationMatchStatus?`, `unaccommodatedPklCount Int @default(0)`, `relocationCapacityCommitted Boolean @default(false)` | Routing tim penanggung jawab, rekomendasi sejak awal, sisa tak tertampung, dan pengaman anti double-commit kapasitas. |
+| **`ViolationReport`** | Tambah `assignedTeamId String?`, `educatedPklCount Int`, `relocatedPklCount Int`, `enforcedPklCount Int`, `recommendedRelocationSiteId String?`, `relocationMatchStatus RelocationMatchStatus?`, `unaccommodatedPklCount Int @default(0)`, `relocationCapacityCommitted Boolean @default(false)` | Routing tim penanggung jawab, rincian respons PKL pasca-edukasi (Pindah Mandiri / Direlokasi / Penindakan Lanjutan), rekomendasi sejak awal, sisa tak tertampung, dan pengaman anti double-commit kapasitas. |
 
 ### 6.2 Ringkasan Delta Kontrak REST API
 
@@ -404,10 +405,10 @@ Seluruh delta di bawah ini telah disinkronkan secara lengkap ke [.agent/rules/da
 | `POST /api/reports/auto-detect` | Memvalidasi *hard-lock* kecamatan kamera; otomatis mengisi `assignedTeamId`, `recommendedRelocationSiteId`, `relocationMatchStatus`, `unaccommodatedPklCount`, serta `ReportRelocationAllocation`; mengembalikan ringkasan rencana relokasi awal. |
 | `GET /api/reports` | `SATPOL_PP` otomatis terkunci ke tim/kecamatan; `DINAS_UMKM` mendapat dukungan filter `teamId` & `district`. |
 | `GET /api/reports/:id` | Menyertakan `assignedTeam`, `recommendedRelocationSiteId`, `recommendedRelocationSiteName`, `relocationMatchStatus`, `unaccommodatedPklCount`, `relocationAllocations[]`, serta metrik kapasitas (`maxCapacity`, `occupiedCapacity`, `pendingCapacity`, `availableCapacity`, `effectiveAvailableCapacity`, `capacityStatus`) pada `nearestRelocationSites[]`. |
-| `POST /api/reports/:id/action` | Input opsional `allocations` (`[{ relocationSiteId, allocatedCount }]`); `AuditLog.actorName` memakai format `"Nama (Tim)"`. |
+| `POST /api/reports/:id/action` | Mendukung rincian 3 respons pasca-edukasi (`educatedPklCount`, `relocatedPklCount`, `enforcedPklCount`) dan input opsional `allocations` (`[{ relocationSiteId, allocatedCount }]`); hanya `relocatedPklCount` yang ditahan di `pendingCapacity`; `AuditLog.actorName` memakai format `"Nama (Tim)"`. |
 | `POST /api/reports/:id/validate` | Input saat `decision === 'APPROVE'` mendukung opsional `overrideAllocations` (`[{ relocationSiteId, allocatedCount }]`); jika `relocationRequested = true`, transaksi batch otomatis memotong kapasitas per alokasi (`409 CAPACITY_EXCEEDED` bila baru penuh). |
 | `POST /api/reports/:id/relocation` | Tetap tersedia khusus kasus susulan (`VALIDATED` yang belum `relocationCapacityCommitted`); mendukung `relocationSiteId` (tunggal) atau `allocations` melalui batch transaksi atomik yang sama. |
-| `GET /api/dinas/analytics` | Menambah `capacityOverview`, `teamPerformance[]`, dan metrik kapasitas pada `planningMap.relocationSites[]`. |
+| `GET /api/dinas/analytics` | Menambah `actionSummary`, `capacityOverview`, `teamPerformance[]`, dan metrik kapasitas pada `planningMap.relocationSites[]`. |
 | `GET/POST/PATCH /api/relocation-sites` | Menyertakan `maxCapacity`, `occupiedCapacity`, `pendingCapacity`, `availableCapacity`, `effectiveAvailableCapacity`, `occupancyPercent`, `capacityStatus`. |
 | `GET /api/public/map` | Menyertakan metrik kapasitas pada `relocationSites[]` (tetap **tanpa foto mentah**). |
 

@@ -1,4 +1,49 @@
-import type { ReportStatus, ViolationReportDto } from '@/types';
+import type { EnforcementActionType, ReportStatus, ViolationReportDto } from '@/types';
+
+export interface PklResponseBreakdownSummary {
+  educated: number;
+  relocated: number;
+  enforced: number;
+  totalActual: number;
+  relocationRequested: boolean;
+  primaryActionType: EnforcementActionType;
+  hasInvalidInput: boolean;
+}
+
+/**
+ * Menghitung ringkasan rincian respons PKL pasca-edukasi (Pindah Mandiri, Direlokasi, Penindakan Lanjutan).
+ */
+export function computePklResponseSummary(input: {
+  educated: number;
+  relocated: number;
+  enforced: number;
+}): PklResponseBreakdownSummary {
+  const vals = [input.educated, input.relocated, input.enforced];
+  const hasInvalidInput = vals.some(
+    (v) => !Number.isFinite(v) || !Number.isInteger(v) || v < 0 || v > 5000,
+  );
+  const safeEdu = hasInvalidInput ? Math.max(0, Math.trunc(input.educated || 0)) : input.educated;
+  const safeRel = hasInvalidInput ? Math.max(0, Math.trunc(input.relocated || 0)) : input.relocated;
+  const safeEnf = hasInvalidInput ? Math.max(0, Math.trunc(input.enforced || 0)) : input.enforced;
+  const totalActual = safeEdu + safeRel + safeEnf;
+  const relocationRequested = safeRel > 0;
+  const primaryActionType: EnforcementActionType =
+    safeRel > 0
+      ? 'RELOCATION_ASSISTANCE'
+      : safeEnf > 0
+        ? 'ADMINISTRATIVE_ACTION'
+        : 'EDUCATION_WARNING';
+
+  return {
+    educated: safeEdu,
+    relocated: safeRel,
+    enforced: safeEnf,
+    totalActual,
+    relocationRequested,
+    primaryActionType,
+    hasInvalidInput,
+  };
+}
 
 export interface ReportStatusCounts {
   all: number;

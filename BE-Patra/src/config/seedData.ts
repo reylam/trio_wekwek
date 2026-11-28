@@ -89,6 +89,9 @@ export interface SeedReportDef {
   afterImageUrl?: string;
   actionType?: EnforcementActionType;
   actualPklCount?: number;
+  educatedPklCount?: number;
+  relocatedPklCount?: number;
+  enforcedPklCount?: number;
   educationNotes?: string;
   relocationRequested: boolean;
   actionByDemoKey?: string;

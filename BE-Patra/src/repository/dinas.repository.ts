@@ -1,5 +1,6 @@
 import { getPrisma } from '../config/prisma.js';
 import type {
+  EnforcementActionType,
   PatrolTeamDto,
   RelocationMatchStatus,
   ReportStatus,
@@ -14,6 +15,11 @@ export interface DinasAnalyticsReportRow {
   lng: number;
   detectedCount: number;
   actualPklCount: number | null;
+  actionType?: EnforcementActionType | null;
+  relocationRequested?: boolean;
+  educatedPklCount?: number;
+  relocatedPklCount?: number;
+  enforcedPklCount?: number;
   actionSubmittedAt: Date | null;
   relocationSiteId: string | null;
   assignedTeamId: string | null;
@@ -63,6 +69,11 @@ export const DinasRepository = {
           lng: true,
           detectedCount: true,
           actualPklCount: true,
+          actionType: true,
+          relocationRequested: true,
+          educatedPklCount: true,
+          relocatedPklCount: true,
+          enforcedPklCount: true,
           actionSubmittedAt: true,
           relocationSiteId: true,
           assignedTeamId: true,
@@ -127,6 +138,11 @@ export const DinasRepository = {
         lng: r.lng,
         detectedCount: r.detectedCount,
         actualPklCount: r.actualPklCount,
+        actionType: (r.actionType as EnforcementActionType | null) ?? null,
+        relocationRequested: r.relocationRequested,
+        educatedPklCount: r.educatedPklCount,
+        relocatedPklCount: r.relocatedPklCount,
+        enforcedPklCount: r.enforcedPklCount,
         actionSubmittedAt: r.actionSubmittedAt,
         relocationSiteId: r.relocationSiteId,
         assignedTeamId: r.assignedTeamId,

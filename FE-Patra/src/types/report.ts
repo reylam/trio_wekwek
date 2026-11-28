@@ -78,10 +78,13 @@ export interface AutoDetectResponseData {
 }
 
 export interface SubmitReportActionPayload {
-  actionType: EnforcementActionType;
-  actualPklCount: number;
+  actionType?: EnforcementActionType;
+  actualPklCount?: number;
+  educatedPklCount?: number;
+  relocatedPklCount?: number;
+  enforcedPklCount?: number;
   educationNotes: string;
-  relocationRequested: boolean;
+  relocationRequested?: boolean;
   allocations?: RelocationAllocationInput[];
 }
 
@@ -127,6 +130,9 @@ export interface ViolationReportDto {
   afterImageUrl: string | null;
   actionType: EnforcementActionType | null;
   actualPklCount: number | null;
+  educatedPklCount: number;
+  relocatedPklCount: number;
+  enforcedPklCount: number;
   educationNotes: string | null;
   relocationRequested: boolean;
   actionByUserId: string | null;

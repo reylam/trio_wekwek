@@ -579,7 +579,20 @@ async function main() {
       ? (siteByKey.get(`${rep.regionCode}::${rep.relocationSiteName}`) ?? null)
       : null;
     const allocationSiteId = relocationSiteId ?? recommendedRelocationSiteId;
-    const allocationCount = Math.max(1, rep.actualPklCount ?? rep.detectedCount);
+    const allocationCount = Math.max(1, rep.relocatedPklCount ?? rep.actualPklCount ?? rep.detectedCount);
+    const seedActual = rep.actualPklCount ?? null;
+    const seedEducated =
+      rep.educatedPklCount ??
+      (seedActual !== null && !rep.relocationRequested && rep.actionType !== 'ADMINISTRATIVE_ACTION'
+        ? seedActual
+        : 0);
+    const seedRelocated =
+      rep.relocatedPklCount ?? (seedActual !== null && rep.relocationRequested ? seedActual : 0);
+    const seedEnforced =
+      rep.enforcedPklCount ??
+      (seedActual !== null && !rep.relocationRequested && rep.actionType === 'ADMINISTRATIVE_ACTION'
+        ? seedActual
+        : 0);
 
     await prisma.violationReport.create({
       data: {
@@ -599,7 +612,10 @@ async function main() {
         isSimulationMode: rep.isSimulationMode,
         afterImageUrl: rep.afterImageUrl ?? null,
         actionType: rep.actionType ?? null,
-        actualPklCount: rep.actualPklCount ?? null,
+        actualPklCount: seedActual,
+        educatedPklCount: seedEducated,
+        relocatedPklCount: seedRelocated,
+        enforcedPklCount: seedEnforced,
         educationNotes: rep.educationNotes ?? null,
         relocationRequested: rep.relocationRequested,
         actionByUserId: rep.actionByDemoKey ? (userByDemoKey.get(rep.actionByDemoKey) ?? null) : null,
