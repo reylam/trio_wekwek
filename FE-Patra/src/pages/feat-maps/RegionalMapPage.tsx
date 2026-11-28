@@ -20,6 +20,7 @@ import { cctvApi, reportApi, zoneApi } from '@/services/api';
 import { useToast } from '@/components/ui/Toast';
 import {
   getUnavailableCameraIdsSnapshot,
+  isCameraUnavailable,
   subscribeUnavailableCameras,
 } from '@/lib/cameraThumbnailHelpers';
 import { formatWibDateTime, REPORT_STATUS_META } from '@/lib/formatters';
@@ -139,7 +140,10 @@ export default function RegionalMapPage() {
   );
 
   const cameras = useMemo(
-    () => (camerasQuery.data?.cameras ?? []).filter((cam) => !unavailableCameraIds.has(cam.id)),
+    () =>
+      (camerasQuery.data?.cameras ?? []).filter(
+        (cam) => !isCameraUnavailable(unavailableCameraIds, cam),
+      ),
     [camerasQuery.data?.cameras, unavailableCameraIds],
   );
   const zones = zonesQuery.data ?? [];

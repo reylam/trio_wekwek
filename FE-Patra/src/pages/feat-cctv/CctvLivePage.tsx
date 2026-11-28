@@ -21,6 +21,7 @@ import { useToast } from '@/components/ui/Toast';
 import {
   getSavedCctvListViewState,
   getUnavailableCameraIdsSnapshot,
+  isCameraUnavailable,
   resolveCctvReturnPath,
   subscribeUnavailableCameras,
 } from '@/lib/cameraThumbnailHelpers';
@@ -182,7 +183,7 @@ export default function CctvLivePage() {
     const peers = (cityCamerasQuery.data?.cameras ?? []).filter(
       (c) =>
         c.id !== camera.id &&
-        !unavailableCameraIds.has(c.id) &&
+        !isCameraUnavailable(unavailableCameraIds, c) &&
         c.city.trim().toLowerCase() === camera.city.trim().toLowerCase(),
     );
 
@@ -217,7 +218,9 @@ export default function CctvLivePage() {
 
   const totalCityCameras = useMemo(
     () =>
-      (cityCamerasQuery.data?.cameras ?? []).filter((c) => !unavailableCameraIds.has(c.id)).length,
+      (cityCamerasQuery.data?.cameras ?? []).filter(
+        (c) => !isCameraUnavailable(unavailableCameraIds, c),
+      ).length,
     [cityCamerasQuery.data?.cameras, unavailableCameraIds],
   );
 

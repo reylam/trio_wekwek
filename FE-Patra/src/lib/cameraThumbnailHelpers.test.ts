@@ -8,6 +8,7 @@ import {
   extractHlsErrorHttpStatus,
   getSavedCctvListViewState,
   getUnavailableCameraIdsSnapshot,
+  isCameraUnavailable,
   isFatalHttpStatus,
   isThumbnailFailureFresh,
   markCameraUnavailable,
@@ -207,10 +208,24 @@ test('isFatalHttpStatus, extractHlsErrorHttpStatus, dan store unavailableCameraI
     notifications += 1;
   });
 
-  markCameraUnavailable('smg-dead-1');
-  markCameraUnavailable('smg-dead-1'); // duplikat tidak memicu notifikasi ulang
+  markCameraUnavailable('smg-dead-1', 'https://livepantau.semarangkota.go.id/old-uuid/index.m3u8');
+  markCameraUnavailable('smg-dead-1', 'https://livepantau.semarangkota.go.id/old-uuid/index.m3u8'); // duplikat tidak memicu notifikasi ulang
   assert.equal(notifications, 1);
-  assert.equal(getUnavailableCameraIdsSnapshot().has('smg-dead-1'), true);
+  assert.equal(
+    isCameraUnavailable(getUnavailableCameraIdsSnapshot(), {
+      id: 'smg-dead-1',
+      playbackUrl: 'https://livepantau.semarangkota.go.id/old-uuid/index.m3u8',
+    }),
+    true,
+  );
+  // Begitu URL rotasi UUID baru diterima dari backend, kamera otomatis tampil lagi
+  assert.equal(
+    isCameraUnavailable(getUnavailableCameraIdsSnapshot(), {
+      id: 'smg-dead-1',
+      playbackUrl: 'https://livepantau.semarangkota.go.id/new-uuid/index.m3u8',
+    }),
+    false,
+  );
 
   clearUnavailableCameras();
   assert.equal(notifications, 2);

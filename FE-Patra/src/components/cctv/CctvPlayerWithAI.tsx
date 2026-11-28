@@ -275,7 +275,7 @@ export default function CctvPlayerWithAI({
           if (cancelled) return;
           const httpStatus = extractHlsErrorHttpStatus(data);
           if (isFatalHttpStatus(httpStatus)) {
-            markCameraUnavailable(camera.id);
+            markCameraUnavailable(camera.id, rawSourceUrl);
             markOffline(`Stream CCTV tidak tersedia (HTTP ${httpStatus}/offline).`);
             return;
           }
@@ -284,7 +284,7 @@ export default function CctvPlayerWithAI({
             settled = true;
             connectStream(false);
           } else {
-            markCameraUnavailable(camera.id);
+            markCameraUnavailable(camera.id, rawSourceUrl);
             markOffline('Gagal memuat stream HLS dari server CCTV Pemda.');
           }
         });

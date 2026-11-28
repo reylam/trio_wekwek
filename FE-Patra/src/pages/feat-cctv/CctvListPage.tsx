@@ -23,6 +23,7 @@ import {
   consumeSavedCctvScrollY,
   getSavedCctvListViewState,
   getUnavailableCameraIdsSnapshot,
+  isCameraUnavailable,
   paginateList,
   parseCctvListSearchParams,
   saveCctvListViewState,
@@ -116,9 +117,10 @@ export default function CctvListPage() {
     getUnavailableCameraIdsSnapshot,
   );
 
+  const rawCameras = camerasQuery.data?.cameras ?? [];
   const allCameras = useMemo(
-    () => (camerasQuery.data?.cameras ?? []).filter((cam) => !unavailableCameraIds.has(cam.id)),
-    [camerasQuery.data?.cameras, unavailableCameraIds],
+    () => rawCameras.filter((cam) => !isCameraUnavailable(unavailableCameraIds, cam)),
+    [rawCameras, unavailableCameraIds],
   );
 
   const districts = useMemo(() => {
@@ -370,25 +372,44 @@ export default function CctvListPage() {
         </div>
       )}
 
-      {/* Empty Search Result */}
+      {/* Empty Search Result / All Hidden Offline */}
       {!camerasQuery.isLoading && !camerasQuery.isError && filteredCameras.length === 0 && (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-accent/50 bg-white px-6 py-14 text-center">
           <Camera className="h-10 w-10 text-secondary" />
           <p className="mt-3 text-base font-bold text-primary">
-            Tidak ada kamera yang sesuai
+            {rawCameras.length > 0 && allCameras.length === 0
+              ? 'Semua stream CCTV sementara ditandai tidak tersedia'
+              : 'Tidak ada kamera yang sesuai'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Coba kata kunci nama jalan, kecamatan, atau kategori fasilitas lain.
+            {rawCameras.length > 0 && allCameras.length === 0
+              ? 'Muat ulang untuk memeriksa ulang stream terbaru dari server Pemda.'
+              : 'Coba kata kunci nama jalan, kecamatan, atau kategori fasilitas lain.'}
           </p>
-          {(searchQuery || selectedDistrict) && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="mt-4 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
-            >
-              Reset Filter
-            </button>
-          )}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {(searchQuery || selectedDistrict) && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+              >
+                Reset Filter
+              </button>
+            )}
+            {rawCameras.length > 0 && allCameras.length === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearUnavailableCameras();
+                  void camerasQuery.refetch();
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Muat Ulang Kamera
+              </button>
+            )}
+          </div>
         </div>
       )}
 

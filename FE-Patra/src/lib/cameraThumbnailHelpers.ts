@@ -1,19 +1,28 @@
 export const FAILED_CACHE_TTL_MS = 60_000;
 export const MAX_THUMBNAIL_CACHE_ENTRIES = 60;
-const UNAVAILABLE_STORAGE_KEY = 'patra_unavailable_cameras_v1';
+const LEGACY_UNAVAILABLE_STORAGE_KEY = 'patra_unavailable_cameras_v1';
+const UNAVAILABLE_STORAGE_KEY = 'patra_unavailable_cameras_v2';
 const UNAVAILABLE_TTL_MS = 10 * 60_000;
+
+export function buildUnavailableCameraKey(cameraId: string, streamUrl?: string): string {
+  const id = cameraId.trim();
+  const url = streamUrl?.trim() ?? '';
+  return url ? `${id}::${url}` : id;
+}
 
 function loadPersistedUnavailableMap(nowMs = Date.now()): Map<string, number> {
   const result = new Map<string, number>();
   if (typeof window === 'undefined') return result;
   try {
+    // Hapus cache v1 lama (yang hanya memakai camera.id tanpa URL sehingga mengunci kamera pasca rotasi UUID)
+    window.sessionStorage.removeItem(LEGACY_UNAVAILABLE_STORAGE_KEY);
     const raw = window.sessionStorage.getItem(UNAVAILABLE_STORAGE_KEY);
     if (!raw) return result;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') return result;
-    for (const [id, ts] of Object.entries(parsed)) {
+    for (const [key, ts] of Object.entries(parsed)) {
       if (typeof ts === 'number' && Number.isFinite(ts) && nowMs >= ts && nowMs - ts < UNAVAILABLE_TTL_MS) {
-        result.set(id, ts);
+        result.set(key, ts);
       }
     }
   } catch {
@@ -30,8 +39,8 @@ function persistUnavailableMap(entries: Map<string, number>): void {
       return;
     }
     const obj: Record<string, number> = {};
-    for (const [id, ts] of entries) {
-      obj[id] = ts;
+    for (const [key, ts] of entries) {
+      obj[key] = ts;
     }
     window.sessionStorage.setItem(UNAVAILABLE_STORAGE_KEY, JSON.stringify(obj));
   } catch {
@@ -39,7 +48,7 @@ function persistUnavailableMap(entries: Map<string, number>): void {
   }
 }
 
-// Reactive session-level set of camera IDs confirmed offline / 404 so UI grids hide them automatically.
+// Reactive session-level set of unavailable camera+URL keys so rotated UUIDs reappear automatically.
 const unavailableTimestamps = loadPersistedUnavailableMap();
 let unavailableCameraIds = new Set<string>(unavailableTimestamps.keys());
 const unavailableListeners = new Set<() => void>();
@@ -71,15 +80,26 @@ export function extractHlsErrorHttpStatus(data: unknown): number | undefined {
   return undefined;
 }
 
-export function markCameraUnavailable(cameraId: string): void {
-  const id = cameraId.trim();
-  if (!id || unavailableCameraIds.has(id)) return;
-  unavailableTimestamps.set(id, Date.now());
+export function markCameraUnavailable(cameraId: string, streamUrl?: string): void {
+  const key = buildUnavailableCameraKey(cameraId, streamUrl);
+  if (!key || unavailableCameraIds.has(key)) return;
+  unavailableTimestamps.set(key, Date.now());
   persistUnavailableMap(unavailableTimestamps);
   const next = new Set(unavailableCameraIds);
-  next.add(id);
+  next.add(key);
   unavailableCameraIds = next;
   notifyUnavailableListeners();
+}
+
+export function isCameraUnavailable(
+  snapshot: ReadonlySet<string>,
+  camera: { id: string; playbackUrl?: string; streamUrl?: string },
+): boolean {
+  if (snapshot.size === 0) return false;
+  const id = camera.id.trim();
+  if (snapshot.has(id)) return true;
+  const url = (camera.playbackUrl || camera.streamUrl || '').trim();
+  return url ? snapshot.has(buildUnavailableCameraKey(id, url)) : false;
 }
 
 export function clearUnavailableCameras(): void {

@@ -84,9 +84,10 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
     if (!inView || capturedUrl || isThumbnailFailureFresh(failedCache, camera.id)) return;
 
     const strategy = resolveThumbnailGrabStrategy(camera);
+    const rawCameraUrl = camera.playbackUrl || camera.streamUrl;
     if (!strategy.canGrab) {
       failedCache.set(camera.id, Date.now());
-      markCameraUnavailable(camera.id);
+      markCameraUnavailable(camera.id, rawCameraUrl);
       setStatus('offline');
       return;
     }
@@ -121,7 +122,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
       finishSlot();
       if (!cancelled) {
         failedCache.set(camera.id, Date.now());
-        markCameraUnavailable(camera.id);
+        markCameraUnavailable(camera.id, rawCameraUrl);
         setStatus('offline');
       }
     };
