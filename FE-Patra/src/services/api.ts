@@ -234,6 +234,8 @@ export const reportApi = {
   async list(params?: {
     statuses?: ReportStatus[];
     relocationRequested?: boolean;
+    teamId?: string;
+    district?: string;
     search?: string;
     page?: number;
     pageSize?: number;
@@ -241,6 +243,8 @@ export const reportApi = {
     if (!IS_BACKEND_ENABLED) {
       const reports = offlineMock.listReports(getMockSessionUser()!, {
         statuses: params?.statuses,
+        teamId: params?.teamId,
+        district: params?.district,
         search: params?.search,
       });
       return {
@@ -261,6 +265,8 @@ export const reportApi = {
     if (params?.relocationRequested !== undefined) {
       qs.set('relocationRequested', String(params.relocationRequested));
     }
+    if (params?.teamId) qs.set('teamId', params.teamId);
+    if (params?.district) qs.set('district', params.district);
     if (params?.search) qs.set('search', params.search);
     if (params?.page) qs.set('page', String(params.page));
     if (params?.pageSize) qs.set('pageSize', String(params.pageSize));

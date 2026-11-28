@@ -1,6 +1,8 @@
 import type {
   AuditAction,
   EnforcementActionType,
+  PatrolTeamDto,
+  RelocationMatchStatus,
   ReportSource,
   ReportStatus,
 } from './common';
@@ -20,6 +22,40 @@ export interface AutoDetectPayload {
   isSimulationMode: boolean;
 }
 
+export interface RelocationAllocationInput {
+  relocationSiteId: string;
+  allocatedCount: number;
+}
+
+export interface RelocationAllocationDto {
+  id: string;
+  relocationSiteId: string;
+  relocationSiteName: string;
+  allocatedCount: number;
+  rankOrder: number;
+  isRecommended: boolean;
+}
+
+export interface RelocationReplanSuggestion {
+  recommendedRelocationSiteId: string | null;
+  relocationMatchStatus: RelocationMatchStatus;
+  unaccommodatedPklCount: number;
+  allocations: Array<{
+    relocationSiteId: string;
+    relocationSiteName: string;
+    allocatedCount: number;
+    rankOrder: number;
+    distanceMeters: number;
+    distanceLabel: string;
+  }>;
+  skippedFullSites: Array<{
+    id: string;
+    name: string;
+    distanceMeters: number;
+    effectiveAvailableCapacity: number;
+  }>;
+}
+
 export interface AutoDetectResponseData {
   outcome: AutoDetectOutcome;
   merged: boolean;
@@ -30,9 +66,13 @@ export interface AutoDetectResponseData {
     id: string;
     reportCode: string;
     cameraId: string;
+    assignedTeamId: string | null;
     status: ReportStatus;
     detectedCount: number;
     beforeImageUrl: string;
+    recommendedRelocationSiteId: string | null;
+    relocationMatchStatus: RelocationMatchStatus | null;
+    unaccommodatedPklCount: number;
     createdAt: string;
   };
 }
@@ -42,14 +82,16 @@ export interface SubmitReportActionPayload {
   actualPklCount: number;
   educationNotes: string;
   relocationRequested: boolean;
+  allocations?: RelocationAllocationInput[];
 }
 
 export type ValidateReportPayload =
-  | { decision: 'APPROVE' }
+  | { decision: 'APPROVE'; overrideAllocations?: RelocationAllocationInput[] }
   | { decision: 'REQUEST_REVISION'; revisionReason: string };
 
 export interface AssignRelocationPayload {
-  relocationSiteId: string;
+  relocationSiteId?: string;
+  allocations?: RelocationAllocationInput[];
 }
 
 export interface AuditLogDto {
@@ -72,6 +114,7 @@ export interface ViolationReportDto {
   regionId: string;
   cameraId: string;
   zoneId: string | null;
+  assignedTeamId: string | null;
   source: ReportSource;
   status: ReportStatus;
   address: string;
@@ -91,7 +134,11 @@ export interface ViolationReportDto {
   validatedByUserId: string | null;
   validatedAt: string | null;
   revisionReason: string | null;
+  recommendedRelocationSiteId: string | null;
   relocationSiteId: string | null;
+  relocationMatchStatus: RelocationMatchStatus | null;
+  unaccommodatedPklCount: number;
+  relocationCapacityCommitted: boolean;
   relocationAssignedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -100,7 +147,10 @@ export interface ViolationReportDto {
 export interface ViolationReportDetailDto extends ViolationReportDto {
   cameraName?: string;
   zoneName?: string | null;
+  assignedTeam?: PatrolTeamDto | null;
+  recommendedRelocationSiteName?: string | null;
   relocationSiteName?: string | null;
+  relocationAllocations: RelocationAllocationDto[];
   auditLogs: AuditLogDto[];
   nearestRelocationSites: NearestRelocationSiteDto[];
 }

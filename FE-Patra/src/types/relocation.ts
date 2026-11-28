@@ -1,5 +1,6 @@
-// STRICT OUT-OF-SCOPE: Dilarang keras menambahkan field kuota/kapasitas lapak.
-export interface RelocationSiteDto {
+import type { SiteCapacityMetrics } from './common';
+
+export interface RelocationSiteDto extends SiteCapacityMetrics {
   id: string;
   regionId: string;
   name: string;
@@ -13,7 +14,7 @@ export interface RelocationSiteDto {
   updatedAt: string;
 }
 
-export interface NearestRelocationSiteDto {
+export interface NearestRelocationSiteDto extends SiteCapacityMetrics {
   id: string;
   name: string;
   address: string;
@@ -32,6 +33,8 @@ export interface CreateRelocationSiteInput {
   lng: number;
   tradeCategories: string[];
   facilities: string[];
+  maxCapacity?: number;
+  occupiedCapacity?: number;
 }
 
 export interface UpdateRelocationSiteInput {
@@ -41,4 +44,6 @@ export interface UpdateRelocationSiteInput {
   lng?: number;
   tradeCategories?: string[];
   facilities?: string[];
+  maxCapacity?: number;
+  occupiedCapacity?: number;
 }

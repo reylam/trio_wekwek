@@ -1,4 +1,10 @@
-import type { AuditAction, EnforcementActionType, ReportStatus } from '@/types';
+import type {
+  AuditAction,
+  CapacityStatus,
+  EnforcementActionType,
+  RelocationMatchStatus,
+  ReportStatus,
+} from '@/types';
 
 const wibDateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta',
@@ -92,6 +98,59 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   REVISION_SUBMITTED: 'Revisi Bukti Dikirim Ulang',
   REPORT_VALIDATED: 'Laporan Divalidasi Dinas',
   RELOCATION_ASSIGNED: 'Lokasi Binaan Relokasi Ditetapkan',
+  RELOCATION_OVERRIDDEN: 'Alokasi Relokasi Disesuaikan Sudin',
+};
+
+export const CAPACITY_STATUS_META: Record<
+  CapacityStatus,
+  { label: string; badgeClass: string; barClass: string }
+> = {
+  AVAILABLE: {
+    label: 'Tersedia',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    barClass: 'bg-emerald-500',
+  },
+  NEAR_FULL: {
+    label: 'Hampir Penuh',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    barClass: 'bg-amber-500',
+  },
+  FULL: {
+    label: 'Penuh',
+    badgeClass: 'bg-red-50 text-red-700 border-red-200',
+    barClass: 'bg-red-500',
+  },
+};
+
+export const RELOCATION_MATCH_META: Record<
+  RelocationMatchStatus,
+  { label: string; description: string; badgeClass: string }
+> = {
+  NEAREST_AVAILABLE: {
+    label: 'Terdekat Muat',
+    description: 'Lokasi binaan terdekat cukup menampung seluruh PKL.',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  FALLBACK_AVAILABLE: {
+    label: 'Dialihkan ke Alternatif Terdekat',
+    description: 'Lokasi terdekat penuh/kurang; dialihkan utuh ke alternatif terdekat yang muat.',
+    badgeClass: 'bg-blue-50 text-primary border-accent',
+  },
+  SPLIT_FALLBACK: {
+    label: 'Split Darurat (Multi-Lokasi)',
+    description: 'Tidak ada satu lokasi yang muat utuh; PKL dibagi ke beberapa lokasi terdekat.',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  PARTIAL_UNACCOMMODATED: {
+    label: 'Sebagian Belum Tertampung',
+    description: 'Sisa kapasitas kota hanya menampung sebagian PKL; sisanya perlu koordinasi Sudin.',
+    badgeClass: 'bg-red-50 text-red-700 border-red-200',
+  },
+  ALL_SITES_FULL: {
+    label: 'Semua Lokasi Penuh',
+    description: 'Seluruh lokasi binaan aktif saat ini penuh; perlu penambahan selter oleh Sudin.',
+    badgeClass: 'bg-red-50 text-red-700 border-red-200',
+  },
 };
 
 export function formatSlaDuration(startIso: string, endIso: string | null): string {

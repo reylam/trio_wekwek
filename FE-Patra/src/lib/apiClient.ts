@@ -8,6 +8,7 @@ export class ApiError extends Error {
   code: string;
   details?: ApiErrorDetail[];
   isNetworkError: boolean;
+  meta?: Record<string, unknown>;
 
   constructor(
     status: number,
@@ -15,6 +16,7 @@ export class ApiError extends Error {
     message: string,
     details?: ApiErrorDetail[],
     isNetworkError = false,
+    meta?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -22,6 +24,7 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
     this.isNetworkError = isNetworkError;
+    this.meta = meta;
   }
 }
 
@@ -150,7 +153,14 @@ export async function apiFetch<T, M = Record<string, unknown>>(
       unauthorizedListener();
     }
 
-    throw new ApiError(response.status, code, message, errPayload?.error?.details);
+    throw new ApiError(
+      response.status,
+      code,
+      message,
+      errPayload?.error?.details,
+      false,
+      errPayload?.error?.meta,
+    );
   }
 
   if (!parsed || typeof parsed !== 'object' || !('ok' in parsed)) {

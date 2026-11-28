@@ -31,8 +31,38 @@ export const AUDIT_ACTIONS = [
   'REVISION_SUBMITTED',
   'REPORT_VALIDATED',
   'RELOCATION_ASSIGNED',
+  'RELOCATION_OVERRIDDEN',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const CAPACITY_STATUSES = ['AVAILABLE', 'NEAR_FULL', 'FULL'] as const;
+export type CapacityStatus = (typeof CAPACITY_STATUSES)[number];
+
+export const RELOCATION_MATCH_STATUSES = [
+  'NEAREST_AVAILABLE',
+  'FALLBACK_AVAILABLE',
+  'SPLIT_FALLBACK',
+  'PARTIAL_UNACCOMMODATED',
+  'ALL_SITES_FULL',
+] as const;
+export type RelocationMatchStatus = (typeof RELOCATION_MATCH_STATUSES)[number];
+
+export interface PatrolTeamDto {
+  id: string;
+  code: string;
+  name: string;
+  assignedDistricts: string[];
+}
+
+export interface SiteCapacityMetrics {
+  maxCapacity: number;
+  occupiedCapacity: number;
+  pendingCapacity: number;
+  availableCapacity: number;
+  effectiveAvailableCapacity: number;
+  occupancyPercent: number;
+  capacityStatus: CapacityStatus;
+}
 
 export type GeoLngLat = [number, number];
 
@@ -53,6 +83,7 @@ export interface ApiErrorResponse {
     code: string;
     message: string;
     details?: ApiErrorDetail[];
+    meta?: Record<string, unknown>;
   };
 }
 

@@ -5,6 +5,7 @@ import {
   getOfflinePreviewDemoKey,
   getStoredToken,
 } from '@/lib/apiClient';
+import { computeSiteCapacityMetrics } from '@/lib/capacityHelpers';
 import { escapeHtml, extractPdfFilename } from '@/lib/dinasHelpers';
 import {
   ENFORCEMENT_ACTION_LABELS,
@@ -16,7 +17,11 @@ import type {
   AssignRelocationPayload,
   CreateRelocationSiteInput,
   DinasAnalyticsData,
+  DinasTeamPerformanceDto,
   NearestRelocationSiteDto,
+  PatrolTeamDto,
+  RelocationAllocationDto,
+  RelocationMatchStatus,
   RelocationSiteDto,
   ReportStatus,
   UpdateRelocationSiteInput,
@@ -88,6 +93,7 @@ interface MockRegionState {
   regionId: string;
   agencyName: string;
   cityName: string;
+  patrolTeams: PatrolTeamDto[];
   sites: RelocationSiteDto[];
   reports: ViolationReportDetailDto[];
 }
@@ -97,6 +103,20 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
     regionId: 'reg-jkt-pusat',
     agencyName: 'Suku Dinas PPKUKM Jakarta Pusat',
     cityName: 'Jakarta Pusat',
+    patrolTeams: [
+      {
+        id: 'team-jkp-1',
+        code: 'jkp-tanah-abang',
+        name: 'Tim Alpha — Kec. Tanah Abang',
+        assignedDistricts: ['Tanah Abang'],
+      },
+      {
+        id: 'team-jkp-2',
+        code: 'jkp-menteng-gambir',
+        name: 'Tim Bravo — Kec. Menteng & Gambir',
+        assignedDistricts: ['Menteng', 'Gambir'],
+      },
+    ],
     sites: [
       {
         id: 'site-jkt-1',
@@ -107,6 +127,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         lng: 106.8358,
         tradeCategories: ['Kuliner', 'Minuman', 'Aksesoris'],
         facilities: ['Listrik PLN', 'Air Bersih', 'Toilet', 'Kanopi Permanen'],
+        ...computeSiteCapacityMetrics(30, 25, 0),
         isActive: true,
         createdAt: isoHoursAgo(720),
         updatedAt: isoHoursAgo(120),
@@ -120,6 +141,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         lng: 106.8246,
         tradeCategories: ['Kuliner Malam', 'Kopi & Jajanan'],
         facilities: ['Tenda Resmi', 'Air Bersih', 'Penerangan Jalan', 'Area Parkir'],
+        ...computeSiteCapacityMetrics(20, 12, 3),
         isActive: true,
         createdAt: isoHoursAgo(600),
         updatedAt: isoHoursAgo(80),
@@ -133,6 +155,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         lng: 106.8147,
         tradeCategories: ['Sandang', 'Kuliner', 'Kelontong'],
         facilities: ['Mushola', 'Toilet', 'Keamanan 24 Jam', 'Listrik'],
+        ...computeSiteCapacityMetrics(15, 15, 0),
         isActive: true,
         createdAt: isoHoursAgo(500),
         updatedAt: isoHoursAgo(40),
@@ -145,6 +168,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-jkt-pusat',
         cameraId: 'cam-jkt-1',
         zoneId: 'zone-jkt-1',
+        assignedTeamId: 'team-jkp-1',
         source: 'AUTO_AI',
         status: 'PENDING_VALIDATION',
         address: 'Jl. M.H. Thamrin Trotoar Barat (Simpang Sarinah)',
@@ -175,13 +199,28 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedByUserId: null,
         validatedAt: null,
         revisionReason: null,
+        recommendedRelocationSiteId: 'site-jkt-2',
         relocationSiteId: null,
+        relocationMatchStatus: 'NEAREST_AVAILABLE',
+        unaccommodatedPklCount: 0,
+        relocationCapacityCommitted: false,
         relocationAssignedAt: null,
         createdAt: isoHoursAgo(2.2),
         updatedAt: isoHoursAgo(1.5),
         cameraName: 'CCTV Simpang Sarinah Timur',
         zoneName: 'Koridor Pedestrian Thamrin-Sarinah',
+        recommendedRelocationSiteName: 'JP 42 Kuliner Sabang Binaan',
         relocationSiteName: null,
+        relocationAllocations: [
+          {
+            id: 'alloc-dinas-jkt-1',
+            relocationSiteId: 'site-jkt-2',
+            relocationSiteName: 'JP 42 Kuliner Sabang Binaan',
+            allocatedCount: 3,
+            rankOrder: 1,
+            isRecommended: true,
+          },
+        ],
         auditLogs: [
           {
             id: 'log-jkt-1',
@@ -218,6 +257,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-jkt-pusat',
         cameraId: 'cam-jkt-2',
         zoneId: 'zone-jkt-2',
+        assignedTeamId: 'team-jkp-1',
         source: 'MANUAL',
         status: 'VALIDATED',
         address: 'Jl. Pasar Baru Selatan Trotoar Pintu Air',
@@ -247,13 +287,19 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedByUserId: 'usr-dinas-jkt',
         validatedAt: isoHoursAgo(14),
         revisionReason: null,
+        recommendedRelocationSiteId: null,
         relocationSiteId: null,
+        relocationMatchStatus: 'ALL_SITES_FULL',
+        unaccommodatedPklCount: 2,
+        relocationCapacityCommitted: false,
         relocationAssignedAt: null,
         createdAt: isoHoursAgo(17),
         updatedAt: isoHoursAgo(14),
         cameraName: 'CCTV Simpang Pasar Baru',
         zoneName: 'Zona Bebas PKL Pasar Baru',
+        recommendedRelocationSiteName: null,
         relocationSiteName: null,
+        relocationAllocations: [],
         auditLogs: [
           {
             id: 'log-jkt-3',
@@ -303,6 +349,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-jkt-pusat',
         cameraId: 'cam-jkt-3',
         zoneId: null,
+        assignedTeamId: 'team-jkp-2',
         source: 'AUTO_AI',
         status: 'VALIDATED',
         address: 'Jl. Kebon Sirih Barat (Depan Halte)',
@@ -332,13 +379,28 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedByUserId: 'usr-dinas-jkt',
         validatedAt: isoHoursAgo(40),
         revisionReason: null,
+        recommendedRelocationSiteId: 'site-jkt-2',
         relocationSiteId: 'site-jkt-2',
+        relocationMatchStatus: 'NEAREST_AVAILABLE',
+        unaccommodatedPklCount: 0,
+        relocationCapacityCommitted: true,
         relocationAssignedAt: isoHoursAgo(39.5),
         createdAt: isoHoursAgo(43),
         updatedAt: isoHoursAgo(39.5),
         cameraName: 'CCTV Simpang Kebon Sirih',
         zoneName: null,
+        recommendedRelocationSiteName: 'JP 42 Kuliner Sabang Binaan',
         relocationSiteName: 'JP 42 Kuliner Sabang Binaan',
+        relocationAllocations: [
+          {
+            id: 'alloc-dinas-jkt-3',
+            relocationSiteId: 'site-jkt-2',
+            relocationSiteName: 'JP 42 Kuliner Sabang Binaan',
+            allocatedCount: 2,
+            rankOrder: 1,
+            isRecommended: true,
+          },
+        ],
         auditLogs: [],
         nearestRelocationSites: [],
       },
@@ -348,6 +410,20 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
     regionId: 'reg-semarang',
     agencyName: 'Dinas Koperasi & UKM Kota Semarang',
     cityName: 'Kota Semarang',
+    patrolTeams: [
+      {
+        id: 'team-smg-1',
+        code: 'smg-tengah',
+        name: 'Tim Tengah — Kec. Semarang Tengah',
+        assignedDistricts: ['Semarang Tengah'],
+      },
+      {
+        id: 'team-smg-2',
+        code: 'smg-selatan-barat',
+        name: 'Tim Selatan & Barat — Koridor Kota',
+        assignedDistricts: ['Semarang Selatan', 'Semarang Barat', 'Candisari'],
+      },
+    ],
     sites: [
       {
         id: 'site-smg-1',
@@ -358,6 +434,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         lng: 110.4201,
         tradeCategories: ['Kuliner', 'Minuman', 'Cinderamata'],
         facilities: ['Listrik', 'Air Bersih', 'Area Duduk Teduh', 'Toilet Umum'],
+        ...computeSiteCapacityMetrics(25, 15, 4),
         isActive: true,
         createdAt: isoHoursAgo(720),
         updatedAt: isoHoursAgo(100),
@@ -371,6 +448,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         lng: 110.4024,
         tradeCategories: ['Kuliner', 'Gorengan & Kopi'],
         facilities: ['Tenda Seragam', 'Air Mengalir', 'Tempat Sampah Terpilah'],
+        ...computeSiteCapacityMetrics(15, 15, 0),
         isActive: true,
         createdAt: isoHoursAgo(650),
         updatedAt: isoHoursAgo(90),
@@ -384,6 +462,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         lng: 110.4086,
         tradeCategories: ['Kuliner', 'Aksesoris', 'Jajanan Pasar'],
         facilities: ['Kanopi', 'Lampu Penerangan', 'Akses Parkir Motor'],
+        ...computeSiteCapacityMetrics(20, 6, 0),
         isActive: true,
         createdAt: isoHoursAgo(540),
         updatedAt: isoHoursAgo(50),
@@ -396,6 +475,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-semarang',
         cameraId: 'cam-smg-1',
         zoneId: 'zone-smg-1',
+        assignedTeamId: 'team-smg-1',
         source: 'AUTO_AI',
         status: 'PENDING_VALIDATION',
         address: 'Jl. Pandanaran Trotoar Utara (Simpang Lima)',
@@ -426,13 +506,28 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedByUserId: null,
         validatedAt: null,
         revisionReason: null,
+        recommendedRelocationSiteId: 'site-smg-1',
         relocationSiteId: null,
+        relocationMatchStatus: 'NEAREST_AVAILABLE',
+        unaccommodatedPklCount: 0,
+        relocationCapacityCommitted: false,
         relocationAssignedAt: null,
         createdAt: isoHoursAgo(1.4),
         updatedAt: isoHoursAgo(0.8),
         cameraName: 'CCTV Simpang Lima Pandanaran',
         zoneName: 'Zona Larangan PKL Simpang Lima',
+        recommendedRelocationSiteName: 'Selter PKL Taman Menteri Supeno (Taman KB)',
         relocationSiteName: null,
+        relocationAllocations: [
+          {
+            id: 'alloc-dinas-smg-1',
+            relocationSiteId: 'site-smg-1',
+            relocationSiteName: 'Selter PKL Taman Menteri Supeno (Taman KB)',
+            allocatedCount: 4,
+            rankOrder: 1,
+            isRecommended: true,
+          },
+        ],
         auditLogs: [
           {
             id: 'log-smg-1',
@@ -469,6 +564,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-semarang',
         cameraId: 'cam-smg-2',
         zoneId: 'zone-smg-2',
+        assignedTeamId: 'team-smg-1',
         source: 'AUTO_AI',
         status: 'VALIDATED',
         address: 'Jl. Pemuda Simpang Tugumuda',
@@ -498,13 +594,19 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedByUserId: 'usr-dinas-smg',
         validatedAt: isoHoursAgo(11),
         revisionReason: null,
+        recommendedRelocationSiteId: null,
         relocationSiteId: null,
+        relocationMatchStatus: 'ALL_SITES_FULL',
+        unaccommodatedPklCount: 2,
+        relocationCapacityCommitted: false,
         relocationAssignedAt: null,
         createdAt: isoHoursAgo(13),
         updatedAt: isoHoursAgo(11),
         cameraName: 'CCTV Bundaran Tugumuda',
         zoneName: 'Koridor Cagar Budaya Tugumuda',
+        recommendedRelocationSiteName: null,
         relocationSiteName: null,
+        relocationAllocations: [],
         auditLogs: [
           {
             id: 'log-smg-3',
@@ -554,6 +656,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-semarang',
         cameraId: 'cam-smg-3',
         zoneId: null,
+        assignedTeamId: 'team-smg-2',
         source: 'MANUAL',
         status: 'VALIDATED',
         address: 'Jl. Pahlawan Taman Indonesia Kaya',
@@ -583,13 +686,28 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedByUserId: 'usr-dinas-smg',
         validatedAt: isoHoursAgo(34),
         revisionReason: null,
+        recommendedRelocationSiteId: 'site-smg-1',
         relocationSiteId: 'site-smg-1',
+        relocationMatchStatus: 'NEAREST_AVAILABLE',
+        unaccommodatedPklCount: 0,
+        relocationCapacityCommitted: true,
         relocationAssignedAt: isoHoursAgo(33.5),
         createdAt: isoHoursAgo(37),
         updatedAt: isoHoursAgo(33.5),
         cameraName: 'CCTV Simpang Jl. Pahlawan',
         zoneName: null,
+        recommendedRelocationSiteName: 'Selter PKL Taman Menteri Supeno (Taman KB)',
         relocationSiteName: 'Selter PKL Taman Menteri Supeno (Taman KB)',
+        relocationAllocations: [
+          {
+            id: 'alloc-dinas-smg-3',
+            relocationSiteId: 'site-smg-1',
+            relocationSiteName: 'Selter PKL Taman Menteri Supeno (Taman KB)',
+            allocatedCount: 3,
+            rankOrder: 1,
+            isRecommended: true,
+          },
+        ],
         auditLogs: [],
         nearestRelocationSites: [],
       },
@@ -599,6 +717,7 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         regionId: 'reg-semarang',
         cameraId: 'cam-smg-4',
         zoneId: 'zone-smg-1',
+        assignedTeamId: 'team-smg-1',
         source: 'AUTO_AI',
         status: 'NEEDS_REVISION',
         address: 'Jl. Gajahmada Simpang Kampung Kali',
@@ -629,13 +748,19 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
         validatedAt: isoHoursAgo(22),
         revisionReason:
           'Foto After belum memperlihatkan marka trotoar yang sama dengan foto Before.',
+        recommendedRelocationSiteId: 'site-smg-1',
         relocationSiteId: null,
+        relocationMatchStatus: null,
+        unaccommodatedPklCount: 0,
+        relocationCapacityCommitted: false,
         relocationAssignedAt: null,
         createdAt: isoHoursAgo(25),
         updatedAt: isoHoursAgo(22),
         cameraName: 'CCTV Jl. Gajahmada',
         zoneName: 'Zona Larangan PKL Gajahmada',
+        recommendedRelocationSiteName: 'Selter PKL Taman Menteri Supeno (Taman KB)',
         relocationSiteName: null,
+        relocationAllocations: [],
         auditLogs: [],
         nearestRelocationSites: [],
       },
@@ -660,11 +785,16 @@ function computeNearestSites(
         lng: site.lng,
         tradeCategories: site.tradeCategories,
         facilities: site.facilities,
+        ...computeSiteCapacityMetrics(
+          site.maxCapacity,
+          site.occupiedCapacity,
+          site.pendingCapacity,
+        ),
         distanceMeters,
         distanceLabel: formatDistanceLabel(distanceMeters),
       };
     })
-    .sort((a, b) => a.distanceMeters - b.distanceMeters)
+    .sort((a, b) => a.distanceMeters - b.distanceMeters || a.name.localeCompare(b.name))
     .slice(0, 3);
 }
 
@@ -675,8 +805,12 @@ function hydrateMockReportDetail(
   const assignedSite = report.relocationSiteId
     ? state.sites.find((s) => s.id === report.relocationSiteId) ?? null
     : null;
+  const assignedTeam = report.assignedTeamId
+    ? state.patrolTeams.find((t) => t.id === report.assignedTeamId) ?? null
+    : null;
   return {
     ...report,
+    assignedTeam,
     relocationSiteName: assignedSite?.name ?? report.relocationSiteName ?? null,
     nearestRelocationSites: computeNearestSites(state.sites, report.lat, report.lng),
   };
@@ -687,7 +821,7 @@ function buildMockAnalytics(state: MockRegionState): DinasAnalyticsData {
   const validatedReports = state.reports.filter((r) => r.status === 'VALIDATED');
   const validatedPercent =
     totalIncomingReports > 0
-      ? Math.round((validatedReports.length / totalIncomingReports) * 100)
+      ? Math.round((validatedReports.length / totalIncomingReports) * 1000) / 10
       : 0;
 
   const slaSamples = state.reports
@@ -709,6 +843,60 @@ function buildMockAnalytics(state: MockRegionState): DinasAnalyticsData {
   const totalRelocationDirected = state.reports.filter(
     (r) => r.relocationSiteId !== null,
   ).length;
+
+  const activeSites = state.sites.filter((s) => s.isActive);
+  const capacityOverview: DinasAnalyticsData['capacityOverview'] = {
+    totalSites: activeSites.length,
+    totalMaxCapacity: activeSites.reduce((sum, s) => sum + s.maxCapacity, 0),
+    totalOccupiedCapacity: activeSites.reduce((sum, s) => sum + s.occupiedCapacity, 0),
+    totalPendingCapacity: activeSites.reduce((sum, s) => sum + s.pendingCapacity, 0),
+    totalAvailableCapacity: activeSites.reduce((sum, s) => sum + s.availableCapacity, 0),
+    nearFullSitesCount: activeSites.filter((s) => s.capacityStatus === 'NEAR_FULL').length,
+    fullSitesCount: activeSites.filter((s) => s.capacityStatus === 'FULL').length,
+    splitRelocationReportsCount: state.reports.filter(
+      (r) => r.relocationMatchStatus === 'SPLIT_FALLBACK',
+    ).length,
+    unaccommodatedPklTotal: state.reports.reduce(
+      (sum, r) => sum + (r.unaccommodatedPklCount ?? 0),
+      0,
+    ),
+  };
+
+  const teamPerformance: DinasTeamPerformanceDto[] = state.patrolTeams.map((team) => {
+    const teamReports = state.reports.filter((r) => r.assignedTeamId === team.id);
+    const teamSlas = teamReports
+      .filter((r) => r.actionSubmittedAt)
+      .map((r) =>
+        Math.max(
+          1,
+          Math.round(
+            (new Date(r.actionSubmittedAt!).getTime() - new Date(r.createdAt).getTime()) /
+              60000,
+          ),
+        ),
+      );
+    const revisedCount = teamReports.filter((r) => r.status === 'NEEDS_REVISION').length;
+    return {
+      teamId: team.id,
+      teamCode: team.code,
+      teamName: team.name,
+      assignedDistricts: team.assignedDistricts,
+      totalReports: teamReports.length,
+      needActionCount: teamReports.filter((r) => r.status === 'NEED_ACTION').length,
+      pendingValidationCount: teamReports.filter((r) => r.status === 'PENDING_VALIDATION')
+        .length,
+      needsRevisionCount: revisedCount,
+      validatedCount: teamReports.filter((r) => r.status === 'VALIDATED').length,
+      avgResponseSlaMinutes:
+        teamSlas.length > 0
+          ? Math.round(teamSlas.reduce((acc, v) => acc + v, 0) / teamSlas.length)
+          : null,
+      revisionRatePercent:
+        teamReports.length > 0
+          ? Math.round((revisedCount / teamReports.length) * 1000) / 10
+          : 0,
+    };
+  });
 
   const now = new Date();
   const dailyTrend: DinasAnalyticsData['dailyTrend'] = [];
@@ -751,6 +939,8 @@ function buildMockAnalytics(state: MockRegionState): DinasAnalyticsData {
       avgResponseSlaMinutes,
       totalRelocationDirected,
     },
+    capacityOverview,
+    teamPerformance,
     dailyTrend,
     peakHoursWib,
     topHotspotStreets,
@@ -762,16 +952,19 @@ function buildMockAnalytics(state: MockRegionState): DinasAnalyticsData {
         address: r.address,
         weight: Math.max(1, r.actualPklCount ?? r.detectedCount),
       })),
-      relocationSites: state.sites
-        .filter((s) => s.isActive)
-        .map((s) => ({
-          id: s.id,
-          name: s.name,
-          lat: s.lat,
-          lng: s.lng,
-          address: s.address,
-          facilities: s.facilities,
-        })),
+      relocationSites: activeSites.map((s) => ({
+        id: s.id,
+        name: s.name,
+        lat: s.lat,
+        lng: s.lng,
+        address: s.address,
+        facilities: s.facilities,
+        ...computeSiteCapacityMetrics(
+          s.maxCapacity,
+          s.occupiedCapacity,
+          s.pendingCapacity,
+        ),
+      })),
     },
   };
 }
@@ -863,6 +1056,8 @@ export const dinasReportApi = {
   async list(params?: {
     statuses?: ReportStatus[];
     relocationRequested?: boolean;
+    teamId?: string;
+    district?: string;
     search?: string;
     page?: number;
     pageSize?: number;
@@ -877,6 +1072,22 @@ export const dinasReportApi = {
       if (params?.relocationRequested !== undefined) {
         filtered = filtered.filter(
           (r) => r.relocationRequested === params.relocationRequested,
+        );
+      }
+      if (params?.teamId) {
+        filtered = filtered.filter((r) => r.assignedTeamId === params.teamId);
+      }
+      if (params?.district) {
+        const dLower = params.district.trim().toLowerCase();
+        const matchingTeamIds = new Set(
+          state.patrolTeams
+            .filter((t) =>
+              t.assignedDistricts.some((d) => d.trim().toLowerCase() === dLower),
+            )
+            .map((t) => t.id),
+        );
+        filtered = filtered.filter(
+          (r) => r.assignedTeamId !== null && matchingTeamIds.has(r.assignedTeamId),
         );
       }
       if (params?.search?.trim()) {
@@ -912,6 +1123,8 @@ export const dinasReportApi = {
     if (params?.relocationRequested !== undefined) {
       qs.set('relocationRequested', String(params.relocationRequested));
     }
+    if (params?.teamId) qs.set('teamId', params.teamId);
+    if (params?.district) qs.set('district', params.district);
     if (params?.search?.trim()) {
       qs.set('search', params.search.trim());
     }
@@ -973,6 +1186,61 @@ export const dinasReportApi = {
       const nowIso = new Date().toISOString();
       const nextStatus: ReportStatus =
         payload.decision === 'APPROVE' ? 'VALIDATED' : 'NEEDS_REVISION';
+      const isOverridden =
+        payload.decision === 'APPROVE' && Boolean(payload.overrideAllocations?.length);
+
+      let nextAllocations: RelocationAllocationDto[] = existing.relocationAllocations ?? [];
+      let nextRelocationSiteId = existing.relocationSiteId;
+      let nextRelocationSiteName = existing.relocationSiteName ?? null;
+      let nextMatchStatus: RelocationMatchStatus | null = existing.relocationMatchStatus;
+      let nextCommitted = existing.relocationCapacityCommitted;
+      let nextAssignedAt = existing.relocationAssignedAt;
+
+      if (payload.decision === 'APPROVE' && existing.relocationRequested) {
+        const chosenInputs = isOverridden
+          ? payload.decision === 'APPROVE'
+            ? payload.overrideAllocations ?? []
+            : []
+          : nextAllocations.map((a) => ({
+              relocationSiteId: a.relocationSiteId,
+              allocatedCount: a.allocatedCount,
+            }));
+
+        if (chosenInputs.length > 0) {
+          nextAllocations = chosenInputs.map((item, idx) => {
+            const siteIdx = state.sites.findIndex((s) => s.id === item.relocationSiteId);
+            const site = siteIdx >= 0 ? state.sites[siteIdx]! : null;
+            if (site) {
+              const nextOcc = Math.min(site.maxCapacity, site.occupiedCapacity + item.allocatedCount);
+              state.sites[siteIdx] = {
+                ...site,
+                ...computeSiteCapacityMetrics(
+                  site.maxCapacity,
+                  nextOcc,
+                  Math.max(0, site.pendingCapacity - item.allocatedCount),
+                ),
+                updatedAt: nowIso,
+              };
+            }
+            return {
+              id: `alloc-val-${Date.now()}-${idx}`,
+              relocationSiteId: item.relocationSiteId,
+              relocationSiteName: site?.name ?? item.relocationSiteId,
+              allocatedCount: item.allocatedCount,
+              rankOrder: idx + 1,
+              isRecommended: !isOverridden,
+            };
+          });
+          nextRelocationSiteId = nextAllocations[0]?.relocationSiteId ?? null;
+          nextRelocationSiteName = nextAllocations[0]?.relocationSiteName ?? null;
+          nextMatchStatus =
+            nextAllocations.length > 1
+              ? 'SPLIT_FALLBACK'
+              : (existing.relocationMatchStatus ?? 'NEAREST_AVAILABLE');
+          nextCommitted = true;
+          nextAssignedAt = nowIso;
+        }
+      }
 
       const updated: ViolationReportDetailDto = {
         ...existing,
@@ -981,6 +1249,12 @@ export const dinasReportApi = {
         validatedAt: nowIso,
         revisionReason:
           payload.decision === 'REQUEST_REVISION' ? payload.revisionReason.trim() : null,
+        relocationSiteId: nextRelocationSiteId,
+        relocationSiteName: nextRelocationSiteName,
+        relocationMatchStatus: nextMatchStatus,
+        relocationCapacityCommitted: nextCommitted,
+        relocationAssignedAt: nextAssignedAt,
+        relocationAllocations: nextAllocations,
         updatedAt: nowIso,
         auditLogs: [
           ...existing.auditLogs,
@@ -990,13 +1264,20 @@ export const dinasReportApi = {
             actorId: `usr-dinas-${resolveMockCityKey()}`,
             actorRole: 'DINAS_UMKM',
             actorName: state.agencyName,
-            action: payload.decision === 'APPROVE' ? 'REPORT_VALIDATED' : 'REVISION_REQUESTED',
+            action:
+              payload.decision === 'REQUEST_REVISION'
+                ? 'REVISION_REQUESTED'
+                : isOverridden
+                  ? 'RELOCATION_OVERRIDDEN'
+                  : 'REPORT_VALIDATED',
             fromStatus: existing.status,
             toStatus: nextStatus,
             note:
-              payload.decision === 'APPROVE'
-                ? 'Laporan disetujui oleh Dinas UMKM.'
-                : `Diminta revisi: ${payload.revisionReason.trim()}`,
+              payload.decision === 'REQUEST_REVISION'
+                ? `Diminta revisi: ${payload.revisionReason.trim()}`
+                : isOverridden
+                  ? 'Laporan disetujui dengan penyesuaian alokasi relokasi oleh Sudin.'
+                  : 'Laporan disetujui oleh Dinas UMKM.',
             metadata: null,
             createdAt: nowIso,
           },
@@ -1035,17 +1316,46 @@ export const dinasReportApi = {
           'Relokasi hanya dapat ditetapkan pada laporan berstatus VALIDATED.',
         );
       }
-      const site = state.sites.find((s) => s.id === payload.relocationSiteId && s.isActive);
-      if (!site) {
+      const primarySiteId =
+        payload.allocations?.[0]?.relocationSiteId ?? payload.relocationSiteId ?? '';
+      const siteIdx = state.sites.findIndex((s) => s.id === primarySiteId && s.isActive);
+      if (siteIdx === -1) {
         throw new ApiError(404, 'RELOCATION_SITE_NOT_FOUND', 'Lokasi binaan tidak ditemukan.');
       }
+      const site = state.sites[siteIdx]!;
+      const allocCount =
+        payload.allocations?.[0]?.allocatedCount ??
+        Math.max(1, existing.actualPklCount ?? existing.detectedCount);
 
       const nowIso = new Date().toISOString();
+      state.sites[siteIdx] = {
+        ...site,
+        ...computeSiteCapacityMetrics(
+          site.maxCapacity,
+          Math.min(site.maxCapacity, site.occupiedCapacity + allocCount),
+          site.pendingCapacity,
+        ),
+        updatedAt: nowIso,
+      };
       const updated: ViolationReportDetailDto = {
         ...existing,
         relocationSiteId: site.id,
         relocationSiteName: site.name,
+        relocationMatchStatus:
+          (payload.allocations?.length ?? 0) > 1 ? 'SPLIT_FALLBACK' : 'NEAREST_AVAILABLE',
+        unaccommodatedPklCount: 0,
+        relocationCapacityCommitted: true,
         relocationAssignedAt: nowIso,
+        relocationAllocations: [
+          {
+            id: `alloc-assign-${Date.now()}`,
+            relocationSiteId: site.id,
+            relocationSiteName: site.name,
+            allocatedCount: allocCount,
+            rankOrder: 1,
+            isRecommended: false,
+          },
+        ],
         updatedAt: nowIso,
         auditLogs: [
           ...existing.auditLogs,
@@ -1171,6 +1481,15 @@ export const relocationSiteApi = {
     if (!IS_BACKEND_ENABLED) {
       const state = mockStore[resolveMockCityKey()];
       const nowIso = new Date().toISOString();
+      const maxCap = input.maxCapacity ?? 20;
+      const occCap = input.occupiedCapacity ?? 0;
+      if (occCap > maxCap) {
+        throw new ApiError(
+          400,
+          'INVALID_CAPACITY_RANGE',
+          'Jumlah terisi tidak boleh melebihi kapasitas maksimal.',
+        );
+      }
       const created: RelocationSiteDto = {
         id: `site-mock-${Date.now()}`,
         regionId: state.regionId,
@@ -1180,6 +1499,7 @@ export const relocationSiteApi = {
         lng: input.lng,
         tradeCategories: input.tradeCategories,
         facilities: input.facilities,
+        ...computeSiteCapacityMetrics(maxCap, occCap, 0),
         isActive: true,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -1208,9 +1528,20 @@ export const relocationSiteApi = {
       if (idx === -1) {
         throw new ApiError(404, 'RELOCATION_SITE_NOT_FOUND', 'Lokasi binaan tidak ditemukan.');
       }
+      const current = state.sites[idx]!;
+      const nextMax = input.maxCapacity ?? current.maxCapacity;
+      const nextOcc = input.occupiedCapacity ?? current.occupiedCapacity;
+      if (nextOcc > nextMax) {
+        throw new ApiError(
+          400,
+          'INVALID_CAPACITY_RANGE',
+          'Jumlah terisi tidak boleh melebihi kapasitas maksimal.',
+        );
+      }
       const updated: RelocationSiteDto = {
-        ...state.sites[idx],
+        ...current,
         ...input,
+        ...computeSiteCapacityMetrics(nextMax, nextOcc, current.pendingCapacity),
         updatedAt: new Date().toISOString(),
       };
       state.sites[idx] = updated;

@@ -1,16 +1,19 @@
 import { apiFetch } from '@/lib/apiClient';
+import { computeSiteCapacityMetrics } from '@/lib/capacityHelpers';
 import { normalizeCityParam } from '@/lib/publicHelpers';
 import { IS_BACKEND_ENABLED } from '@/services/api';
 import type {
   PublicAuditFeedItemDto,
   PublicCityItem,
   PublicMapData,
+  PublicMapRelocationSiteDto,
   PublicOverviewData,
+  SiteCapacityMetrics,
 } from '@/types';
 
 // ============================================================================
 // OFFLINE MOCK FALLBACK (Hanya aktif bila VITE_USE_BACKEND !== 'true')
-// KETAT PRIVASI: Dilarang keras menyimpan beforeImageUrl / afterImageUrl / kuota.
+// KETAT PRIVASI: Dilarang keras menyimpan beforeImageUrl / afterImageUrl.
 // ============================================================================
 
 const MOCK_PUBLIC_CITIES: PublicCityItem[] = [
@@ -323,7 +326,44 @@ const MOCK_HOTSPOTS_BY_CITY: Record<string, PublicMapData['hotspots']> = {
   ],
 };
 
-const MOCK_SITES_BY_CITY: Record<string, PublicMapData['relocationSites']> = {
+type RawMockPublicSite = Omit<PublicMapRelocationSiteDto, keyof SiteCapacityMetrics>;
+
+const MOCK_PUBLIC_CAPACITY_PRESETS: Record<
+  string,
+  { maxCapacity: number; occupiedCapacity: number; pendingCapacity: number }
+> = {
+  'site-jkt-1': { maxCapacity: 30, occupiedCapacity: 25, pendingCapacity: 2 }, // NEAR_FULL
+  'site-jkt-2': { maxCapacity: 15, occupiedCapacity: 15, pendingCapacity: 0 }, // FULL
+  'site-smg-1': { maxCapacity: 25, occupiedCapacity: 12, pendingCapacity: 3 }, // AVAILABLE
+  'site-smg-2': { maxCapacity: 15, occupiedCapacity: 15, pendingCapacity: 0 }, // FULL
+};
+
+function withMockPublicCapacity(
+  rawMap: Record<string, RawMockPublicSite[]>,
+): Record<string, PublicMapData['relocationSites']> {
+  return Object.fromEntries(
+    Object.entries(rawMap).map(([city, sites]) => [
+      city,
+      sites.map((site) => {
+        const cap = MOCK_PUBLIC_CAPACITY_PRESETS[site.id] ?? {
+          maxCapacity: 20,
+          occupiedCapacity: 8,
+          pendingCapacity: 0,
+        };
+        return {
+          ...site,
+          ...computeSiteCapacityMetrics(
+            cap.maxCapacity,
+            cap.occupiedCapacity,
+            cap.pendingCapacity,
+          ),
+        };
+      }),
+    ]),
+  );
+}
+
+const RAW_MOCK_SITES_BY_CITY: Record<string, RawMockPublicSite[]> = {
   'Kota Jakarta Pusat': [
     {
       id: 'site-jkt-1',
@@ -665,6 +705,9 @@ const MOCK_SITES_BY_CITY: Record<string, PublicMapData['relocationSites']> = {
     },
   ],
 };
+
+const MOCK_SITES_BY_CITY: Record<string, PublicMapData['relocationSites']> =
+  withMockPublicCapacity(RAW_MOCK_SITES_BY_CITY);
 
 const MOCK_AUDIT_FEED: PublicAuditFeedItemDto[] = [
   {

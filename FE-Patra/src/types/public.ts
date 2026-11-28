@@ -1,4 +1,4 @@
-import type { GeoLngLat, ReportStatus } from './common';
+import type { GeoLngLat, ReportStatus, SiteCapacityMetrics } from './common';
 
 export interface PublicCityItem {
   id: string;
@@ -38,7 +38,7 @@ export interface PublicMapHotspotDto {
   createdAt: string;
 }
 
-export interface PublicMapRelocationSiteDto {
+export interface PublicMapRelocationSiteDto extends SiteCapacityMetrics {
   id: string;
   name: string;
   address: string;

@@ -1,6 +1,10 @@
 // Data simulasi lokal yang mencerminkan BE-Patra/src/config/seedData.ts secara persis.
 // HANYA digunakan saat user secara eksplisit mengaktifkan "Preview UI Offline" ketika BE-Patra belum menyala.
 
+import {
+  computeSiteCapacityMetrics,
+  isDistrictAllowedForUser,
+} from '@/lib/capacityHelpers';
 import type {
   AuthUserDto,
   AutoDetectPayload,
@@ -9,6 +13,7 @@ import type {
   CreateZoneInput,
   NearestRelocationSiteDto,
   NormalizedPolygon,
+  PatrolTeamDto,
   RegionDto,
   ReportStatus,
   RestrictedZoneDto,
@@ -298,37 +303,105 @@ export const EXTRA_PUBLIC_CITY_ACCOUNTS: Array<{
   { demoKey: 'satpol-jkt-timur', city: 'Kota Jakarta Timur', province: 'DKI Jakarta', cameraCount: 2 },
 ];
 
+const PILOT_TEAMS: Record<string, PatrolTeamDto> = {
+  'jkp-tanah-abang': {
+    id: 'team-jkp-1',
+    code: 'jkp-tanah-abang',
+    name: 'Tim Alpha — Kec. Tanah Abang',
+    assignedDistricts: ['Tanah Abang'],
+  },
+  'jkp-menteng-gambir': {
+    id: 'team-jkp-2',
+    code: 'jkp-menteng-gambir',
+    name: 'Tim Bravo — Kec. Menteng & Gambir',
+    assignedDistricts: ['Menteng', 'Gambir'],
+  },
+  'smg-tengah': {
+    id: 'team-smg-1',
+    code: 'smg-tengah',
+    name: 'Tim Tengah — Kec. Semarang Tengah',
+    assignedDistricts: ['Semarang Tengah'],
+  },
+  'smg-selatan-barat': {
+    id: 'team-smg-2',
+    code: 'smg-selatan-barat',
+    name: 'Tim Selatan & Barat — Koridor Kota',
+    assignedDistricts: [
+      'Semarang Selatan',
+      'Semarang Barat',
+      'Candisari',
+      'Gajah Mungkur',
+      'Banyumanik',
+      'Semarang Utara',
+      'Semarang Timur',
+    ],
+  },
+};
+
+const DEMO_KEY_ALIASES: Record<string, string> = {
+  'satpol-jkt-pusat': 'satpol-jkp-tanah-abang',
+  'satpol-semarang': 'satpol-smg-tengah',
+};
+
 const DEMO_USERS: Record<string, AuthUserDto> = {
-  'satpol-jkt-pusat': {
-    id: 'u-satpol-jkp',
-    email: 'satpol.jakpus@patra.demo',
-    fullName: 'Petugas Satpol PP Jakarta Pusat',
+  'satpol-jkp-tanah-abang': {
+    id: 'u-satpol-jkp-1',
+    email: 'satpol.tanahabang@patra.demo',
+    fullName: 'Regu Patroli Alpha (Tanah Abang)',
+    noTelp: '+62 812 1001 2001',
     role: 'SATPOL_PP',
     isDemo: true,
+    team: PILOT_TEAMS['jkp-tanah-abang']!,
+    region: REGIONS['jkt-pusat']!,
+  },
+  'satpol-jkp-menteng-gambir': {
+    id: 'u-satpol-jkp-2',
+    email: 'satpol.menteng@patra.demo',
+    fullName: 'Regu Patroli Bravo (Menteng & Gambir)',
+    noTelp: '+62 812 1002 2002',
+    role: 'SATPOL_PP',
+    isDemo: true,
+    team: PILOT_TEAMS['jkp-menteng-gambir']!,
     region: REGIONS['jkt-pusat']!,
   },
   'dinas-jkt-pusat': {
     id: 'u-dinas-jkp',
     email: 'sudin.jakpus@patra.demo',
     fullName: 'Admin Sudin PPKUKM Jakarta Pusat',
+    noTelp: '+62 812 1003 2003',
     role: 'DINAS_UMKM',
     isDemo: true,
+    team: null,
     region: REGIONS['jkt-pusat']!,
   },
-  'satpol-semarang': {
-    id: 'u-satpol-smg',
-    email: 'satpol.semarang@patra.demo',
-    fullName: 'Petugas Satpol PP Kota Semarang',
+  'satpol-smg-tengah': {
+    id: 'u-satpol-smg-1',
+    email: 'satpol.smgtengah@patra.demo',
+    fullName: 'Regu Patroli Tengah (Semarang Tengah)',
+    noTelp: '+62 813 2001 3001',
     role: 'SATPOL_PP',
     isDemo: true,
+    team: PILOT_TEAMS['smg-tengah']!,
+    region: REGIONS.semarang!,
+  },
+  'satpol-smg-selatan-barat': {
+    id: 'u-satpol-smg-2',
+    email: 'satpol.smgselatan@patra.demo',
+    fullName: 'Regu Patroli Selatan & Barat Semarang',
+    noTelp: '+62 813 2002 3002',
+    role: 'SATPOL_PP',
+    isDemo: true,
+    team: PILOT_TEAMS['smg-selatan-barat']!,
     region: REGIONS.semarang!,
   },
   'dinas-semarang': {
     id: 'u-dinas-smg',
     email: 'dinas.semarang@patra.demo',
     fullName: 'Admin Dinas Koperasi & UKM Semarang',
+    noTelp: '+62 813 2003 3003',
     role: 'DINAS_UMKM',
     isDemo: true,
+    team: null,
     region: REGIONS.semarang!,
   },
 };
@@ -341,8 +414,10 @@ for (const item of EXTRA_PUBLIC_CITY_ACCOUNTS) {
       id: `u-${item.demoKey}`,
       email: `satpol.${code}@patra.demo`,
       fullName: `Petugas ${region.satpolAgencyName}`,
+      noTelp: null,
       role: 'SATPOL_PP',
       isDemo: true,
+      team: null,
       region,
     };
   }
@@ -513,6 +588,7 @@ let mockZones: RestrictedZoneDto[] = [
   {
     id: 'zone-jkp-1',
     regionId: 'reg-jkp',
+    district: 'Tanah Abang',
     name: 'Trotoar Koridor Thamrin - UOB Plaza',
     description: 'Zona larangan berjualan pada jalur pedestrian utama Jl. M.H. Thamrin.',
     points: [
@@ -528,6 +604,7 @@ let mockZones: RestrictedZoneDto[] = [
   {
     id: 'zone-jkp-2',
     regionId: 'reg-jkp',
+    district: 'Tanah Abang',
     name: 'Bahu Jalan Pasar Tanah Abang Blok A',
     description: 'Area bebas hambatan lalu lintas sekitar Pasar Tanah Abang.',
     points: [
@@ -543,6 +620,7 @@ let mockZones: RestrictedZoneDto[] = [
   {
     id: 'zone-smg-1',
     regionId: 'reg-smg',
+    district: 'Semarang Tengah',
     name: 'Pedestrian Kawasan Simpang Lima',
     description: 'Trotoar lingkar luar Lapangan Pancasila Simpang Lima.',
     points: [
@@ -558,6 +636,7 @@ let mockZones: RestrictedZoneDto[] = [
   {
     id: 'zone-smg-2',
     regionId: 'reg-smg',
+    district: 'Semarang Tengah',
     name: 'Koridor Pasar Johar - Aloon-Aloon',
     description: 'Zona penataan trotoar & akses masuk Pasar Johar Semarang.',
     points: [
@@ -582,6 +661,7 @@ const MOCK_SITES: Record<string, NearestRelocationSiteDto[]> = {
       lng: 106.8195,
       tradeCategories: ['Kuliner', 'Minuman', 'Pakaian'],
       facilities: ['Listrik', 'Air Bersih', 'Toilet', 'Area Teduh'],
+      ...computeSiteCapacityMetrics(30, 25, 3),
       distanceMeters: 680,
       distanceLabel: '680 m',
     },
@@ -593,6 +673,7 @@ const MOCK_SITES: Record<string, NearestRelocationSiteDto[]> = {
       lng: 106.8178,
       tradeCategories: ['Kuliner', 'Jajanan'],
       facilities: ['Listrik', 'Parkir', 'Kebersihan'],
+      ...computeSiteCapacityMetrics(15, 15, 0),
       distanceMeters: 1180,
       distanceLabel: '1.2 km',
     },
@@ -604,6 +685,7 @@ const MOCK_SITES: Record<string, NearestRelocationSiteDto[]> = {
       lng: 106.8342,
       tradeCategories: ['Kuliner', 'Kerajinan', 'Aksesori'],
       facilities: ['Listrik', 'Air Bersih', 'Toilet'],
+      ...computeSiteCapacityMetrics(25, 10, 0),
       distanceMeters: 4100,
       distanceLabel: '4.1 km',
     },
@@ -617,6 +699,7 @@ const MOCK_SITES: Record<string, NearestRelocationSiteDto[]> = {
       lng: 110.4234,
       tradeCategories: ['Kuliner', 'Minuman'],
       facilities: ['Listrik', 'Air Bersih', 'Toilet', 'Parkir'],
+      ...computeSiteCapacityMetrics(25, 12, 0),
       distanceMeters: 120,
       distanceLabel: '120 m',
     },
@@ -628,6 +711,7 @@ const MOCK_SITES: Record<string, NearestRelocationSiteDto[]> = {
       lng: 110.4198,
       tradeCategories: ['Kuliner', 'Jajanan'],
       facilities: ['Listrik', 'Toilet', 'Lampu Penerangan'],
+      ...computeSiteCapacityMetrics(15, 15, 0),
       distanceMeters: 520,
       distanceLabel: '520 m',
     },
@@ -639,6 +723,7 @@ const MOCK_SITES: Record<string, NearestRelocationSiteDto[]> = {
       lng: 110.4258,
       tradeCategories: ['Kuliner', 'Sembako', 'Kerajinan'],
       facilities: ['Listrik', 'Area Teduh', 'Kebersihan'],
+      ...computeSiteCapacityMetrics(20, 6, 0),
       distanceMeters: 2050,
       distanceLabel: '2.1 km',
     },
@@ -662,6 +747,8 @@ let mockReports: ViolationReportDetailDto[] = [
     cameraName: 'JKP POLRI UOB PLAZA C01',
     zoneId: 'zone-jkp-1',
     zoneName: 'Trotoar Koridor Thamrin - UOB Plaza',
+    assignedTeamId: 'team-jkp-1',
+    assignedTeam: PILOT_TEAMS['jkp-tanah-abang']!,
     source: 'AUTO_AI',
     status: 'NEED_ACTION',
     address: 'Jl. M.H. Thamrin (UOB Plaza), Kebon Melati, Tanah Abang',
@@ -681,9 +768,24 @@ let mockReports: ViolationReportDetailDto[] = [
     validatedByUserId: null,
     validatedAt: null,
     revisionReason: null,
+    recommendedRelocationSiteId: 'site-jkp-1',
+    recommendedRelocationSiteName: 'Lokasi Binaan JP 37 Thamrin City',
     relocationSiteId: null,
     relocationSiteName: null,
+    relocationMatchStatus: 'NEAREST_AVAILABLE',
+    unaccommodatedPklCount: 0,
+    relocationCapacityCommitted: false,
     relocationAssignedAt: null,
+    relocationAllocations: [
+      {
+        id: 'alloc-jkp-01',
+        relocationSiteId: 'site-jkp-1',
+        relocationSiteName: 'Lokasi Binaan JP 37 Thamrin City',
+        allocatedCount: 2,
+        rankOrder: 1,
+        isRecommended: true,
+      },
+    ],
     createdAt: new Date(Date.now() - 3600_000).toISOString(),
     updatedAt: new Date(Date.now() - 3600_000).toISOString(),
     auditLogs: [
@@ -711,6 +813,8 @@ let mockReports: ViolationReportDetailDto[] = [
     cameraName: 'JKP STASIUN GAMBIR SELATAN',
     zoneId: 'zone-jkp-1',
     zoneName: 'Trotoar Koridor Thamrin - UOB Plaza',
+    assignedTeamId: 'team-jkp-2',
+    assignedTeam: PILOT_TEAMS['jkp-menteng-gambir']!,
     source: 'MANUAL',
     status: 'NEEDS_REVISION',
     address: 'Jl. Medan Merdeka Timur (Stasiun Gambir Selatan), Gambir',
@@ -731,9 +835,15 @@ let mockReports: ViolationReportDetailDto[] = [
     validatedAt: null,
     revisionReason:
       'Foto bukti After belum memperlihatkan sudut trotoar yang sama dengan foto Before; mohon unggah ulang bukti yang lebih jelas.',
+    recommendedRelocationSiteId: 'site-jkp-1',
+    recommendedRelocationSiteName: 'Lokasi Binaan JP 37 Thamrin City',
     relocationSiteId: null,
     relocationSiteName: null,
+    relocationMatchStatus: null,
+    unaccommodatedPklCount: 0,
+    relocationCapacityCommitted: false,
     relocationAssignedAt: null,
+    relocationAllocations: [],
     createdAt: new Date(Date.now() - 3600_000 * 18).toISOString(),
     updatedAt: new Date(Date.now() - 3600_000 * 16).toISOString(),
     auditLogs: [
@@ -787,6 +897,8 @@ let mockReports: ViolationReportDetailDto[] = [
     cameraName: 'JKP PASAR TANAH ABANG BLOK A',
     zoneId: 'zone-jkp-2',
     zoneName: 'Bahu Jalan Pasar Tanah Abang Blok A',
+    assignedTeamId: 'team-jkp-1',
+    assignedTeam: PILOT_TEAMS['jkp-tanah-abang']!,
     source: 'AUTO_AI',
     status: 'PENDING_VALIDATION',
     address: 'Jl. K.H. Mas Mansyur (Pasar Tanah Abang Blok A), Tanah Abang',
@@ -807,9 +919,24 @@ let mockReports: ViolationReportDetailDto[] = [
     validatedByUserId: null,
     validatedAt: null,
     revisionReason: null,
+    recommendedRelocationSiteId: 'site-jkp-1',
+    recommendedRelocationSiteName: 'Lokasi Binaan JP 37 Thamrin City',
     relocationSiteId: null,
     relocationSiteName: null,
+    relocationMatchStatus: 'NEAREST_AVAILABLE',
+    unaccommodatedPklCount: 0,
+    relocationCapacityCommitted: false,
     relocationAssignedAt: null,
+    relocationAllocations: [
+      {
+        id: 'alloc-jkp-03',
+        relocationSiteId: 'site-jkp-1',
+        relocationSiteName: 'Lokasi Binaan JP 37 Thamrin City',
+        allocatedCount: 3,
+        rankOrder: 1,
+        isRecommended: true,
+      },
+    ],
     createdAt: new Date(Date.now() - 3600_000 * 6).toISOString(),
     updatedAt: new Date(Date.now() - 3600_000 * 5).toISOString(),
     auditLogs: [
@@ -850,6 +977,8 @@ let mockReports: ViolationReportDetailDto[] = [
     cameraName: 'SIMPANG LIMA 1 360',
     zoneId: 'zone-smg-1',
     zoneName: 'Pedestrian Kawasan Simpang Lima',
+    assignedTeamId: 'team-smg-1',
+    assignedTeam: PILOT_TEAMS['smg-tengah']!,
     source: 'AUTO_AI',
     status: 'NEED_ACTION',
     address: 'Jl. Pandanaran / Simpang Lima, Semarang Tengah',
@@ -869,9 +998,24 @@ let mockReports: ViolationReportDetailDto[] = [
     validatedByUserId: null,
     validatedAt: null,
     revisionReason: null,
+    recommendedRelocationSiteId: 'site-smg-1',
+    recommendedRelocationSiteName: 'Sentra Kuliner PKL Simpang Lima (Pujasera)',
     relocationSiteId: null,
     relocationSiteName: null,
+    relocationMatchStatus: 'NEAREST_AVAILABLE',
+    unaccommodatedPklCount: 0,
+    relocationCapacityCommitted: false,
     relocationAssignedAt: null,
+    relocationAllocations: [
+      {
+        id: 'alloc-smg-01',
+        relocationSiteId: 'site-smg-1',
+        relocationSiteName: 'Sentra Kuliner PKL Simpang Lima (Pujasera)',
+        allocatedCount: 2,
+        rankOrder: 1,
+        isRecommended: true,
+      },
+    ],
     createdAt: new Date(Date.now() - 3600_000 * 2).toISOString(),
     updatedAt: new Date(Date.now() - 3600_000 * 2).toISOString(),
     auditLogs: [
@@ -899,6 +1043,8 @@ let mockReports: ViolationReportDetailDto[] = [
     cameraName: 'METRO JOHAR',
     zoneId: 'zone-smg-2',
     zoneName: 'Koridor Pasar Johar - Aloon-Aloon',
+    assignedTeamId: 'team-smg-1',
+    assignedTeam: PILOT_TEAMS['smg-tengah']!,
     source: 'MANUAL',
     status: 'NEEDS_REVISION',
     address: 'Koridor Metro Pasar Johar, Semarang Tengah',
@@ -919,9 +1065,15 @@ let mockReports: ViolationReportDetailDto[] = [
     validatedAt: null,
     revisionReason:
       'Catatan edukasi belum mencantumkan komitmen pemindahan gerobak; mohon lengkapi foto kondisi trotoar bersih.',
+    recommendedRelocationSiteId: 'site-smg-3',
+    recommendedRelocationSiteName: 'Selter PKL Kawasan Johar Baru',
     relocationSiteId: null,
     relocationSiteName: null,
+    relocationMatchStatus: null,
+    unaccommodatedPklCount: 0,
+    relocationCapacityCommitted: false,
     relocationAssignedAt: null,
+    relocationAllocations: [],
     createdAt: new Date(Date.now() - 3600_000 * 20).toISOString(),
     updatedAt: new Date(Date.now() - 3600_000 * 18).toISOString(),
     auditLogs: [
@@ -962,6 +1114,8 @@ let mockReports: ViolationReportDetailDto[] = [
     cameraName: 'SIMPANG LIMA SISI UTARA',
     zoneId: 'zone-smg-1',
     zoneName: 'Pedestrian Kawasan Simpang Lima',
+    assignedTeamId: 'team-smg-1',
+    assignedTeam: PILOT_TEAMS['smg-tengah']!,
     source: 'AUTO_AI',
     status: 'VALIDATED',
     address: 'Jl. Pandanaran / Simpang Lima Sisi Utara, Semarang Tengah',
@@ -982,9 +1136,24 @@ let mockReports: ViolationReportDetailDto[] = [
     validatedByUserId: 'u-dinas-smg',
     validatedAt: new Date(Date.now() - 3600_000 * 34).toISOString(),
     revisionReason: null,
+    recommendedRelocationSiteId: 'site-smg-1',
+    recommendedRelocationSiteName: 'Sentra Kuliner PKL Simpang Lima (Pujasera)',
     relocationSiteId: 'site-smg-1',
     relocationSiteName: 'Sentra Kuliner PKL Simpang Lima (Pujasera)',
+    relocationMatchStatus: 'NEAREST_AVAILABLE',
+    unaccommodatedPklCount: 0,
+    relocationCapacityCommitted: true,
     relocationAssignedAt: new Date(Date.now() - 3600_000 * 34).toISOString(),
+    relocationAllocations: [
+      {
+        id: 'alloc-smg-03',
+        relocationSiteId: 'site-smg-1',
+        relocationSiteName: 'Sentra Kuliner PKL Simpang Lima (Pujasera)',
+        allocatedCount: 3,
+        rankOrder: 1,
+        isRecommended: true,
+      },
+    ],
     createdAt: new Date(Date.now() - 3600_000 * 36).toISOString(),
     updatedAt: new Date(Date.now() - 3600_000 * 34).toISOString(),
     auditLogs: [
@@ -1059,7 +1228,8 @@ export const offlineMock = {
   },
 
   getUserByDemoKey(demoKey: string): AuthUserDto {
-    return DEMO_USERS[demoKey] ?? DEMO_USERS['satpol-semarang']!;
+    const resolvedKey = DEMO_KEY_ALIASES[demoKey.trim()] ?? demoKey.trim();
+    return DEMO_USERS[resolvedKey] ?? DEMO_USERS['satpol-smg-tengah']!;
   },
 
   loginByEmail(email: string): { token: string; user: AuthUserDto } {
@@ -1073,13 +1243,17 @@ export const offlineMock = {
     if (normalized.includes('jakarta') || normalized.includes('jakpus') || normalized.includes('jkt')) {
       const key = normalized.includes('dinas') || normalized.includes('sudin')
         ? 'dinas-jkt-pusat'
-        : 'satpol-jkt-pusat';
+        : normalized.includes('menteng') || normalized.includes('gambir')
+          ? 'satpol-jkp-menteng-gambir'
+          : 'satpol-jkp-tanah-abang';
       return { token: `mock:${key}`, user: DEMO_USERS[key]! };
     }
     const key =
       normalized.includes('dinas') || normalized.includes('umkm')
         ? 'dinas-semarang'
-        : 'satpol-semarang';
+        : normalized.includes('selatan') || normalized.includes('barat')
+          ? 'satpol-smg-selatan-barat'
+          : 'satpol-smg-tengah';
     return { token: `mock:${key}`, user: DEMO_USERS[key]! };
   },
 
@@ -1096,7 +1270,11 @@ export const offlineMock = {
     const userCity = user.region.city.trim().toLowerCase();
 
     return catalogCameras
-      .filter((c) => c.city.trim().toLowerCase() === userCity)
+      .filter(
+        (c) =>
+          c.city.trim().toLowerCase() === userCity &&
+          isDistrictAllowedForUser(user, c.district),
+      )
       .map((c) => ({
         ...c,
         hasActiveReport: mockReports.some(
@@ -1142,9 +1320,12 @@ export const offlineMock = {
 
   createZone(user: AuthUserDto, input: CreateZoneInput): RestrictedZoneDto {
     const now = new Date().toISOString();
+    const district =
+      input.district?.trim() || (user.team?.assignedDistricts[0] ?? null);
     const zone: RestrictedZoneDto = {
       id: `zone-${Date.now()}`,
       regionId: user.region.id,
+      district,
       name: input.name,
       description: input.description ?? null,
       points: input.points,
@@ -1161,6 +1342,7 @@ export const offlineMock = {
     if (!target) throw new Error('Zona tidak ditemukan.');
     const updated: RestrictedZoneDto = {
       ...target,
+      district: input.district !== undefined ? input.district : target.district,
       name: input.name ?? target.name,
       description: input.description !== undefined ? input.description : target.description,
       points: input.points ?? target.points,
@@ -1176,11 +1358,32 @@ export const offlineMock = {
 
   listReports(
     user: AuthUserDto,
-    filters?: { statuses?: ReportStatus[]; search?: string },
+    filters?: {
+      statuses?: ReportStatus[];
+      teamId?: string;
+      district?: string;
+      search?: string;
+    },
   ): ViolationReportDetailDto[] {
     const q = filters?.search?.trim().toLowerCase() ?? '';
+    const assignedDistricts = user.team?.assignedDistricts ?? [];
     return mockReports.filter((r) => {
       if (r.regionId !== user.region.id) return false;
+      const cam = catalogCameras.find((c) => c.id === r.cameraId);
+      if (user.role === 'SATPOL_PP' && assignedDistricts.length > 0) {
+        const matchedTeam = Boolean(user.team && r.assignedTeamId === user.team.id);
+        const matchedDistrict = isDistrictAllowedForUser(user, cam?.district);
+        if (!matchedTeam && !matchedDistrict) return false;
+      } else {
+        if (filters?.teamId && r.assignedTeamId !== filters.teamId) return false;
+        if (
+          filters?.district &&
+          (cam?.district ?? '').trim().toLowerCase() !==
+            filters.district.trim().toLowerCase()
+        ) {
+          return false;
+        }
+      }
       if (filters?.statuses && filters.statuses.length > 0 && !filters.statuses.includes(r.status)) {
         return false;
       }
@@ -1244,9 +1447,13 @@ export const offlineMock = {
             id: active.id,
             reportCode: active.reportCode,
             cameraId: active.cameraId,
+            assignedTeamId: active.assignedTeamId ?? null,
             status: active.status,
             detectedCount: active.detectedCount,
             beforeImageUrl: active.beforeImageUrl,
+            recommendedRelocationSiteId: active.recommendedRelocationSiteId ?? null,
+            relocationMatchStatus: active.relocationMatchStatus ?? null,
+            unaccommodatedPklCount: active.unaccommodatedPklCount ?? 0,
             createdAt: active.createdAt,
           },
         };
@@ -1261,15 +1468,21 @@ export const offlineMock = {
           id: active.id,
           reportCode: active.reportCode,
           cameraId: active.cameraId,
+          assignedTeamId: active.assignedTeamId ?? null,
           status: active.status,
           detectedCount: active.detectedCount,
           beforeImageUrl: active.beforeImageUrl,
+          recommendedRelocationSiteId: active.recommendedRelocationSiteId ?? null,
+          relocationMatchStatus: active.relocationMatchStatus ?? null,
+          unaccommodatedPklCount: active.unaccommodatedPklCount ?? 0,
           createdAt: active.createdAt,
         },
       };
     }
 
     const codeSuffix = Math.random().toString(36).slice(2, 7).toUpperCase();
+    const candidateSites = MOCK_SITES[user.region.id] ?? [];
+    const firstSite = candidateSites[0] ?? null;
     const created: ViolationReportDetailDto = {
       id: `rep-${Date.now()}`,
       reportCode: `PTR-202611-${codeSuffix}`,
@@ -1278,6 +1491,8 @@ export const offlineMock = {
       cameraName: cam.name,
       zoneId: mockZones.find((z) => z.regionId === user.region.id)?.id ?? null,
       zoneName: mockZones.find((z) => z.regionId === user.region.id)?.name ?? null,
+      assignedTeamId: user.team?.id ?? null,
+      assignedTeam: user.team ?? null,
       source: payload.source,
       status: 'NEED_ACTION',
       address: cam.regionLabel || cam.name,
@@ -1297,9 +1512,26 @@ export const offlineMock = {
       validatedByUserId: null,
       validatedAt: null,
       revisionReason: null,
+      recommendedRelocationSiteId: firstSite?.id ?? null,
+      recommendedRelocationSiteName: firstSite?.name ?? null,
       relocationSiteId: null,
       relocationSiteName: null,
+      relocationMatchStatus: firstSite ? 'NEAREST_AVAILABLE' : 'ALL_SITES_FULL',
+      unaccommodatedPklCount: firstSite ? 0 : payload.currentActiveViolators,
+      relocationCapacityCommitted: false,
       relocationAssignedAt: null,
+      relocationAllocations: firstSite
+        ? [
+            {
+              id: `alloc-${Date.now()}`,
+              relocationSiteId: firstSite.id,
+              relocationSiteName: firstSite.name,
+              allocatedCount: payload.currentActiveViolators,
+              rankOrder: 1,
+              isRecommended: true,
+            },
+          ]
+        : [],
       createdAt: now,
       updatedAt: now,
       auditLogs: [
@@ -1308,7 +1540,12 @@ export const offlineMock = {
           reportId: `rep-${Date.now()}`,
           actorId: payload.source === 'MANUAL' ? user.id : null,
           actorRole: payload.source === 'MANUAL' ? 'SATPOL_PP' : 'SYSTEM_AI',
-          actorName: payload.source === 'MANUAL' ? user.fullName : 'PATRA Vision AI (1 FPS)',
+          actorName:
+            payload.source === 'MANUAL'
+              ? user.team
+                ? `${user.fullName} (${user.team.name})`
+                : user.fullName
+              : 'PATRA Vision AI (1 FPS)',
           action: 'REPORT_CREATED',
           fromStatus: null,
           toStatus: 'NEED_ACTION',
@@ -1320,7 +1557,7 @@ export const offlineMock = {
           createdAt: now,
         },
       ],
-      nearestRelocationSites: MOCK_SITES[user.region.id] ?? [],
+      nearestRelocationSites: candidateSites,
     };
     mockReports = [created, ...mockReports];
 
@@ -1333,9 +1570,13 @@ export const offlineMock = {
         id: created.id,
         reportCode: created.reportCode,
         cameraId: created.cameraId,
+        assignedTeamId: created.assignedTeamId,
         status: created.status,
         detectedCount: created.detectedCount,
         beforeImageUrl: created.beforeImageUrl,
+        recommendedRelocationSiteId: created.recommendedRelocationSiteId,
+        relocationMatchStatus: created.relocationMatchStatus,
+        unaccommodatedPklCount: created.unaccommodatedPklCount,
         createdAt: created.createdAt,
       },
     };
@@ -1359,13 +1600,29 @@ export const offlineMock = {
     target.relocationRequested = payload.relocationRequested;
     target.actionByUserId = user.id;
     target.actionSubmittedAt = target.actionSubmittedAt ?? now;
+    if (!payload.relocationRequested || payload.actualPklCount === 0) {
+      target.relocationMatchStatus = null;
+      target.unaccommodatedPklCount = 0;
+      target.relocationAllocations = [];
+    } else if (payload.allocations?.length) {
+      const sites = MOCK_SITES[target.regionId] ?? [];
+      target.relocationAllocations = payload.allocations.map((a, idx) => ({
+        id: `alloc-act-${Date.now()}-${idx}`,
+        relocationSiteId: a.relocationSiteId,
+        relocationSiteName:
+          sites.find((s) => s.id === a.relocationSiteId)?.name ?? a.relocationSiteId,
+        allocatedCount: a.allocatedCount,
+        rankOrder: idx + 1,
+        isRecommended: false,
+      }));
+    }
     target.updatedAt = now;
     target.auditLogs.push({
       id: `log-${Date.now()}`,
       reportId: target.id,
       actorId: user.id,
       actorRole: 'SATPOL_PP',
-      actorName: user.fullName,
+      actorName: user.team ? `${user.fullName} (${user.team.name})` : user.fullName,
       action: prevStatus === 'NEEDS_REVISION' ? 'REVISION_SUBMITTED' : 'ACTION_SUBMITTED',
       fromStatus: prevStatus,
       toStatus: 'PENDING_VALIDATION',

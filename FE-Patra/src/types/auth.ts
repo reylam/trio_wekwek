@@ -1,4 +1,4 @@
-import type { RegionDto, UserRole } from './common';
+import type { PatrolTeamDto, RegionDto, UserRole } from './common';
 
 export interface LoginRequest {
   email: string;
@@ -16,6 +16,7 @@ export interface AuthUserDto {
   noTelp?: string | null;
   role: UserRole;
   isDemo: boolean;
+  team: PatrolTeamDto | null;
   region: RegionDto;
 }
 
