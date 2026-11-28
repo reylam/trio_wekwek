@@ -5,6 +5,7 @@ import {
   clearSavedCctvListViewState,
   clearUnavailableCameras,
   consumeSavedCctvScrollY,
+  extractHlsErrorHttpStatus,
   getSavedCctvListViewState,
   getUnavailableCameraIdsSnapshot,
   isFatalHttpStatus,
@@ -191,11 +192,14 @@ test('paginateList membagi 34 item menjadi 3 halaman @12 item serta menangani ar
   assert.equal(nanInputs.items.length, 1);
 });
 
-test('isFatalHttpStatus dan store unavailableCameraIds menandai & membersihkan kamera 404/offline', () => {
+test('isFatalHttpStatus, extractHlsErrorHttpStatus, dan store unavailableCameraIds menandai & membersihkan kamera 404/offline', () => {
   assert.equal(isFatalHttpStatus(404), true);
   assert.equal(isFatalHttpStatus(503), true);
   assert.equal(isFatalHttpStatus(200), false);
   assert.equal(isFatalHttpStatus(undefined), false);
+  assert.equal(extractHlsErrorHttpStatus({ response: { code: 404 } }), 404);
+  assert.equal(extractHlsErrorHttpStatus({ response: { code: 0 }, networkDetails: { status: 404 } }), 404);
+  assert.equal(extractHlsErrorHttpStatus({}), undefined);
 
   clearUnavailableCameras();
   let notifications = 0;

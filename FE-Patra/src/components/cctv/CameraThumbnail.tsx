@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Radio, Video, WifiOff } from 'lucide-react';
 import {
+  extractHlsErrorHttpStatus,
   isFatalHttpStatus,
   isThumbnailFailureFresh,
   markCameraUnavailable,
@@ -235,7 +236,8 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
         });
         hls.on(Hls.Events.ERROR, (_event, data) => {
           // HTTP 4xx/5xx (mis. 404 Not Found): jangan retry non-CORS, langsung sembunyikan kamera offline
-          if (isFatalHttpStatus(data.response?.code)) {
+          const httpStatus = extractHlsErrorHttpStatus(data);
+          if (isFatalHttpStatus(httpStatus)) {
             if (!attemptSettled && !cancelled) {
               attemptSettled = true;
               clearVideoHandlers();

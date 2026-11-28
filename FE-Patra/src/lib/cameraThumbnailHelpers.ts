@@ -1,8 +1,47 @@
 export const FAILED_CACHE_TTL_MS = 60_000;
 export const MAX_THUMBNAIL_CACHE_ENTRIES = 60;
+const UNAVAILABLE_STORAGE_KEY = 'patra_unavailable_cameras_v1';
+const UNAVAILABLE_TTL_MS = 10 * 60_000;
+
+function loadPersistedUnavailableMap(nowMs = Date.now()): Map<string, number> {
+  const result = new Map<string, number>();
+  if (typeof window === 'undefined') return result;
+  try {
+    const raw = window.sessionStorage.getItem(UNAVAILABLE_STORAGE_KEY);
+    if (!raw) return result;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return result;
+    for (const [id, ts] of Object.entries(parsed)) {
+      if (typeof ts === 'number' && Number.isFinite(ts) && nowMs >= ts && nowMs - ts < UNAVAILABLE_TTL_MS) {
+        result.set(id, ts);
+      }
+    }
+  } catch {
+    // Abaikan keterbatasan storage browser
+  }
+  return result;
+}
+
+function persistUnavailableMap(entries: Map<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (entries.size === 0) {
+      window.sessionStorage.removeItem(UNAVAILABLE_STORAGE_KEY);
+      return;
+    }
+    const obj: Record<string, number> = {};
+    for (const [id, ts] of entries) {
+      obj[id] = ts;
+    }
+    window.sessionStorage.setItem(UNAVAILABLE_STORAGE_KEY, JSON.stringify(obj));
+  } catch {
+    // Abaikan keterbatasan storage browser
+  }
+}
 
 // Reactive session-level set of camera IDs confirmed offline / 404 so UI grids hide them automatically.
-let unavailableCameraIds = new Set<string>();
+const unavailableTimestamps = loadPersistedUnavailableMap();
+let unavailableCameraIds = new Set<string>(unavailableTimestamps.keys());
 const unavailableListeners = new Set<() => void>();
 
 function notifyUnavailableListeners(): void {
@@ -15,9 +54,28 @@ export function isFatalHttpStatus(code?: number): boolean {
   return typeof code === 'number' && Number.isFinite(code) && code >= 400;
 }
 
+export function extractHlsErrorHttpStatus(data: unknown): number | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const record = data as {
+    response?: { code?: unknown };
+    networkDetails?: { status?: unknown };
+  };
+  const fromResponse = record.response?.code;
+  if (typeof fromResponse === 'number' && Number.isFinite(fromResponse) && fromResponse > 0) {
+    return fromResponse;
+  }
+  const fromNetwork = record.networkDetails?.status;
+  if (typeof fromNetwork === 'number' && Number.isFinite(fromNetwork) && fromNetwork > 0) {
+    return fromNetwork;
+  }
+  return undefined;
+}
+
 export function markCameraUnavailable(cameraId: string): void {
   const id = cameraId.trim();
   if (!id || unavailableCameraIds.has(id)) return;
+  unavailableTimestamps.set(id, Date.now());
+  persistUnavailableMap(unavailableTimestamps);
   const next = new Set(unavailableCameraIds);
   next.add(id);
   unavailableCameraIds = next;
@@ -25,7 +83,9 @@ export function markCameraUnavailable(cameraId: string): void {
 }
 
 export function clearUnavailableCameras(): void {
-  if (unavailableCameraIds.size === 0) return;
+  if (unavailableCameraIds.size === 0 && unavailableTimestamps.size === 0) return;
+  unavailableTimestamps.clear();
+  persistUnavailableMap(unavailableTimestamps);
   unavailableCameraIds = new Set<string>();
   notifyUnavailableListeners();
 }

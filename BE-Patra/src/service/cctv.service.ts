@@ -14,6 +14,10 @@ import CctvRepository, {
   type CctvCameraRecord,
   type CctvRepositoryPort,
 } from '../repository/cctv.repository.js';
+import {
+  defaultSemarangLiveResolver,
+  type LiveStreamResolver,
+} from './semarangLiveSync.service.js';
 
 export function mapCameraToDto(record: CctvCameraRecord): CctvCameraDto {
   return {
@@ -41,7 +45,10 @@ export function mapCameraToDto(record: CctvCameraRecord): CctvCameraDto {
   };
 }
 
-export function createCctvService(repo: CctvRepositoryPort = CctvRepository) {
+export function createCctvService(
+  repo: CctvRepositoryPort = CctvRepository,
+  liveResolver: LiveStreamResolver = defaultSemarangLiveResolver,
+) {
   return {
     async listByRegion(
       user: JwtUserPayload,
@@ -58,7 +65,8 @@ export function createCctvService(repo: CctvRepositoryPort = CctvRepository) {
         query,
         allowedDistricts,
       );
-      const cameras = records.map(mapCameraToDto);
+      const rawCameras = records.map(mapCameraToDto);
+      const cameras = await liveResolver.filterAndRefreshList(rawCameras);
       return {
         cameras,
         meta: {
@@ -75,7 +83,7 @@ export function createCctvService(repo: CctvRepositoryPort = CctvRepository) {
       }
       assertRegionAccess(user, record.regionId);
       assertDistrictAccess(user, record.district, 'kamera CCTV');
-      return mapCameraToDto(record);
+      return liveResolver.refreshSingle(mapCameraToDto(record));
     },
 
     async updateRoi(

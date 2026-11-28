@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { compressCanvasToJpegBlob } from '@/lib/imageCompress';
 import {
+  extractHlsErrorHttpStatus,
   isFatalHttpStatus,
   markCameraUnavailable,
   resolveHlsPlaybackUrl,
@@ -272,9 +273,10 @@ export default function CctvPlayerWithAI({
 
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (cancelled) return;
-          if (isFatalHttpStatus(data.response?.code)) {
+          const httpStatus = extractHlsErrorHttpStatus(data);
+          if (isFatalHttpStatus(httpStatus)) {
             markCameraUnavailable(camera.id);
-            markOffline('Stream CCTV tidak tersedia (HTTP 404/offline).');
+            markOffline(`Stream CCTV tidak tersedia (HTTP ${httpStatus}/offline).`);
             return;
           }
           if (!data.fatal) return;
