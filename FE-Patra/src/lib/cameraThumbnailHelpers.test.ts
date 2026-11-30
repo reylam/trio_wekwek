@@ -14,6 +14,7 @@ import {
   markCameraUnavailable,
   paginateList,
   parseCctvListSearchParams,
+  resolveCameraThumbnailInitialState,
   resolveCctvReturnPath,
   resolveHlsPlaybackUrl,
   resolveThumbnailGrabStrategy,
@@ -330,4 +331,57 @@ test('resolveCctvReturnPath menerima path CCTV yang sah dan menolak redirect ber
     assert.equal(resolveCctvReturnPath(unsafe, saved), '/satpol/cctv?page=2');
     assert.equal(resolveCctvReturnPath(unsafe, null), '/satpol/cctv');
   }
+});
+
+test('resolveCameraThumbnailInitialState memisahkan cache failed & snapshot per URL rotasi', () => {
+  const thumbnailCache = new Map<string, string>();
+  const failedCache = new Map<string, number>();
+  const nowMs = 100_000;
+
+  // URL lama gagal & masuk failedCache
+  const oldKey = 'smg-310::https://livepantau.semarangkota.go.id/old-uuid/index.m3u8';
+  failedCache.set(oldKey, nowMs - 5_000);
+
+  const staleState = resolveCameraThumbnailInitialState({
+    cameraId: 'smg-310',
+    streamUrl: 'https://livepantau.semarangkota.go.id/old-uuid/index.m3u8',
+    thumbnailCache,
+    failedCache,
+    nowMs,
+  });
+  assert.equal(staleState.initialStatus, 'offline');
+  assert.equal(staleState.initialCapturedUrl, null);
+
+  // Saat URL rotasi baru datang, status harus langsung kembali idle (tidak terblokir failedCache URL lama)
+  const rotatedState = resolveCameraThumbnailInitialState({
+    cameraId: 'smg-310',
+    streamUrl: 'https://livepantau.semarangkota.go.id/new-uuid/index.m3u8',
+    thumbnailCache,
+    failedCache,
+    nowMs,
+  });
+  assert.equal(rotatedState.initialStatus, 'idle');
+  assert.equal(rotatedState.initialCapturedUrl, null);
+
+  // Snapshot cached pada URL baru terbaca sebagai ready, sedangkan URL kosong fallback ke cameraId saja
+  thumbnailCache.set(rotatedState.streamKey, 'data:image/jpeg;base64,abc');
+  const cachedState = resolveCameraThumbnailInitialState({
+    cameraId: 'smg-310',
+    streamUrl: 'https://livepantau.semarangkota.go.id/new-uuid/index.m3u8',
+    thumbnailCache,
+    failedCache,
+    nowMs,
+  });
+  assert.equal(cachedState.initialStatus, 'ready');
+  assert.equal(cachedState.initialCapturedUrl, 'data:image/jpeg;base64,abc');
+
+  const emptyUrlState = resolveCameraThumbnailInitialState({
+    cameraId: 'smg-310',
+    streamUrl: '',
+    thumbnailCache,
+    failedCache,
+    nowMs,
+  });
+  assert.equal(emptyUrlState.streamKey, 'smg-310');
+  assert.equal(emptyUrlState.initialStatus, 'idle');
 });

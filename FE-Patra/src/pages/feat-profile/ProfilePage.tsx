@@ -14,6 +14,7 @@ import {
   generateRealisticDefaultPhone,
   validateIndonesianLocalPhone,
 } from '@/lib/phoneHelpers';
+import { computeProfileReportStats } from '@/lib/profileStatsHelpers';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cn } from '@/lib/utils';
 import type { ViolationReportDto } from '@/types';
@@ -153,35 +154,56 @@ export default function ProfilePage() {
 
   const reportsQuery = useQuery({
     queryKey: ['profile', 'reports', getUserScopeKey(user)],
-    queryFn: () =>
-      isSatpol
-        ? reportApi.list({ pageSize: 50 })
-        : dinasReportApi.list({ pageSize: 50 }),
+    queryFn: async () => {
+      const fetchList = isSatpol ? reportApi.list : dinasReportApi.list;
+      const firstPage = await fetchList({ pageSize: 50 });
+
+      if (firstPage.pagination.totalItems <= firstPage.reports.length) {
+        return {
+          ...firstPage,
+          exactResolvedCount: undefined,
+          exactHandledCount: undefined,
+        };
+      }
+
+      const [validatedCountRes, handledCountRes] = await Promise.all([
+        fetchList({ statuses: ['VALIDATED'], pageSize: 1 }),
+        fetchList({
+          statuses: ['PENDING_VALIDATION', 'NEEDS_REVISION', 'VALIDATED'],
+          pageSize: 1,
+        }),
+      ]);
+
+      return {
+        ...firstPage,
+        exactResolvedCount: validatedCountRes.pagination.totalItems,
+        exactHandledCount: handledCountRes.pagination.totalItems,
+      };
+    },
     enabled: Boolean(user),
     staleTime: 30_000,
   });
 
   const allReports = reportsQuery.data?.reports ?? [];
   const totalReports = reportsQuery.data?.pagination.totalItems ?? allReports.length;
+  const exactResolvedCount = reportsQuery.data?.exactResolvedCount;
+  const exactHandledCount = reportsQuery.data?.exactHandledCount;
 
   const stats = useMemo(() => {
     const resolvedReports = allReports.filter((r) => r.status === 'VALIDATED');
-    const handledReports = allReports.filter((r) => r.status !== 'NEED_ACTION');
-    const denom = Math.max(allReports.length, 1);
-    const handledPct =
-      allReports.length > 0 ? (handledReports.length / denom) * 100 : 0;
-    const resolvedPct =
-      allReports.length > 0 ? (resolvedReports.length / denom) * 100 : 0;
+    const summary = computeProfileReportStats({
+      totalItems: totalReports,
+      sampleReports: allReports,
+      exactResolvedCount,
+      exactHandledCount,
+    });
 
     return {
-      total: totalReports,
-      resolved: resolvedReports.length,
-      handledPct,
-      resolvedPct,
+      ...summary,
       allBars: buildMiniBars(allReports, [50, 100, 68, 34, 62]),
       resolvedBars: buildMiniBars(resolvedReports, [42, 100, 70, 36, 82]),
     };
-  }, [allReports, totalReports]);
+  }, [allReports, totalReports, exactResolvedCount, exactHandledCount]);
 
   const recentReports = useMemo(() => {
     return [...allReports]

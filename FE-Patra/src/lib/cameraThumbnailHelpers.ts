@@ -159,11 +159,11 @@ export function setBoundedCacheEntry<K, V>(
  */
 export function isThumbnailFailureFresh(
   failedCache: Map<string, number>,
-  cameraId: string,
+  cacheKey: string,
   nowMs = Date.now(),
   ttlMs = FAILED_CACHE_TTL_MS,
 ): boolean {
-  const failedAt = failedCache.get(cameraId);
+  const failedAt = failedCache.get(cacheKey);
   if (failedAt === undefined) return false;
   if (
     !Number.isFinite(failedAt) ||
@@ -172,10 +172,58 @@ export function isThumbnailFailureFresh(
     nowMs < failedAt ||
     nowMs - failedAt >= ttlMs
   ) {
-    failedCache.delete(cameraId);
+    failedCache.delete(cacheKey);
     return false;
   }
   return true;
+}
+
+export interface CameraThumbnailInitialState {
+  streamKey: string;
+  initialCapturedUrl: string | null;
+  initialStatus: 'idle' | 'ready' | 'offline';
+}
+
+/**
+ * Menentukan key cache & status awal thumbnail berdasarkan `cameraId + streamUrl`,
+ * sehingga rotasi URL stream (mis. Semarang UUID) otomatis melewati cache gagal/gambar URL lama.
+ */
+export function resolveCameraThumbnailInitialState(params: {
+  cameraId: string;
+  streamUrl?: string | null;
+  thumbnailUrl?: string | null;
+  thumbnailCache: Map<string, string>;
+  failedCache: Map<string, number>;
+  nowMs?: number;
+}): CameraThumbnailInitialState {
+  const streamKey = buildUnavailableCameraKey(
+    params.cameraId,
+    params.streamUrl ?? undefined,
+  );
+  const directThumbnail = params.thumbnailUrl?.trim() || null;
+  const cachedDataUrl = directThumbnail ?? params.thumbnailCache.get(streamKey) ?? null;
+
+  if (cachedDataUrl) {
+    return {
+      streamKey,
+      initialCapturedUrl: cachedDataUrl,
+      initialStatus: 'ready',
+    };
+  }
+
+  if (isThumbnailFailureFresh(params.failedCache, streamKey, params.nowMs)) {
+    return {
+      streamKey,
+      initialCapturedUrl: null,
+      initialStatus: 'offline',
+    };
+  }
+
+  return {
+    streamKey,
+    initialCapturedUrl: null,
+    initialStatus: 'idle',
+  };
 }
 
 const SAME_ORIGIN_HLS_PROXIES: ReadonlyArray<{

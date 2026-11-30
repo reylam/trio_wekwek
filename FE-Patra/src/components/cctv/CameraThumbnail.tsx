@@ -6,12 +6,13 @@ import {
   isFatalHttpStatus,
   isThumbnailFailureFresh,
   markCameraUnavailable,
+  resolveCameraThumbnailInitialState,
   resolveThumbnailGrabStrategy,
   setBoundedCacheEntry,
 } from '@/lib/cameraThumbnailHelpers';
 import type { CctvCameraDto } from '@/types';
 
-// Cache snapshot thumbnail per camera.id selama sesi browser agar hemat bandwidth
+// Cache snapshot thumbnail per cameraId::streamUrl selama sesi browser agar rotasi UUID langsung refresh
 const thumbnailCache = new Map<string, string>();
 const failedCache = new Map<string, number>();
 
@@ -49,16 +50,46 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const [inView, setInView] = useState(false);
-  const [capturedUrl, setCapturedUrl] = useState<string | null>(
-    () => camera.thumbnailUrl || thumbnailCache.get(camera.id) || null,
-  );
-  const [livePausedFallback, setLivePausedFallback] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'offline'>(() => {
-    if (camera.thumbnailUrl || thumbnailCache.get(camera.id)) return 'ready';
-    if (isThumbnailFailureFresh(failedCache, camera.id)) return 'offline';
-    return 'idle';
+  const rawCameraUrl = (camera.playbackUrl || camera.streamUrl || '').trim();
+  const initialState = resolveCameraThumbnailInitialState({
+    cameraId: camera.id,
+    streamUrl: rawCameraUrl,
+    thumbnailUrl: camera.thumbnailUrl,
+    thumbnailCache,
+    failedCache,
   });
+  const streamKey = initialState.streamKey;
+
+  const [inView, setInView] = useState(false);
+  const [capturedUrl, setCapturedUrl] = useState<string | null>(initialState.initialCapturedUrl);
+  const [livePausedFallback, setLivePausedFallback] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'offline'>(
+    initialState.initialStatus,
+  );
+  const prevStreamKeyRef = useRef(streamKey);
+  const prevThumbnailUrlRef = useRef(camera.thumbnailUrl);
+
+  // Reset state lokal bila kamera menerima URL stream rotasi baru / thumbnailUrl baru
+  useEffect(() => {
+    if (
+      prevStreamKeyRef.current === streamKey &&
+      prevThumbnailUrlRef.current === camera.thumbnailUrl
+    ) {
+      return;
+    }
+    prevStreamKeyRef.current = streamKey;
+    prevThumbnailUrlRef.current = camera.thumbnailUrl;
+    const next = resolveCameraThumbnailInitialState({
+      cameraId: camera.id,
+      streamUrl: rawCameraUrl,
+      thumbnailUrl: camera.thumbnailUrl,
+      thumbnailCache,
+      failedCache,
+    });
+    setCapturedUrl(next.initialCapturedUrl);
+    setLivePausedFallback(false);
+    setStatus(next.initialStatus);
+  }, [camera.id, camera.thumbnailUrl, rawCameraUrl, streamKey]);
 
   // 1. Lazy-load adaptif: lepas antrean jika kartu keluar viewport sebelum sempat diproses
   useEffect(() => {
@@ -81,12 +112,11 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
 
   // 2. Ambil 1 frame nyata dari live HLS stream -> render ke dataURL -> langsung hls.destroy()
   useEffect(() => {
-    if (!inView || capturedUrl || isThumbnailFailureFresh(failedCache, camera.id)) return;
+    if (!inView || capturedUrl || isThumbnailFailureFresh(failedCache, streamKey)) return;
 
     const strategy = resolveThumbnailGrabStrategy(camera);
-    const rawCameraUrl = camera.playbackUrl || camera.streamUrl;
     if (!strategy.canGrab) {
-      failedCache.set(camera.id, Date.now());
+      failedCache.set(streamKey, Date.now());
       markCameraUnavailable(camera.id, rawCameraUrl);
       setStatus('offline');
       return;
@@ -121,7 +151,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
       cleanupHlsOnly();
       finishSlot();
       if (!cancelled) {
-        failedCache.set(camera.id, Date.now());
+        failedCache.set(streamKey, Date.now());
         markCameraUnavailable(camera.id, rawCameraUrl);
         setStatus('offline');
       }
@@ -184,7 +214,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
             if (ctx) {
               ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
               const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-              setBoundedCacheEntry(thumbnailCache, camera.id, dataUrl);
+              setBoundedCacheEntry(thumbnailCache, streamKey, dataUrl);
               cleanupHlsOnly();
               video.pause();
               video.removeAttribute('src');
@@ -291,7 +321,17 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
       }
       finishSlot();
     };
-  }, [inView, capturedUrl, camera.id, camera.playbackUrl, camera.streamUrl, camera.needsCorsProxy, camera.streamType]);
+  }, [
+    inView,
+    capturedUrl,
+    streamKey,
+    rawCameraUrl,
+    camera.id,
+    camera.playbackUrl,
+    camera.streamUrl,
+    camera.needsCorsProxy,
+    camera.streamType,
+  ]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#0B132B]">
