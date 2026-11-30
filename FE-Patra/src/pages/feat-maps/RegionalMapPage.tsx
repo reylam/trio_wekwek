@@ -530,7 +530,7 @@ export default function RegionalMapPage() {
       {/* Interactive Leaflet Map Container */}
       <div ref={mapContainerRef} className="h-full w-full z-0" />
 
-      {/* Top Floating Controls — Matches Regional Map.png & Regional Map - Mobile.png */}
+      {/* Top Floating Controls:|Matches Regional Map.png & Regional Map - Mobile.png */}
       {!editMode ? (
         <div className="pointer-events-none absolute inset-x-0 top-[74px] z-[400] flex justify-center px-3 lg:top-5 lg:px-4">
           <div
@@ -584,7 +584,7 @@ export default function RegionalMapPage() {
               )}
             </div>
 
-            {/* 3 Layer Toggle Checkbox Pills — 1 horizontal row on mobile */}
+            {/* 3 Layer Toggle Checkbox Pills |1 horizontal row on mobile) */}
             <div className="grid w-full grid-cols-3 gap-1.5 md:flex md:w-auto md:items-center md:gap-2">
               {[
                 { label: 'CCTV Cameras', checked: showCameras, toggle: () => setShowCameras((v) => !v) },
@@ -629,7 +629,7 @@ export default function RegionalMapPage() {
           </div>
         </div>
       ) : (
-        /* Manage Restricted Zone Edit Mode — Matches Regional Map - Manage Restricted Zone.png */
+        /* Manage Restricted Zone Edit Mode:|Matches Regional Map - Manage Restricted Zone.png */
         <>
           <div className="pointer-events-none absolute inset-x-0 top-[74px] z-[400] flex justify-center px-4 lg:top-5">
             <div className="pointer-events-auto flex items-center gap-3">

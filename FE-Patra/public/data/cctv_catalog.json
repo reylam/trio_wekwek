@@ -26,7 +26,7 @@
   "cameras": [
     {
       "id": "bna_73_B_Salatin_8_PTZ",
-      "name": "B Salatin 8 PTZ — Kampung Baru",
+      "name": "B Salatin 8 PTZ | Kampung Baru",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -49,7 +49,7 @@
     },
     {
       "id": "bna_14_Bustanussalatin_2",
-      "name": "Bustanussalatin 2 — Taman Bustanussalatin",
+      "name": "Bustanussalatin 2 | Taman Bustanussalatin",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -72,7 +72,7 @@
     },
     {
       "id": "bna_42_Bustanussalatin_4",
-      "name": "Bustanussalatin 4 — Taman Bustanussalatin",
+      "name": "Bustanussalatin 4 | Taman Bustanussalatin",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -95,7 +95,7 @@
     },
     {
       "id": "bna_16_Bustanussalatin_5",
-      "name": "Bustanussalatin 5 — Taman Bustanussalatin",
+      "name": "Bustanussalatin 5 | Taman Bustanussalatin",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -118,7 +118,7 @@
     },
     {
       "id": "bna_15_Bustanussalatin_6",
-      "name": "Bustanussalatin 6 — Taman Bustanussalatin",
+      "name": "Bustanussalatin 6 | Taman Bustanussalatin",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -141,7 +141,7 @@
     },
     {
       "id": "bna_12_Bustanussalatin_7",
-      "name": "Bustanussalatin 7 — Taman Bustanussalatin",
+      "name": "Bustanussalatin 7 | Taman Bustanussalatin",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -164,7 +164,7 @@
     },
     {
       "id": "bna_45_Diponegoro_1",
-      "name": "Diponegoro 1 — Jl Diponegoro",
+      "name": "Diponegoro 1 | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -187,7 +187,7 @@
     },
     {
       "id": "bna_50_Diponegoro_190_View",
-      "name": "Diponegoro 190 View — Jl Diponegoro",
+      "name": "Diponegoro 190 View | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -210,7 +210,7 @@
     },
     {
       "id": "bna_46_Diponegoro_2",
-      "name": "Diponegoro 2 — Jl Diponegoro",
+      "name": "Diponegoro 2 | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -233,7 +233,7 @@
     },
     {
       "id": "bna_47_Diponegoro_3",
-      "name": "Diponegoro 3 — Jl Diponegoro",
+      "name": "Diponegoro 3 | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -256,7 +256,7 @@
     },
     {
       "id": "bna_48_Diponegoro_4",
-      "name": "Diponegoro 4 — Jl Diponegoro",
+      "name": "Diponegoro 4 | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -279,7 +279,7 @@
     },
     {
       "id": "bna_49_Diponegoro_5",
-      "name": "Diponegoro 5 — Jl Diponegoro",
+      "name": "Diponegoro 5 | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -302,7 +302,7 @@
     },
     {
       "id": "bna_51_Diponegoro_SP_Ranup",
-      "name": "Diponegoro SP Ranup — Jl Diponegoro",
+      "name": "Diponegoro SP Ranup | Jl Diponegoro",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Kampung Baru, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -325,7 +325,7 @@
     },
     {
       "id": "bna_54_Kartini_1",
-      "name": "Kartini 1 — Jl Kartini",
+      "name": "Kartini 1 | Jl Kartini",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Peunayong, Kuta Alam, Kota Banda Aceh, Aceh",
@@ -348,7 +348,7 @@
     },
     {
       "id": "bna_52_Kartini_190_View",
-      "name": "Kartini 190 View — Jl Kartini",
+      "name": "Kartini 190 View | Jl Kartini",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Peunayong, Kuta Alam, Kota Banda Aceh, Aceh",
@@ -371,7 +371,7 @@
     },
     {
       "id": "bna_53_Kartini_2",
-      "name": "Kartini 2 — Jl Kartini",
+      "name": "Kartini 2 | Jl Kartini",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Peunayong, Kuta Alam, Kota Banda Aceh, Aceh",
@@ -555,7 +555,7 @@
     },
     {
       "id": "bna_75_Pantau_Ketinggian_Air_-_Putr",
-      "name": "Pantau Ketinggian Air - Putroe Phang — Sukaramai",
+      "name": "Pantau Ketinggian Air - Putroe Phang,|Sukaramai",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Sukaramai, Baiturrahman, Kota Banda Aceh, Aceh",
@@ -578,7 +578,7 @@
     },
     {
       "id": "bna_65_PTZ_Bundaran_Pelabuhan_2",
-      "name": "PTZ Bundaran Pelabuhan 2 — Ulee Lheue",
+      "name": "PTZ Bundaran Pelabuhan 2 | Ulee Lheue",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Ulee Lheue, Meuraxa, Kota Banda Aceh, Aceh",
@@ -601,7 +601,7 @@
     },
     {
       "id": "bna_64_PTZ_Pintu_Masuk_Pelabuhan",
-      "name": "PTZ Pintu Masuk Pelabuhan — Ulee Lheue",
+      "name": "PTZ Pintu Masuk Pelabuhan | Ulee Lheue",
       "city": "Kota Banda Aceh",
       "province": "Aceh",
       "regionLabel": "Ulee Lheue, Meuraxa, Kota Banda Aceh, Aceh",

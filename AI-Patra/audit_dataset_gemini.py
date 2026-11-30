@@ -161,7 +161,7 @@ def audit_one(
         ]
         box_list_str = "\n".join(box_lines)
     else:
-        box_list_str = "(Tidak ada kotak anotasi — ini adalah gambar background negatif 0 PKL)"
+        box_list_str = "(Tidak ada kotak anotasi | ini adalah gambar background negatif 0 PKL)"
 
     payload = {
         "contents": [
@@ -370,7 +370,7 @@ def main() -> int:
                                     flush=True,
                                 )
         except KeyboardInterrupt:
-            print("\nDihentikan sementara (progres aman tersimpan — jalankan lagi untuk resume).")
+            print("\nDihentikan sementara (progres aman tersimpan | jalankan lagi untuk resume).")
 
     print_summary(args.out)
     return 0

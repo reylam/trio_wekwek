@@ -1,4 +1,10 @@
-import type { EnforcementActionType, ReportStatus, ViolationReportDto } from '@/types';
+import type {
+  EnforcementActionType,
+  NearestRelocationSiteDto,
+  RelocationAllocationInput,
+  ReportStatus,
+  ViolationReportDto,
+} from '@/types';
 
 export interface PklResponseBreakdownSummary {
   educated: number;
@@ -172,4 +178,124 @@ export function buildPaginationItems(
 
   items.push('ellipsis', current - 1, current, current + 1, 'ellipsis', total);
   return items;
+}
+
+/**
+ * Menyusun rencana alokasi awal berbasis algoritma waterfall (urut jarak terdekat)
+ * menggunakan sisa kapasitas efektif setiap Lokasi Binaan.
+ */
+export function buildAutoRelocationAllocations(
+  relocatedCount: number,
+  sites: ReadonlyArray<Pick<NearestRelocationSiteDto, 'id' | 'effectiveAvailableCapacity'>>,
+): Record<string, number> {
+  const need = Math.max(0, Math.trunc(relocatedCount));
+  if (need <= 0 || sites.length === 0) return {};
+
+  const singleFit = sites.find((s) => s.effectiveAvailableCapacity >= need);
+  if (singleFit) {
+    return { [singleFit.id]: need };
+  }
+
+  const result: Record<string, number> = {};
+  let remaining = need;
+  for (const site of sites) {
+    if (remaining <= 0) break;
+    const cap = Math.max(0, Math.trunc(site.effectiveAvailableCapacity));
+    if (cap <= 0) continue;
+    const take = Math.min(remaining, cap);
+    result[site.id] = take;
+    remaining -= take;
+  }
+  return result;
+}
+
+export interface RelocationSelectionValidation {
+  allocations: RelocationAllocationInput[];
+  totalAllocated: number;
+  unaccommodated: number;
+  totalAvailableCapacity: number;
+  error: string | null;
+}
+
+/**
+ * Memvalidasi pilihan alokasi Lokasi Binaan dari form tindak lanjut Satpol PP
+ * sebelum dikirim ke API (dan disimpan ke Supabase).
+ */
+export function validateRelocationAllocationSelection(
+  relocatedCount: number,
+  allocationMap: Record<string, number>,
+  sites: ReadonlyArray<
+    Pick<NearestRelocationSiteDto, 'id' | 'name' | 'effectiveAvailableCapacity' | 'availableCapacity'>
+  >,
+): RelocationSelectionValidation {
+  const need = Math.max(0, Math.trunc(relocatedCount));
+  const totalAvailableCapacity = sites.reduce(
+    (sum, s) => sum + Math.max(0, Math.trunc(s.effectiveAvailableCapacity)),
+    0,
+  );
+
+  if (need <= 0) {
+    return {
+      allocations: [],
+      totalAllocated: 0,
+      unaccommodated: 0,
+      totalAvailableCapacity,
+      error: null,
+    };
+  }
+
+  const allocations: RelocationAllocationInput[] = [];
+  for (const site of sites) {
+    const raw = allocationMap[site.id] ?? 0;
+    if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0) {
+      return {
+        allocations: [],
+        totalAllocated: 0,
+        unaccommodated: need,
+        totalAvailableCapacity,
+        error: `Jumlah slot untuk ${site.name} harus berupa bilangan bulat >= 0.`,
+      };
+    }
+    if (raw === 0) continue;
+    const maxAllowed = Math.max(0, Math.trunc(site.availableCapacity));
+    if (raw > maxAllowed) {
+      return {
+        allocations: [],
+        totalAllocated: 0,
+        unaccommodated: need,
+        totalAvailableCapacity,
+        error: `Alokasi di ${site.name} (${raw} slot) melebihi sisa kuota tersedia (${maxAllowed} slot).`,
+      };
+    }
+    allocations.push({ relocationSiteId: site.id, allocatedCount: raw });
+  }
+
+  const totalAllocated = allocations.reduce((sum, a) => sum + a.allocatedCount, 0);
+  if (totalAllocated > need) {
+    return {
+      allocations,
+      totalAllocated,
+      unaccommodated: 0,
+      totalAvailableCapacity,
+      error: `Total alokasi (${totalAllocated} PKL) melebihi jumlah PKL direlokasi (${need} PKL).`,
+    };
+  }
+
+  if (totalAllocated === 0 && totalAvailableCapacity > 0) {
+    return {
+      allocations,
+      totalAllocated,
+      unaccommodated: need,
+      totalAvailableCapacity,
+      error: 'Pilih minimal 1 Lokasi Binaan terdekat untuk PKL yang direlokasi.',
+    };
+  }
+
+  return {
+    allocations,
+    totalAllocated,
+    unaccommodated: Math.max(0, need - totalAllocated),
+    totalAvailableCapacity,
+    error: null,
+  };
 }

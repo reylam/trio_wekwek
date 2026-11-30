@@ -307,25 +307,25 @@ const PILOT_TEAMS: Record<string, PatrolTeamDto> = {
   'jkp-tanah-abang': {
     id: 'team-jkp-1',
     code: 'jkp-tanah-abang',
-    name: 'Tim Alpha — Kec. Tanah Abang',
+    name: 'Tim Alpha | Kec. Tanah Abang',
     assignedDistricts: ['Tanah Abang'],
   },
   'jkp-menteng-gambir': {
     id: 'team-jkp-2',
     code: 'jkp-menteng-gambir',
-    name: 'Tim Bravo — Kec. Menteng & Gambir',
+    name: 'Tim Bravo | Kec. Menteng & Gambir',
     assignedDistricts: ['Menteng', 'Gambir'],
   },
   'smg-tengah': {
     id: 'team-smg-1',
     code: 'smg-tengah',
-    name: 'Tim Tengah — Kec. Semarang Tengah',
+    name: 'Tim Tengah | Kec. Semarang Tengah',
     assignedDistricts: ['Semarang Tengah'],
   },
   'smg-selatan-barat': {
     id: 'team-smg-2',
     code: 'smg-selatan-barat',
-    name: 'Tim Selatan & Barat — Koridor Kota',
+    name: 'Tim Selatan & Barat | Koridor Kota',
     assignedDistricts: [
       'Semarang Selatan',
       'Semarang Barat',
@@ -1418,7 +1418,12 @@ export const offlineMock = {
   },
 
   getReportById(user: AuthUserDto, id: string): ViolationReportDetailDto | null {
-    return mockReports.find((r) => r.id === id && r.regionId === user.region.id) ?? null;
+    const found = mockReports.find((r) => r.id === id && r.regionId === user.region.id) ?? null;
+    if (!found) return null;
+    return {
+      ...found,
+      availableRelocationSites: found.availableRelocationSites ?? found.nearestRelocationSites,
+    };
   },
 
   autoDetect(
@@ -1669,6 +1674,19 @@ export const offlineMock = {
         rankOrder: idx + 1,
         isRecommended: false,
       }));
+      const primaryAlloc = target.relocationAllocations[0];
+      target.recommendedRelocationSiteId = primaryAlloc?.relocationSiteId ?? null;
+      target.recommendedRelocationSiteName = primaryAlloc?.relocationSiteName ?? null;
+      const totalAllocated = payload.allocations.reduce((sum, a) => sum + a.allocatedCount, 0);
+      target.unaccommodatedPklCount = Math.max(0, rel - totalAllocated);
+      target.relocationMatchStatus =
+        target.unaccommodatedPklCount > 0
+          ? 'PARTIAL_UNACCOMMODATED'
+          : payload.allocations.length > 1
+            ? 'SPLIT_FALLBACK'
+            : primaryAlloc?.relocationSiteId === target.nearestRelocationSites[0]?.id
+              ? 'NEAREST_AVAILABLE'
+              : 'FALLBACK_AVAILABLE';
     }
     target.updatedAt = now;
     target.auditLogs.push({

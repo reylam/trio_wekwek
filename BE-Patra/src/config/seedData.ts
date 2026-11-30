@@ -134,30 +134,30 @@ export const SEED_REGIONS: SeedRegionDef[] = [
   },
 ];
 
-// Section 6.2 .agent/rules/data_contract.md — PatrolTeam & User Multi-Tim Kecamatan
+// Section 6.2 .agent/rules/data_contract.md | PatrolTeam & User Multi-Tim Kecamatan
 export const SEED_PATROL_TEAMS: SeedPatrolTeamDef[] = [
   {
     regionCode: 'jkt-pusat',
     code: 'jkp-tanah-abang',
-    name: 'Tim Alpha — Kec. Tanah Abang',
+    name: 'Tim Alpha | Kec. Tanah Abang',
     assignedDistricts: ['Tanah Abang'],
   },
   {
     regionCode: 'jkt-pusat',
     code: 'jkp-menteng-gambir',
-    name: 'Tim Bravo — Kec. Menteng & Gambir',
+    name: 'Tim Bravo | Kec. Menteng & Gambir',
     assignedDistricts: ['Menteng', 'Gambir'],
   },
   {
     regionCode: 'semarang',
     code: 'smg-tengah',
-    name: 'Tim Tengah — Kec. Semarang Tengah',
+    name: 'Tim Tengah | Kec. Semarang Tengah',
     assignedDistricts: ['Semarang Tengah'],
   },
   {
     regionCode: 'semarang',
     code: 'smg-selatan-barat',
-    name: 'Tim Selatan & Barat — Koridor Kota',
+    name: 'Tim Selatan & Barat | Koridor Kota',
     assignedDistricts: [
       'Semarang Selatan',
       'Semarang Barat',
@@ -404,7 +404,7 @@ export const SEED_CAMERAS: CctvCatalogRawItem[] = [
   },
 ];
 
-// Section 6.5 — 2 RestrictedZone per kota (4 total, dengan district untuk hard-lock kecamatan)
+// Section 6.5 | 2 RestrictedZone per kota (4 total, dengan district untuk hard-lock kecamatan)
 export const SEED_ZONES: SeedZoneDef[] = [
   {
     regionCode: 'jkt-pusat',
@@ -456,7 +456,7 @@ export const SEED_ZONES: SeedZoneDef[] = [
   },
 ];
 
-// Section 6.4 — 3 RelocationSite per kota pilot (dengan kapasitas demo termasuk 1 FULL per kota)
+// Section 6.4 | 3 RelocationSite per kota pilot (dengan kapasitas demo termasuk 1 FULL per kota)
 export const SEED_RELOCATION_SITES: SeedRelocationSiteDef[] = [
   {
     regionCode: 'jkt-pusat',
@@ -815,6 +815,82 @@ const EXTRA_PUBLIC_RELOCATION_SITES_RAW: Array<
     tradeCategories: ['Kuliner', 'Jajanan', 'Pakaian'],
     facilities: ['Listrik', 'Lampu Penerangan', 'Parkir', 'Kebersihan'],
   },
+  // Kota Bogor
+  {
+    regionCode: 'bogor',
+    name: 'Sentra Kuliner Binaan Taman Kencana',
+    address: 'Jl. Taman Kencana, Babakan, Bogor Tengah, Kota Bogor',
+    lat: -6.5892,
+    lng: 106.8035,
+    tradeCategories: ['Kuliner', 'Minuman', 'Jajanan'],
+    facilities: ['Listrik', 'Air Bersih', 'Toilet', 'Area Teduh'],
+  },
+  {
+    regionCode: 'bogor',
+    name: 'Selter PKL Binaan Alun-Alun & Dewi Sartika',
+    address: 'Jl. Dewi Sartika, Pabaton, Bogor Tengah, Kota Bogor',
+    lat: -6.5956,
+    lng: 106.7918,
+    tradeCategories: ['Kuliner', 'Oleh-Oleh', 'Aksesori'],
+    facilities: ['Listrik', 'Lampu Penerangan', 'Toilet', 'Kebersihan'],
+  },
+  // Kota Denpasar & Bali
+  {
+    regionCode: 'bali',
+    name: 'Sentra Kuliner Binaan Pasar Kereneng',
+    address: 'Jl. Kamboja, Dangin Puri Kangin, Denpasar Utara, Kota Denpasar',
+    lat: -8.6517,
+    lng: 115.2266,
+    tradeCategories: ['Kuliner', 'Jajanan Bali', 'Minuman'],
+    facilities: ['Listrik', 'Air Bersih', 'Toilet', 'Parkir'],
+  },
+  {
+    regionCode: 'bali',
+    name: 'Zona Hijau UMKM Lapangan Puputan Badung',
+    address: 'Jl. Surapati, Dangin Puri, Denpasar Timur, Kota Denpasar',
+    lat: -8.6565,
+    lng: 115.2175,
+    tradeCategories: ['Kuliner', 'Kerajinan', 'Minuman'],
+    facilities: ['Listrik', 'Area Teduh', 'Lampu Penerangan', 'Kebersihan'],
+  },
+  // Kabupaten Indramayu
+  {
+    regionCode: 'indramayu',
+    name: 'Sentra Kuliner Binaan Alun-Alun Indramayu',
+    address: 'Jl. Mayjen Sutoyo, Margadadi, Kecamatan Indramayu, Kabupaten Indramayu',
+    lat: -6.3274,
+    lng: 108.3204,
+    tradeCategories: ['Kuliner', 'Minuman', 'Jajanan'],
+    facilities: ['Listrik', 'Air Bersih', 'Toilet', 'Lampu Penerangan'],
+  },
+  {
+    regionCode: 'indramayu',
+    name: 'Selter PKL Binaan Sport Center Indramayu',
+    address: 'Jl. Olahraga, Karanganyar, Kecamatan Indramayu, Kabupaten Indramayu',
+    lat: -6.3321,
+    lng: 108.3278,
+    tradeCategories: ['Kuliner', 'Kopi & Minuman', 'Aksesori'],
+    facilities: ['Listrik', 'Parkir', 'Area Teduh', 'Kebersihan'],
+  },
+  // Kabupaten Nganjuk
+  {
+    regionCode: 'nganjuk',
+    name: 'Sentra Kuliner Binaan Alun-Alun Nganjuk',
+    address: 'Jl. Jenderal Ahmad Yani, Payaman, Kecamatan Nganjuk, Kabupaten Nganjuk',
+    lat: -7.6048,
+    lng: 111.9016,
+    tradeCategories: ['Kuliner', 'Minuman', 'Jajanan'],
+    facilities: ['Listrik', 'Air Bersih', 'Toilet', 'Lampu Penerangan'],
+  },
+  {
+    regionCode: 'nganjuk',
+    name: 'Zona Binaan UMKM Taman Nyawiji Nganjuk',
+    address: 'Jl. Panglima Sudirman, Mangundikaran, Kecamatan Nganjuk, Kabupaten Nganjuk',
+    lat: -7.6009,
+    lng: 111.9062,
+    tradeCategories: ['Kuliner', 'Kerajinan', 'Minuman'],
+    facilities: ['Listrik', 'Area Teduh', 'Parkir', 'Kebersihan'],
+  },
 ];
 
 export const EXTRA_PUBLIC_RELOCATION_SITES: SeedRelocationSiteDef[] =
@@ -828,7 +904,7 @@ export const EXTRA_PUBLIC_RELOCATION_SITES: SeedRelocationSiteDef[] =
 const DEMO_BEFORE_IMG = 'https://placehold.co/800x450/0B132B/FFFFFF?text=CCTV+Before+Snapshot';
 const DEMO_AFTER_IMG = 'https://placehold.co/800x450/043FA5/FFFFFF?text=Satpol+PP+After+Evidence';
 
-// Section 6.5 — 4 ViolationReport per kota (8 total: NEED_ACTION, PENDING_VALIDATION, NEEDS_REVISION, VALIDATED)
+// Section 6.5 | 4 ViolationReport per kota (8 total: NEED_ACTION, PENDING_VALIDATION, NEEDS_REVISION, VALIDATED)
 export const SEED_REPORTS: SeedReportDef[] = [
   // === KOTA JAKARTA PUSAT ===
   {
@@ -905,7 +981,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-jkp-tanah-abang',
-        actorName: 'Regu Patroli Alpha (Tanah Abang) (Tim Alpha — Kec. Tanah Abang)',
+        actorName: 'Regu Patroli Alpha (Tanah Abang) (Tim Alpha | Kec. Tanah Abang)',
         action: 'ACTION_SUBMITTED',
         fromStatus: 'NEED_ACTION',
         toStatus: 'PENDING_VALIDATION',
@@ -944,7 +1020,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-jkp-menteng-gambir',
-        actorName: 'Regu Patroli Bravo (Menteng & Gambir) (Tim Bravo — Kec. Menteng & Gambir)',
+        actorName: 'Regu Patroli Bravo (Menteng & Gambir) (Tim Bravo | Kec. Menteng & Gambir)',
         action: 'REPORT_CREATED',
         fromStatus: null,
         toStatus: 'NEED_ACTION',
@@ -954,7 +1030,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-jkp-menteng-gambir',
-        actorName: 'Regu Patroli Bravo (Menteng & Gambir) (Tim Bravo — Kec. Menteng & Gambir)',
+        actorName: 'Regu Patroli Bravo (Menteng & Gambir) (Tim Bravo | Kec. Menteng & Gambir)',
         action: 'ACTION_SUBMITTED',
         fromStatus: 'NEED_ACTION',
         toStatus: 'PENDING_VALIDATION',
@@ -1016,7 +1092,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-jkp-tanah-abang',
-        actorName: 'Regu Patroli Alpha (Tanah Abang) (Tim Alpha — Kec. Tanah Abang)',
+        actorName: 'Regu Patroli Alpha (Tanah Abang) (Tim Alpha | Kec. Tanah Abang)',
         action: 'ACTION_SUBMITTED',
         fromStatus: 'NEED_ACTION',
         toStatus: 'PENDING_VALIDATION',
@@ -1117,7 +1193,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-smg-tengah',
-        actorName: 'Regu Patroli Tengah (Semarang Tengah) (Tim Tengah — Kec. Semarang Tengah)',
+        actorName: 'Regu Patroli Tengah (Semarang Tengah) (Tim Tengah | Kec. Semarang Tengah)',
         action: 'ACTION_SUBMITTED',
         fromStatus: 'NEED_ACTION',
         toStatus: 'PENDING_VALIDATION',
@@ -1155,7 +1231,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-smg-selatan-barat',
-        actorName: 'Regu Patroli Selatan & Barat Semarang (Tim Selatan & Barat — Koridor Kota)',
+        actorName: 'Regu Patroli Selatan & Barat Semarang (Tim Selatan & Barat | Koridor Kota)',
         action: 'REPORT_CREATED',
         fromStatus: null,
         toStatus: 'NEED_ACTION',
@@ -1165,7 +1241,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-smg-selatan-barat',
-        actorName: 'Regu Patroli Selatan & Barat Semarang (Tim Selatan & Barat — Koridor Kota)',
+        actorName: 'Regu Patroli Selatan & Barat Semarang (Tim Selatan & Barat | Koridor Kota)',
         action: 'ACTION_SUBMITTED',
         fromStatus: 'NEED_ACTION',
         toStatus: 'PENDING_VALIDATION',
@@ -1227,7 +1303,7 @@ export const SEED_REPORTS: SeedReportDef[] = [
       {
         actorRole: 'SATPOL_PP',
         actorDemoKey: 'satpol-smg-tengah',
-        actorName: 'Regu Patroli Tengah (Semarang Tengah) (Tim Tengah — Kec. Semarang Tengah)',
+        actorName: 'Regu Patroli Tengah (Semarang Tengah) (Tim Tengah | Kec. Semarang Tengah)',
         action: 'ACTION_SUBMITTED',
         fromStatus: 'NEED_ACTION',
         toStatus: 'PENDING_VALIDATION',

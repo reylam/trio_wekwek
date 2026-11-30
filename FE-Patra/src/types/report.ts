@@ -159,4 +159,5 @@ export interface ViolationReportDetailDto extends ViolationReportDto {
   relocationAllocations: RelocationAllocationDto[];
   auditLogs: AuditLogDto[];
   nearestRelocationSites: NearestRelocationSiteDto[];
+  availableRelocationSites?: NearestRelocationSiteDto[];
 }

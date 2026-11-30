@@ -123,7 +123,7 @@ test('isDistrictAllowedForUser menegakkan hard-lock kecamatan Satpol PP dan bypa
     team: {
       id: 'team-1',
       code: 'jkp-tanah-abang',
-      name: 'Tim Alpha — Kec. Tanah Abang',
+      name: 'Tim Alpha | Kec. Tanah Abang',
       assignedDistricts: ['Tanah Abang'],
     },
   };

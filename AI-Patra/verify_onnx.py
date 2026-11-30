@@ -1,5 +1,5 @@
 """
-PATRA — Parity Verification Script: `best.pt` vs `best.onnx` (T1-08).
+PATRA | Parity Verification Script: `best.pt` vs `best.onnx` (T1-08).
 
 Memverifikasi bahwa inferensi `AI-Patra/model/best.onnx` (dengan preprocessing &
 postprocessing yang identik dengan browser `onnxruntime-web`) menghasilkan deteksi

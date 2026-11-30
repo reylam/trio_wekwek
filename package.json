@@ -2,7 +2,7 @@
   "name": "patra-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "PATRA (Pantauan Transparan Ruang Publik) — Monorepo (FE-Patra, BE-Patra, AI-Patra)",
+  "description": "PATRA (Pantauan Transparan Ruang Publik) | Monorepo (FE-Patra, BE-Patra, AI-Patra)",
   "scripts": {
     "install:all": "npm --prefix BE-Patra install && npm --prefix FE-Patra install",
     "dev:be": "npm --prefix BE-Patra run dev",

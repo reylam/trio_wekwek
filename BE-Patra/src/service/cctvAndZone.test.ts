@@ -36,7 +36,7 @@ const SATPOL_TANAH_ABANG_TOKEN = signAuthToken(
     email: 'satpol.ta@patra.demo',
     fullName: 'Regu Tanah Abang',
     teamId: 'team-jkp-1',
-    teamName: 'Tim 1 Jakarta Pusat — Tanah Abang',
+    teamName: 'Tim 1 Jakarta Pusat | Tanah Abang',
     assignedDistricts: ['Tanah Abang'],
   },
   TEST_JWT_SECRET,

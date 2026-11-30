@@ -1,5 +1,5 @@
 """
-PATRA / PETRA — Comprehensive ONNX Evaluation, Distance/Camera Analysis & Error Visualization.
+PATRA / PETRA | Comprehensive ONNX Evaluation, Distance/Camera Analysis & Error Visualization.
 
 Mencakup:
 - Phase 2: Baseline evaluation di 10 confidence threshold (0.10..0.60), IoU=0.50 matching,
@@ -1021,7 +1021,7 @@ def render_markdown_report(
                 f"- Inference Latency: mean `{r['latency']['infer_mean_ms']:.2f} ms` (p95 `{r['latency']['infer_p95_ms']:.2f} ms`, `{r['latency']['infer_fps']:.1f} FPS`) | E2E: `{r['latency']['e2e_mean_ms']:.2f} ms` (`{r['latency']['e2e_fps']:.1f} FPS`)",
                 f"- **True mAP@50**: `{r['map50']:.4f}` | **True mAP@50-95**: `{r['map50_95']:.4f}`",
                 "",
-                "### Phase 2 — Confidence Threshold Sweep (IoU=0.50)",
+                "### Phase 2 | Confidence Threshold Sweep (IoU=0.50)",
                 "",
                 "| Conf | TP | FP | FN | Precision | Recall | F1 | Avg TP IoU |",
                 "|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -1037,7 +1037,7 @@ def render_markdown_report(
         lines.extend(
             [
                 "",
-                f"### Phase 2/4 — Confusion Analysis (@conf={op_conf:.2f})",
+                f"### Phase 2/4 | Confusion Analysis (@conf={op_conf:.2f})",
                 "",
                 "| Sub-kelas GT | GT | TP | FN | Recall | Avg IoU |",
                 "|---|---:|---:|---:|---:|---:|",
@@ -1053,7 +1053,7 @@ def render_markdown_report(
                 f"- **False Positive Breakdown**: {json.dumps(ca['fp_types'])}",
                 f"- **Background-only images (0 GT)**: {ca['background_images']} gambar -> `{ca['fp_on_background_images']}` FP",
                 "",
-                f"### Phase 3 — Visual Distance / Object Size Evaluation (@conf={op_conf:.2f})",
+                f"### Phase 3 | Visual Distance / Object Size Evaluation (@conf={op_conf:.2f})",
                 "",
                 "| Ukuran Objek (Jarak Visual) | GT | TP | FP | FN | Precision | Recall | F1 | Avg IoU |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -1081,7 +1081,7 @@ def render_markdown_report(
             lines.extend(
                 [
                     "",
-                    f"### Phase 3 — {title} (@conf={op_conf:.2f})",
+                    f"### Phase 3 | {title} (@conf={op_conf:.2f})",
                     "",
                     "| Grup | Images | GT | TP | FP | FN | Precision | Recall | F1 |",
                     "|---|---:|---:|---:|---:|---:|---:|---:|---:|",

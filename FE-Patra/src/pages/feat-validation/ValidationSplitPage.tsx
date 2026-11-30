@@ -525,7 +525,11 @@ export default function ValidationSplitPage() {
                         {alloc.relocationSiteName}
                       </span>
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {alloc.isRecommended ? 'Rekomendasi Sistem' : 'Penyesuaian Sudin'}
+                        {alloc.isRecommended
+                          ? 'Rekomendasi Sistem'
+                          : report.status === 'VALIDATED'
+                            ? 'Penyesuaian / Ditetapkan'
+                            : 'Pilihan Satpol PP'}
                       </span>
                     </div>
                     <span className="font-mono font-bold text-primary">
@@ -686,7 +690,10 @@ export default function ValidationSplitPage() {
                     </p>
 
                     <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-                      {report.nearestRelocationSites.map((site) => {
+                      {(report.availableRelocationSites?.length
+                        ? report.availableRelocationSites
+                        : report.nearestRelocationSites
+                      ).map((site) => {
                         const checked = selectedSiteId === site.id;
                         const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
                         const isFull = site.effectiveAvailableCapacity <= 0;
@@ -896,7 +903,7 @@ export default function ValidationSplitPage() {
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Kapasitas Lokasi Penuh — Re-Plan Otomatis
+                  Kapasitas Lokasi Penuh:|Re-Plan Otomatis
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Lokasi pilihan tidak lagi mencukupi saat konfirmasi. Sistem menyiapkan

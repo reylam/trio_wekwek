@@ -54,7 +54,7 @@ const SATPOL_TANAH_ABANG_TOKEN = signAuthToken(
     email: 'satpol.ta@patra.demo',
     fullName: 'Regu Tanah Abang',
     teamId: 'team-jkp-1',
-    teamName: 'Tim Alpha — Kec. Tanah Abang',
+    teamName: 'Tim Alpha | Kec. Tanah Abang',
     assignedDistricts: ['Tanah Abang'],
   },
   TEST_JWT_SECRET,
@@ -1429,7 +1429,7 @@ test('District hard-lock isolates reports per Satpol PP team and AuditLog actorN
     assert.equal(deniedDetectRes.status, 403);
     assert.equal(((await deniedDetectRes.json()) as any).error.code, 'DISTRICT_ACCESS_DENIED');
 
-    // 2. Tim Tanah Abang sukses membuat laporan di Tanah Abang -> AuditLog actorName = "Regu Tanah Abang (Tim Alpha — Kec. Tanah Abang)" (bukan email!)
+    // 2. Tim Tanah Abang sukses membuat laporan di Tanah Abang -> AuditLog actorName = "Regu Tanah Abang (Tim Alpha | Kec. Tanah Abang)" (bukan email!)
     const taDetectRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${SATPOL_TANAH_ABANG_TOKEN}` },
@@ -1448,7 +1448,7 @@ test('District hard-lock isolates reports per Satpol PP team and AuditLog actorN
     assert.ok(createdAudit);
     assert.equal(
       createdAudit.actorName,
-      'Regu Tanah Abang (Tim Alpha — Kec. Tanah Abang)',
+      'Regu Tanah Abang (Tim Alpha | Kec. Tanah Abang)',
     );
     assert.equal(createdAudit.actorName.includes('@'), false);
 
@@ -1517,7 +1517,7 @@ test('District hard-lock isolates reports per Satpol PP team and AuditLog actorN
     const taActionReport = ((await taActionRes.json()) as any).data.report;
     assert.equal(
       taActionReport.auditLogs.at(-1).actorName,
-      'Regu Tanah Abang (Tim Alpha — Kec. Tanah Abang)',
+      'Regu Tanah Abang (Tim Alpha | Kec. Tanah Abang)',
     );
     assert.equal(taActionReport.auditLogs.at(-1).actorName.includes('@'), false);
   } finally {
@@ -1969,6 +1969,93 @@ test('Post-education 3-response breakdown (Pindah Mandiri / Direlokasi / Peninda
     });
     assert.equal(approve2.status, 200);
     assert.equal(siteNear.occupiedCapacity, 13);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  }
+});
+
+test('Report detail exposes all active availableRelocationSites sorted by distance & submitAction persists chosen allocations', async () => {
+  const harness = makeTestHarness({ cooldownSec: 0 });
+  const server = harness.app.listen(0);
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    const createRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'MANUAL',
+        currentActiveViolators: 4,
+        maxConfidence: 0.9,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const repId = ((await createRes.json()) as any).data.report.id as string;
+
+    // Detail returns top 3 in nearestRelocationSites AND all 4 active sites in availableRelocationSites
+    const detailRes = await fetch(`${baseUrl}/api/reports/${repId}`, {
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+    });
+    assert.equal(detailRes.status, 200);
+    const detailJson = (await detailRes.json()) as any;
+    assert.equal(detailJson.data.report.nearestRelocationSites.length, 3);
+    assert.equal(detailJson.data.report.availableRelocationSites.length, 4);
+    assert.equal(detailJson.data.report.availableRelocationSites[0].id, 'site-near');
+    assert.equal(detailJson.data.report.availableRelocationSites[3].id, 'site-extra');
+
+    // Reject over-allocation (allocatedCount sum > relocatedPklCount)
+    const overRes = await fetch(`${baseUrl}/api/reports/${repId}/action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeActionForm({
+        educatedPklCount: 1,
+        relocatedPklCount: 2,
+        enforcedPklCount: 1,
+        educationNotes: 'Uji tolak alokasi melebihi jumlah PKL yang direlokasi.',
+        allocations: [{ relocationSiteId: 'site-mid', allocatedCount: 3 }],
+      }),
+    });
+    assert.equal(overRes.status, 400);
+    const overJson = (await overRes.json()) as any;
+    assert.equal(overJson.error.code, 'ALLOCATION_EXCEEDS_RELOCATED_COUNT');
+
+    // Accept explicit Satpol PP site selection (split across site-mid & site-far)
+    const okRes = await fetch(`${baseUrl}/api/reports/${repId}/action`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeActionForm({
+        educatedPklCount: 1,
+        relocatedPklCount: 3,
+        enforcedPklCount: 0,
+        educationNotes: '3 PKL diarahkan ke Kebon Kacang Raya (2) dan Pasar Baru (1).',
+        allocations: [
+          { relocationSiteId: 'site-mid', allocatedCount: 2 },
+          { relocationSiteId: 'site-far', allocatedCount: 1 },
+        ],
+      }),
+    });
+    assert.equal(okRes.status, 200);
+    const okJson = (await okRes.json()) as any;
+    assert.equal(okJson.data.report.recommendedRelocationSiteId, 'site-mid');
+    assert.equal(okJson.data.report.relocationMatchStatus, 'SPLIT_FALLBACK');
+    assert.equal(okJson.data.report.relocationAllocations.length, 2);
+    assert.deepEqual(
+      okJson.data.report.relocationAllocations.map((a: any) => [
+        a.relocationSiteId,
+        a.allocatedCount,
+        a.isRecommended,
+      ]),
+      [
+        ['site-mid', 2, false],
+        ['site-far', 1, false],
+      ],
+    );
+    const actionAudit = okJson.data.report.auditLogs.find(
+      (l: any) => l.action === 'ACTION_SUBMITTED',
+    );
+    assert.ok(actionAudit?.metadata?.allocations?.length === 2);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }

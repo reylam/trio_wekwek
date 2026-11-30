@@ -1,4 +1,4 @@
-// Prisma v7 config — memakai DIRECT_URL (:5432) untuk migrate jika tersedia, fallback ke DATABASE_URL (:6543).
+// Prisma v7 config | memakai DIRECT_URL (:5432) untuk migrate jika tersedia, fallback ke DATABASE_URL (:6543).
 import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
 

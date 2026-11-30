@@ -61,7 +61,7 @@ Dataset yang bagus = **banyak kamera berbeda**, bukan banyak frame dari kamera y
 ```
 
 ## Batas Laju Gemini (< 15 RPM)
-Semua pemanggilan Gemini (`label_with_gemini.py`, `monitor_cctv.py`, `AI-Patra/audit_dataset_gemini.py`) lewat `gemini_rate.py`: maks **14 request/menit** gabungan untuk semua thread & proses (log bersama di `.state/gemini_rate_log.json`), termasuk retry & fallback model. Atur via `GEMINI_MAX_RPM` di `.env` (dikunci maks 14). Jangan heran bila skrip "menunggu" — itu pembatas yang bekerja.
+Semua pemanggilan Gemini (`label_with_gemini.py`, `monitor_cctv.py`, `AI-Patra/audit_dataset_gemini.py`) lewat `gemini_rate.py`: maks **14 request/menit** gabungan untuk semua thread & proses (log bersama di `.state/gemini_rate_log.json`), termasuk retry & fallback model. Atur via `GEMINI_MAX_RPM` di `.env` (dikunci maks 14). Jangan heran bila skrip "menunggu" | itu pembatas yang bekerja.
 
 ## Konfigurasi API Key
 API key disimpan secara lokal di `CCTV-Harvester/.env` (sudah di-gitignore). Lihat `.env.example` untuk formatnya.

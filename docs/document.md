@@ -1,9 +1,9 @@
-# PHASE 3A — SYSTEM ARCHITECTURE & ENGINEERING BLUEPRINT (`PATRA`)
+# PHASE 3A | SYSTEM ARCHITECTURE & ENGINEERING BLUEPRINT (`PATRA`)
 
 > **Produk:** `PATRA (Pantauan Transparan Ruang Publik)`  
-> **Dokumen Pendamping:** [.agent/rules/data_contract.md](../.agent/rules/data_contract.md) (Phase 3B — *Single Source of Truth* DB, API, JSON CCTV & AI Component) | [system_flow_redesign.md](./system_flow_redesign.md) (Phase 5 Revision)  
+> **Dokumen Pendamping:** [.agent/rules/data_contract.md](../.agent/rules/data_contract.md) (Phase 3B | *Single Source of Truth* DB, API, JSON CCTV & AI Component) | [system_flow_redesign.md](./system_flow_redesign.md) (Phase 5 Revision)  
 > **Prasyarat:** [legacy_audit.md](./legacy_audit.md) (Phase 1) & [requirement.md](./requirement.md) (Phase 2)  
-> **Status Dokumen:** Phase 5 Revised — Lihat [system_flow_redesign.md](./system_flow_redesign.md) untuk Arsitektur Terbaru
+> **Status Dokumen:** Phase 5 Revised | Lihat [system_flow_redesign.md](./system_flow_redesign.md) untuk Arsitektur Terbaru
 
 > [!NOTE]
 > **Revisi Phase 5 (Disetujui User):** Arsitektur sistem diperbarui tanpa mengubah struktur monorepo (`FE-Patra/`, `BE-Patra/`, `AI-Patra/`) maupun batasan PgBouncer/Vercel: (1) penambahan entitas `PatrolTeam` dengan *hard-lock* per kecamatan untuk `SATPOL_PP`, (2) kapasitas Lokasi Binaan + konsep *effective available capacity* (`maxCapacity - occupiedCapacity - pendingCapacity`), (3) algoritma relokasi otomatis **4 Tingkat Waterfall** (dengan *Split Darurat* sebagai cara terakhir melalui `ReportRelocationAllocation` dan commit kapasitas atomik via batch `prisma.$transaction([...])`), serta (4) perluasan endpoint analitik Sudin untuk monitoring tim dan okupansi selter. Rincian lengkap merujuk pada [system_flow_redesign.md](./system_flow_redesign.md) dan [data_contract.md](../.agent/rules/data_contract.md).
@@ -14,9 +14,9 @@
 
 Arsitektur PATRA dirancang mengikuti prinsip **Anti-Overengineering**, **Zero GPU Server**, dan **1 Repository GitHub Monorepo** (`LOCKED DECISION`) agar realistis diselesaikan oleh **2 developer aktif + 1 UI/UX & QA Lead** sebelum deadline **18 Desember 2026**.
 
-### 1.1 Struktur Folder Monorepo Lengkap (`LOCKED DECISION — UPDATED BY USER APPROVAL 22 NOV 2026`)
+### 1.1 Struktur Folder Monorepo Lengkap (`LOCKED DECISION | UPDATED BY USER APPROVAL 22 NOV 2026`)
 
-> **Catatan Perubahan Disetujui:** Mengikuti pola familiar tim (`Civision`) dan meminimalkan risiko *cross-workspace bundling* saat deployment Vercel, struktur folder monorepo ditetapkan menjadi **`FE-Patra/`**, **`BE-Patra/`**, dan **`AI-Patra/`** (Opsi 1 — tanpa folder `shared/` terpisah; kontrak tipe disinkronkan di `BE-Patra/src/interface/` dan `FE-Patra/src/types/` merujuk mutlak pada `.agent/rules/data_contract.md`).
+> **Catatan Perubahan Disetujui:** Mengikuti pola familiar tim (`Civision`) dan meminimalkan risiko *cross-workspace bundling* saat deployment Vercel, struktur folder monorepo ditetapkan menjadi **`FE-Patra/`**, **`BE-Patra/`**, dan **`AI-Patra/`** (Opsi 1 | tanpa folder `shared/` terpisah; kontrak tipe disinkronkan di `BE-Patra/src/interface/` dan `FE-Patra/src/types/` merujuk mutlak pada `.agent/rules/data_contract.md`).
 
 ```text
 trio_wekwek/                          # Root GitHub Monorepo PATRA
@@ -110,7 +110,7 @@ trio_wekwek/                          # Root GitHub Monorepo PATRA
         └── service/                  # incidentMerge, slaAnalytics, geo (Haversine/Turf), pdfBeritaAcara, storage
 ```
 
-### 1.2 Catatan Migrasi Scaffold Awal (`LOCKED DECISION — APPLIED`)
+### 1.2 Catatan Migrasi Scaffold Awal (`LOCKED DECISION | APPLIED`)
 - Folder awal `frontend/` dan `backend/` telah dimigrasikan ke **`FE-Patra/`** (React `18.3.1` + Vite 6 + Tailwind v3 + shadcn/ui), **`BE-Patra/`** (Express 5 + TS ESM + struktur 8 sub-folder `src/`), dan **`AI-Patra/`**, serta `_legacy_ref/` telah masuk ke `.gitignore`.
 
 ---
@@ -136,7 +136,7 @@ flowchart TD
 
     SNAP -->|"prisma/seed.ts / sync script"| PG
 
-    subgraph WEB["3. Frontend Monorepo (apps/web — Vercel Static/Edge)"]
+    subgraph WEB["3. Frontend Monorepo (apps/web | Vercel Static/Edge)"]
         UI["3 Portal UI<br/>(Publik | Satpol PP | Dinas UMKM)"]
         PLAYER["CctvPlayerWithAI<br/>(hls.js + Auto-Fallback 5s)"]
         ORT["ONNX Runtime Web (1 FPS)<br/>YOLO26n best.onnx (WebGPU/WASM)<br/>+ ROI Filter + Centroid/IoU Tracker"]
@@ -149,7 +149,7 @@ flowchart TD
 
     PORTAL -->|"Direct HLS Stream<br/>(needs_cors_proxy: false)"| PLAYER
 
-    subgraph API["4. Backend Serverless (apps/api — Vercel Functions)"]
+    subgraph API["4. Backend Serverless (apps/api | Vercel Functions)"]
         EXP["Express 5 REST API<br/>JWT Auth + RBAC + Region-Lock<br/>Zod Validation + Multer 4MB"]
         EDGE["Edge Cache Header<br/>s-maxage=900, SWR=60<br/>(Katalog CCTV & Publik)"]
         PDF["PDFKit Streaming<br/>(Berita Acara 1 Hal A4)"]
@@ -224,7 +224,7 @@ Kedua poligon memiliki **sistem koordinat dan fungsi yang terpisah mutlak** (dil
 | **Fungsi Utama** | Memfilter deteksi `PKL` di atas frame CCTV agar hanya gerobak yang berada di area trotoar/bahu jalan yang dihitung melanggar. | Menampilkan area rawan/terlarang di Peta Publik & Peta Operasional Satpol PP (dan mencocokkan `zoneId` kamera/laporan). |
 | **Algoritma Evaluasi** | Hitung **titik tengah bawah** *bounding box*: `nx = ((x1 + x2) / 2) / srcW`, `ny = y2 / srcH` → uji *Ray-Casting Point-in-Polygon* pada `roiPolygon`. | Validasi *self-intersecting* via `@turf/line-intersect` saat CRUD; uji titik kamera/laporan via `@turf/boolean-point-in-polygon`. |
 | **Fallback** | Jika `roiPolygon` bernilai `null` atau `< 3` titik → otomatis **`FULL_FRAME`** (semua deteksi valid). | Opsional; laporan tetap dapat dibuat walau kamera berada di luar poligon zona (`zoneId = null`). |
-| **Opsional Demo *High-Angle*** | Mendukung *ROI pre-crop* opsional (`roiCropEnabled`) khusus kamera sudut tinggi agar gerobak kecil tampak lebih besar di input 640×640 (`RECOMMENDATION`, default `false` agar sederhana). | — |
+| **Opsional Demo *High-Angle*** | Mendukung *ROI pre-crop* opsional (`roiCropEnabled`) khusus kamera sudut tinggi agar gerobak kecil tampak lebih besar di input 640×640 (`RECOMMENDATION`, default `false` agar sederhana). | | |
 
 ### 3.2 *Lightweight Centroid/IoU Tracker*, State Machine & Optimasi 1 FPS (`LOCKED DECISION`)
 
@@ -263,10 +263,10 @@ Dijalankan di backend (`apps/api/src/services/geo.service.ts`) menggunakan rumus
 
 Endpoint `GET /api/reports/:id/pdf` men-stream dokumen A4 (`595 × 842 pt`, margin `36 pt`) langsung via `doc.pipe(res)`:
 - **Header (Cobalt Blue `#043FA5`):** Logo PATRA + Judul *"BERITA ACARA PENERTIBAN & ARAHAN RELOKASI PKL"* + Nama Instansi dinamis (`Region.umkmAgencyName` & `Satpol PP <city>`) + Nomor Laporan & Tanggal Cetak WIB.
-- **Blok 1 — Ringkasan Kejadian & SLA (Grid 2 Kolom):** Lokasi/Kamera, Koordinat, Zona Terlarang, Jumlah PKL Terdeteksi vs Aktual, Jenis Tindakan, Waktu Deteksi, Waktu Tindak, Durasi SLA, Status `TERVALIDASI`.
-- **Blok 2 — Perbandingan Bukti Visual *Before* vs *After* (Berdampingan):** Dua kotak gambar sejajar (`fit: [240, 145]`) dengan caption timestamp WIB; di-fetch paralel dengan `AbortSignal.timeout(8000)` + fallback kotak teks bila gagal.
-- **Blok 3 — Arahan Lokasi Binaan (Jika Ditetapkan):** Nama Lokasi Binaan, alamat, jarak, kategori dagangan, fasilitas, serta catatan edukasi petugas.
-- **Blok 4 — Jejak Audit Permanen (`AuditLog`):** Tabel ringkas kronologis (`Waktu WIB | Aksi | Pelaku/Instansi | Keterangan`) maksimal 6 baris terbaru agar dokumen **pasti muat dalam 1 halaman A4**.
+- **Blok 1 | Ringkasan Kejadian & SLA (Grid 2 Kolom):** Lokasi/Kamera, Koordinat, Zona Terlarang, Jumlah PKL Terdeteksi vs Aktual, Jenis Tindakan, Waktu Deteksi, Waktu Tindak, Durasi SLA, Status `TERVALIDASI`.
+- **Blok 2 | Perbandingan Bukti Visual *Before* vs *After* (Berdampingan):** Dua kotak gambar sejajar (`fit: [240, 145]`) dengan caption timestamp WIB; di-fetch paralel dengan `AbortSignal.timeout(8000)` + fallback kotak teks bila gagal.
+- **Blok 3 | Arahan Lokasi Binaan (Jika Ditetapkan):** Nama Lokasi Binaan, alamat, jarak, kategori dagangan, fasilitas, serta catatan edukasi petugas.
+- **Blok 4 | Jejak Audit Permanen (`AuditLog`):** Tabel ringkas kronologis (`Waktu WIB | Aksi | Pelaku/Instansi | Keterangan`) maksimal 6 baris terbaru agar dokumen **pasti muat dalam 1 halaman A4**.
 
 ---
 
@@ -276,7 +276,7 @@ Seluruh keputusan berisiko tinggi berikut **belum diuji di lingkungan produksi**
 
 | Keputusan Berisiko Tinggi | Risiko Utama | Mitigasi Teknis Terpasang | Target Verifikasi | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **1. Direct HLS Playback & CORS di Browser** | Stream `.m3u8` / `.ts` pemda (mis. port `:7028`, TLS self-signed, atau header CORS ketat) gagal diputar dari domain HTTPS Vercel, atau memicu **`SecurityError` (*tainted canvas*)** saat `getImageData()`. | 1) Katalog dipanen offline (`indonesia_sources.py`) ke Supabase + Edge Cache 900s (anti-timeout Vercel).<br>2) Prioritaskan kamera `needs_cors_proxy: false` + HTTPS valid untuk demo.<br>3) `video.crossOrigin = "anonymous"` + *probe* aman 1x `getImageData()`.<br>4) **Auto-Fallback 5 detik** (atau langsung saat error fatal HLS / `SecurityError`) ke MP4 lokal `public/videos/` dengan lencana *"Live CCTV Offline — Mode Simulasi"*. | Uji minimal 3 kamera JakCCTV & 3 kamera PantauSemar dari URL HTTPS Vercel pada Sprint 1. | `NEEDS VERIFICATION` |
+| **1. Direct HLS Playback & CORS di Browser** | Stream `.m3u8` / `.ts` pemda (mis. port `:7028`, TLS self-signed, atau header CORS ketat) gagal diputar dari domain HTTPS Vercel, atau memicu **`SecurityError` (*tainted canvas*)** saat `getImageData()`. | 1) Katalog dipanen offline (`indonesia_sources.py`) ke Supabase + Edge Cache 900s (anti-timeout Vercel).<br>2) Prioritaskan kamera `needs_cors_proxy: false` + HTTPS valid untuk demo.<br>3) `video.crossOrigin = "anonymous"` + *probe* aman 1x `getImageData()`.<br>4) **Auto-Fallback 5 detik** (atau langsung saat error fatal HLS / `SecurityError`) ke MP4 lokal `public/videos/` dengan lencana *"Live CCTV Offline | Mode Simulasi"*. | Uji minimal 3 kamera JakCCTV & 3 kamera PantauSemar dari URL HTTPS Vercel pada Sprint 1. | `NEEDS VERIFICATION` |
 | **2. Inferensi ONNX 1 FPS (`onnxruntime-web`)** | 1) Format output `best.onnx` hasil fine-tuning (`[1,300,6]` vs `[1,5,8400]`) tidak cocok dengan postprocessor.<br>2) Vercel rewrite mengembalikan HTML alih-alih `.wasm`/`.onnx`.<br>3) Performa lambat/memory leak di perangkat demo/mobile. | 1) Dual-format parser di `packages/ai/src/onnx/postprocess.ts` + wajib lulus `verify_onnx.py`.<br>2) Mapping `?url` untuk 5 runtime file ORT + `optimizeDeps.exclude` + exclude `/models/*` pada `vercel.json`.<br>3) Reuse `<canvas>` & `Float32Array`, `dispose()` input & output tensor, *in-flight lock*, dan fallback `webgpu -> wasm`. | Benchmark ms/frame & penggunaan RAM selama 5 menit nonstop di Chrome Desktop & Android (Sprint 1–2). | `NEEDS VERIFICATION` |
 | **3. Deployment Monorepo di Vercel + Supabase** | 1) Limit body request 4,5 MB Vercel menyebabkan error `413` pada unggah foto *After* kamera HP.<br>2) PgBouncer Supabase Pooler macet pada *interactive transaction* atau kehabisan koneksi.<br>3) Bundling `@patra/shared` & aset PDFKit pada Vercel Serverless gagal resolve path ESM. | 1) Kompresi gambar di sisi klien (Canvas JPEG `maxSide=1600px`, quality `0.8`, target `≤ 1,5 MB`) sebelum upload; limit Multer `4 MB`.<br>2) Gunakan `DATABASE_URL` port `6543` (`?pgbouncer=true`) + hanya gunakan batch array `prisma.$transaction([...])` + global singleton PrismaClient.<br>3) Deploy awal 2 project Vercel (`apps/web` & `apps/api`) dengan `vercel.json` `includeFiles` sejak Sprint 1. | Uji end-to-end deploy Vercel + `/health/db` + upload foto 8 MB dari HP + unduh PDF di produksi (Sprint 1). | `NEEDS VERIFICATION` |
 

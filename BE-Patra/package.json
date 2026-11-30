@@ -1,7 +1,7 @@
 {
   "name": "be-patra",
   "version": "0.1.0",
-  "description": "Backend PATRA — Pantauan Transparan Ruang Publik",
+  "description": "Backend PATRA | Pantauan Transparan Ruang Publik",
   "private": true,
   "type": "module",
   "engines": {

@@ -1,5 +1,5 @@
 """
-PATRA — Leakage-Free Camera-Grouped Dataset Preparation & Audit Script.
+PATRA | Leakage-Free Camera-Grouped Dataset Preparation & Audit Script.
 
 Fungsi:
 1. Mengonversi label 9-kolom (4-titik poligon aksis-sejajar dari Roboflow) ke format
@@ -280,7 +280,7 @@ def stratified_camera_group_split(
 def write_data_yaml(dataset_dir: Path) -> None:
     yaml_text = "\n".join(
         [
-            "# PATRA — High-Angle PKL Detection Dataset (Camera-Grouped Split, 0% Leakage)",
+            "# PATRA | High-Angle PKL Detection Dataset (Camera-Grouped Split, 0% Leakage)",
             "# Tanpa key `path:` agar Ultralytics selalu me-resolve relatif terhadap folder data.yaml ini.",
             "train: train/images",
             "val: valid/images",

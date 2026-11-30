@@ -1,7 +1,7 @@
-# PHASE 5 — REVISI ARSITEKTUR, ALUR SISTEM, ROLE KECAMATAN & KAPASITAS RELOKASI (`PATRA`)
+# PHASE 5 | REVISI ARSITEKTUR, ALUR SISTEM, ROLE KECAMATAN & KAPASITAS RELOKASI (`PATRA`)
 
 > **Produk:** `PATRA (Pantauan Transparan Ruang Publik)`  
-> **Status Dokumen:** `LOCKED` — Disetujui User (Siap Eksekusi P0)  
+> **Status Dokumen:** `LOCKED` | Disetujui User (Siap Eksekusi P0)  
 > **Dokumen Terkait:** [requirement.md](./requirement.md) | [document.md](./document.md) | [data_contract.md](../.agent/rules/data_contract.md) | [task.md](./task.md)  
 > **Cakupan Fase Ini:** Fokus penuh pada perbaikan **Arsitektur Sistem, Role Management (Hard-Lock per Kecamatan), Kapasitas Lokasi Binaan + Sisa Efektif, Logika Relokasi Otomatis 4 Tingkat (Split Darurat sebagai Cara Terakhir), serta Fungsi Controlling & Monitoring Sudin**. Redesign UI Portal Publik (Masukan #1) dan pengembangan konten Panduan PKL berbasis wawancara (Masukan #5) **sengaja ditunda** ke fase berikutnya setelah alur sistem inti ini stabil.
 
@@ -55,7 +55,7 @@ Seluruh revisi alur sistem **wajib mematuhi** batasan teknis arsitektur PATRA ag
 
 ### 2.1 Konsep Entitas Tim Patroli (`PatrolTeam`)
 Untuk membedakan akun Satpol PP berdasarkan tim dan wilayah tugas tanpa merusak isolasi kota (`Region`), ditambahkan entitas **`PatrolTeam`**:
-- Satu `Region` (Kota/Kabupaten) dapat memiliki banyak `PatrolTeam` (misalnya *Tim Alpha — Tanah Abang*, *Tim Bravo — Menteng & Gambir*).
+- Satu `Region` (Kota/Kabupaten) dapat memiliki banyak `PatrolTeam` (misalnya *Tim Alpha | Tanah Abang*, *Tim Bravo | Menteng & Gambir*).
 - Satu `PatrolTeam` memiliki daftar kecamatan tugas pada kolom `assignedDistricts` (`Json` array string, mis. `["Tanah Abang"]` atau `["Semarang Selatan", "Candisari"]`), sehingga 1 tim dapat mengampu 1 atau beberapa kecamatan berdekatan.
 - Satu `User` ber-role `SATPOL_PP` terikat pada 1 `teamId` (opsional `null` khusus akun demo kota ekstra yang belum dipetakan kecamatannya).
 - Setiap `ViolationReport` yang dibuat menyimpan `assignedTeamId` (diisi otomatis saat laporan dibuat berdasarkan pencocokan `camera.district` ke `PatrolTeam.assignedDistricts` dalam region yang sama).
@@ -64,8 +64,8 @@ Untuk membedakan akun Satpol PP berdasarkan tim dan wilayah tugas tanpa merusak 
 Keputusan user: **Hard-Lock per Kecamatan**.
 
 Aturan scoping di backend (`assertCameraScope`, `assertReportScope`, `assertZoneScope`) bekerja bertingkat sebagai berikut:
-1. **Level 1 — Region-Lock (Kota/Kabupaten):** Selalu wajib. `target.regionId === req.user.regionId`. Jika berbeda -> HTTP `403 REGION_ACCESS_DENIED`.
-2. **Level 2 — District/Team Hard-Lock (Khusus `SATPOL_PP` dengan `assignedDistricts.length > 0`):**
+1. **Level 1 | Region-Lock (Kota/Kabupaten):** Selalu wajib. `target.regionId === req.user.regionId`. Jika berbeda -> HTTP `403 REGION_ACCESS_DENIED`.
+2. **Level 2 | District/Team Hard-Lock (Khusus `SATPOL_PP` dengan `assignedDistricts.length > 0`):**
    - **Katalog & Live CCTV (`GET /api/cctv`, `GET /api/cctv/:id`, `PATCH /api/cctv/:id/roi`, `POST /api/reports/auto-detect`):**
      - List kamera (`GET /api/cctv`) otomatis menyuntikkan filter `district IN user.assignedDistricts` (case-insensitive). Parameter query `district` dari klien tidak boleh memperluas akses ke luar `assignedDistricts` tim tersebut.
      - Akses detail kamera, ubah ROI, atau trigger `auto-detect` pada kamera dengan `camera.district` di luar `user.assignedDistricts` (atau `null` ketika user terikat tim kecamatan) -> ditolak dengan HTTP **`403 DISTRICT_ACCESS_DENIED`** (*"Kamera ini berada di luar wilayah kecamatan tugas tim Anda."*).
@@ -86,7 +86,7 @@ Agar pembagian tim di kota pilot **Kota Semarang** bersih dan tidak ada kamera t
 - **Bundaran Madukoro** -> dipetakan ke `Semarang Barat`.
 - **ARAH TUGU TUNAS** -> diverifikasi koordinat lat/lng-nya ke kecamatan terkait.
 
-### 2.4 Peran Sudin PPKUKM / Dinas UMKM (`DINAS_UMKM`) — Controlling & Monitoring
+### 2.4 Peran Sudin PPKUKM / Dinas UMKM (`DINAS_UMKM`) | Controlling & Monitoring
 Akun `DINAS_UMKM` tetap menggunakan enum role `DINAS_UMKM` (dengan label antarmuka dinamis dari `Region.umkmAgencyName`, mis. *Suku Dinas PPKUKM Jakarta Pusat*), `teamId = null`, dan memiliki **akses penuh tingkat kota (`City-Wide`)** lintas semua kecamatan untuk menjalankan fungsi:
 1. **Controlling Kualitas Penindakan:** Memvalidasi kesesuaian bukti *Before vs After*, memeriksa ketepatan alokasi relokasi yang direkomendasikan/diajukan, menolak/meminta revisi (`NEEDS_REVISION`), atau melakukan **override alokasi lokasi relokasi** jika diperlukan penyesuaian di tingkat kota.
 2. **Controlling Kapasitas Lokasi Binaan:** Mengelola master data `RelocationSite` beserta `maxCapacity` dan koreksi manual `occupiedCapacity`.
@@ -128,13 +128,13 @@ Masukan dosen #2 dan #3 mensyaratkan agar PATRA mencatat kapasitas Lokasi Binaan
 
 ### 3.2 Model Data & Field Terhitung (*Computed DTO*) termasuk Sisa Efektif
 Pada tabel `RelocationSite` ditambahkan 2 kolom integer:
-- `maxCapacity Int @default(20)` — daya tampung maksimal PKL (validasi Zod: integer `>= 1` dan `<= 5000`).
-- `occupiedCapacity Int @default(0)` — jumlah slot resmi yang saat ini terisi (validasi Zod: integer `>= 0` dan `occupiedCapacity <= maxCapacity`).
+- `maxCapacity Int @default(20)` | daya tampung maksimal PKL (validasi Zod: integer `>= 1` dan `<= 5000`).
+- `occupiedCapacity Int @default(0)` | jumlah slot resmi yang saat ini terisi (validasi Zod: integer `>= 0` dan `occupiedCapacity <= maxCapacity`).
 
 Pada lapisan DTO API, backend menghitung secara konsisten:
 - **`availableCapacity` (Sisa Resmi):** `Math.max(0, maxCapacity - occupiedCapacity)`
 - **`pendingCapacity` (Sedang Diproses / Antrean Validasi):** Agregasi dinamis `SUM(ReportRelocationAllocation.allocatedCount)` untuk seluruh laporan pada `regionId` tersebut yang berstatus `PENDING_VALIDATION` dengan `relocationRequested = true` dan `relocationCapacityCommitted = false`.
-- **`effectiveAvailableCapacity` (Sisa Efektif):** `Math.max(0, maxCapacity - occupiedCapacity - pendingCapacity)` — digunakan oleh algoritma penentuan relokasi awal agar laporan paralel yang masuk beruntun tidak saling bentrok memperebutkan slot yang sama!
+- **`effectiveAvailableCapacity` (Sisa Efektif):** `Math.max(0, maxCapacity - occupiedCapacity - pendingCapacity)` | digunakan oleh algoritma penentuan relokasi awal agar laporan paralel yang masuk beruntun tidak saling bentrok memperebutkan slot yang sama!
 - **`occupancyPercent`:** `maxCapacity > 0 ? Math.min(100, Math.round((occupiedCapacity / maxCapacity) * 100)) : 100`
 - **`capacityStatus`:**
   - `'FULL'` jika `availableCapacity === 0`
@@ -156,9 +156,9 @@ Pada lapisan DTO API, backend menghitung secara konsisten:
 
 ### 4.1 Pemisahan Tegas: Rekomendasi Awal vs Commit Kapasitas Resmi
 Untuk memenuhi masukan dosen #3 (*lokasi relokasi ditentukan sejak awal*) **tanpa** menimbulkan bug *phantom occupancy*:
-- **Tahap 1 (`NEED_ACTION` — Saat Laporan Dibuat):** Sistem **menghitung dan menyimpan alokasi rekomendasi sejak awal** berdasarkan *Sisa Efektif*, namun **BELUM** memotong `occupiedCapacity` resmi.
-- **Tahap 2 (`PENDING_VALIDATION` — Saat Satpol PP Menindak):** Satpol PP menerima arahan lokasi yang pasti saat mengedukasi PKL di lapangan, menginput `actualPklCount`, serta menandai `relocationRequested` (jika `actualPklCount` berubah dibanding `detectedCount` saat penindakan, sistem melakukan hitung ulang alokasi bila petugas tidak menentukan pilihan khusus). Laporan `PENDING_VALIDATION` dengan `relocationRequested = true` otomatis dihitung ke `pendingCapacity` sehingga laporan baru berikutnya langsung melihat **Sisa Efektif** terbaru.
-- **Tahap 3 (`VALIDATED` — Saat Sudin Controlling & Validasi):** Sudin memverifikasi bukti *Before-After*. Jika menyetujui laporan dengan `relocationRequested = true`, Sudin mengonfirmasi alokasi tujuan (atau melakukan *override* ke lokasi lain yang tersedia), dan pada titik inilah **`occupiedCapacity` bertambah secara atomik** dengan flag pengaman `relocationCapacityCommitted = true` (mencegah *double-deduction*).
+- **Tahap 1 (`NEED_ACTION` | Saat Laporan Dibuat):** Sistem **menghitung dan menyimpan alokasi rekomendasi sejak awal** berdasarkan *Sisa Efektif*, namun **BELUM** memotong `occupiedCapacity` resmi.
+- **Tahap 2 (`PENDING_VALIDATION` | Saat Satpol PP Menindak):** Satpol PP menerima arahan lokasi yang pasti saat mengedukasi PKL di lapangan, menginput `actualPklCount`, serta menandai `relocationRequested` (jika `actualPklCount` berubah dibanding `detectedCount` saat penindakan, sistem melakukan hitung ulang alokasi bila petugas tidak menentukan pilihan khusus). Laporan `PENDING_VALIDATION` dengan `relocationRequested = true` otomatis dihitung ke `pendingCapacity` sehingga laporan baru berikutnya langsung melihat **Sisa Efektif** terbaru.
+- **Tahap 3 (`VALIDATED` | Saat Sudin Controlling & Validasi):** Sudin memverifikasi bukti *Before-After*. Jika menyetujui laporan dengan `relocationRequested = true`, Sudin mengonfirmasi alokasi tujuan (atau melakukan *override* ke lokasi lain yang tersedia), dan pada titik inilah **`occupiedCapacity` bertambah secara atomik** dengan flag pengaman `relocationCapacityCommitted = true` (mencegah *double-deduction*).
 
 ### 4.2 Model Baru `ReportRelocationAllocation` & Penambahan Field pada `ViolationReport`
 Untuk mendukung *Split Darurat* (1 laporan dapat terpecah ke >1 lokasi pada kondisi terdesak) secara relasional tanpa merusak *backward compatibility* `relocationSiteId`:
@@ -175,7 +175,7 @@ Untuk mendukung *Split Darurat* (1 laporan dapat terpecah ke >1 lokasi pada kond
 
 - **Penambahan pada `ViolationReport`:**
   - `assignedTeamId String?` (FK -> `PatrolTeam`, `onDelete: SetNull`)
-  - `recommendedRelocationSiteId String?` (FK -> `RelocationSite`, `onDelete: SetNull` — lokasi utama `rankOrder = 1` hasil rekomendasi awal)
+  - `recommendedRelocationSiteId String?` (FK -> `RelocationSite`, `onDelete: SetNull` | lokasi utama `rankOrder = 1` hasil rekomendasi awal)
   - `relocationMatchStatus RelocationMatchStatus?` (enum baru: `NEAREST_AVAILABLE | FALLBACK_AVAILABLE | SPLIT_FALLBACK | PARTIAL_UNACCOMMODATED | ALL_SITES_FULL`)
   - `unaccommodatedPklCount Int @default(0)` (jumlah PKL yang belum tertampung apabila total sisa efektif kota tidak mencukupi)
   - `relocationCapacityCommitted Boolean @default(false)`
@@ -185,20 +185,20 @@ Untuk mendukung *Split Darurat* (1 laporan dapat terpecah ke >1 lokasi pada kond
 - **Penambahan pada `AuditAction`:**
   - `RELOCATION_OVERRIDDEN` untuk mencatat secara eksplisit jika Sudin mengganti susunan alokasi/lokasi relokasi berbeda dari rekomendasi/pengajuan lapangan.
 
-### 4.3 Algoritma Deterministik 4 Tingkat (*Waterfall*) — `selectRecommendedRelocationPlan`
+### 4.3 Algoritma Deterministik 4 Tingkat (*Waterfall*) | `selectRecommendedRelocationPlan`
 Berjalan di `BE-Patra/src/service/geo.service.ts` dengan input `(lat, lng, requiredCount, activeSitesWithEffectiveCapacity)`:
 1. Hitung jarak Haversine `distanceMeters` untuk seluruh `activeSites` (`isActive = true` dan `regionId` sama), lalu urutkan deterministik berdasarkan `distanceMeters ASC, name ASC`.
 2. Evaluasi berjenjang berdasarkan **`effectiveAvailableCapacity`** (dari yang terbesar dampaknya di lapangan):
-   - **Tingkat 1 — `NEAREST_AVAILABLE` (Terdekat Muat Penuh):**
+   - **Tingkat 1 | `NEAREST_AVAILABLE` (Terdekat Muat Penuh):**
      - Cek kandidat terdekat indeks `0`. Jika `effectiveAvailableCapacity >= requiredCount` -> alokasikan seluruh `requiredCount` ke kandidat `0` (`1` baris alokasi, `unaccommodatedPklCount = 0`).
-   - **Tingkat 2 — `FALLBACK_AVAILABLE` (Opsi A: Pindah Satu Rombongan):**
+   - **Tingkat 2 | `FALLBACK_AVAILABLE` (Opsi A: Pindah Satu Rombongan):**
      - Jika kandidat `0` tidak cukup (`effectiveAvailableCapacity < requiredCount`), cari kandidat terdekat berikutnya (`index >= 1`) yang memiliki `effectiveAvailableCapacity >= requiredCount`.
      - Jika ditemukan -> alokasikan seluruh `requiredCount` ke kandidat alternatif tersebut (tidak dipecah agar rapi di lapangan), simpan daftar lokasi yang dilewati pada `skippedFullSites`, `unaccommodatedPklCount = 0`.
-   - **Tingkat 3 — `SPLIT_FALLBACK` (Split Darurat — Cara Terakhir):**
+   - **Tingkat 3 | `SPLIT_FALLBACK` (Split Darurat | Cara Terakhir):**
      - Jika **tidak ada satu pun** lokasi yang memiliki `effectiveAvailableCapacity >= requiredCount`, tetapi **total gabungan** `effectiveAvailableCapacity` seluruh lokasi `>= requiredCount`:
      - Lakukan iterasi berurutan dari lokasi terdekat (`index = 0, 1, ...`) selama `remaining > 0`: untuk setiap lokasi dengan `eff > 0`, ambil `take = Math.min(remaining, eff)`, tambahkan ke `allocations`, dan kurangi `remaining -= take`.
      - Contoh nyata: butuh **3 PKL**, Lokasi #1 sisa **2**, Lokasi #2 sisa **1** -> menghasilkan `[ { site: Lokasi #1, count: 2 }, { site: Lokasi #2, count: 1 } ]`, `unaccommodatedPklCount = 0`.
-   - **Tingkat 4 — `PARTIAL_UNACCOMMODATED` / `ALL_SITES_FULL`:**
+   - **Tingkat 4 | `PARTIAL_UNACCOMMODATED` / `ALL_SITES_FULL`:**
      - Jika total gabungan `effectiveAvailableCapacity < requiredCount`:
        - Bila total gabungan `> 0`: alokasikan semaksimal mungkin seperti Tingkat 3, sisa `unaccommodatedPklCount = remaining`, status **`PARTIAL_UNACCOMMODATED`** (memicu alert kekurangan slot di Dashboard Sudin).
        - Bila total gabungan `=== 0`: `allocations = []`, `unaccommodatedPklCount = requiredCount`, status **`ALL_SITES_FULL`** (memicu alert darurat kapasitas di Dashboard Sudin).
@@ -415,11 +415,11 @@ Seluruh delta di bawah ini telah disinkronkan secara lengkap ke [.agent/rules/da
 ### 6.3 Rancangan Data Demo Kota Pilot (Untuk Uji & Presentasi Dosen)
 Agar seluruh skenario baru dapat didemokan secara nyata pada 2 kota pilot:
 - **Kota Jakarta Pusat (`jkt-pusat`):**
-  - `PatrolTeam`: **Tim Alpha — Tanah Abang** (`["Tanah Abang"]`), **Tim Bravo — Menteng & Gambir** (`["Menteng", "Gambir"]`).
+  - `PatrolTeam`: **Tim Alpha | Tanah Abang** (`["Tanah Abang"]`), **Tim Bravo | Menteng & Gambir** (`["Menteng", "Gambir"]`).
   - Akun Demo: `satpol-jkp-tanah-abang`, `satpol-jkp-menteng-gambir`, dan `dinas-jkt-pusat` (Sudin PPKUKM Jakarta Pusat).
   - *Skenario Fallback & Split:* Setel **Lokasi Binaan JP 37 Thamrin City** penuh (`maxCapacity: 25, occupiedCapacity: 25`) sehingga laporan di Tanah Abang otomatis beralih ke **Sentra Binaan Kebon Kacang Raya** (`FALLBACK_AVAILABLE`), atau memicu `SPLIT_FALLBACK` bila kapasitas Kebon Kacang disetel sisa sedikit.
 - **Kota Semarang (`semarang`):**
-  - `PatrolTeam`: **Tim Tengah — Semarang Tengah** (`["Semarang Tengah"]`), **Tim Selatan & Barat — Koridor Kota** (`["Semarang Selatan", "Semarang Barat", "Candisari", "Gajah Mungkur", "Banyumanik", "Semarang Utara", "Semarang Timur", "Pedurungan", "Ngaliyan", "Tugu"]`).
+  - `PatrolTeam`: **Tim Tengah | Semarang Tengah** (`["Semarang Tengah"]`), **Tim Selatan & Barat | Koridor Kota** (`["Semarang Selatan", "Semarang Barat", "Candisari", "Gajah Mungkur", "Banyumanik", "Semarang Utara", "Semarang Timur", "Pedurungan", "Ngaliyan", "Tugu"]`).
   - Akun Demo: `satpol-smg-tengah`, `satpol-smg-selatan-barat`, dan `dinas-semarang`.
   - *Skenario Fallback:* Setel **Sentra Kuliner PKL Simpang Lima** dalam status `FULL` (`occupiedCapacity === maxCapacity`) agar skenario fallback bekerja di kedua kota pilot.
 
@@ -427,9 +427,9 @@ Agar seluruh skenario baru dapat didemokan secara nyata pada 2 kota pilot:
 
 ## 7. Peta Dokumen & Urutan Eksekusi (*Stop-Gate Checklist*)
 
-- [x] **Gerbang 1: Review & Persetujuan Alur Bisnis (`docs/system_flow_redesign.md`)** — Disetujui user (Hard-Lock kecamatan, Sudin Controlling/Monitoring, Kapasitas + Sisa Efektif, 4-Tier Waterfall dengan Split Darurat sebagai cara terakhir).
-- [x] **Gerbang 2: Pembaruan Dokumen Kontrak & Spesifikasi** — Disinkronkan ke [.agent/rules/data_contract.md](../.agent/rules/data_contract.md), [requirement.md](./requirement.md), dan [document.md](./document.md).
+- [x] **Gerbang 1: Review & Persetujuan Alur Bisnis (`docs/system_flow_redesign.md`)** | Disetujui user (Hard-Lock kecamatan, Sudin Controlling/Monitoring, Kapasitas + Sisa Efektif, 4-Tier Waterfall dengan Split Darurat sebagai cara terakhir).
+- [x] **Gerbang 2: Pembaruan Dokumen Kontrak & Spesifikasi** | Disinkronkan ke [.agent/rules/data_contract.md](../.agent/rules/data_contract.md), [requirement.md](./requirement.md), dan [document.md](./document.md).
 - [ ] **Gerbang 3: Implementasi Bertahap (`P0 -> P1` Alur Inti, Baru Kemudian UI Publik & Panduan)**
-  - **Sprint Revisi A (P0 — Fondasi DB, Role Kecamatan & Kapasitas):** Migrasi Prisma (`PatrolTeam`, `ReportRelocationAllocation`, kapasitas `RelocationSite`, kolom relokasi di `ViolationReport`), pemetaan `district` 8 kamera Semarang, seed data baru, auth/JWT + middleware *hard-lock* kecamatan, CRUD kapasitas Sudin, serta unit test RBAC & kapasitas.
-  - **Sprint Revisi B (P1 — Logika Relokasi 4-Tier, Controlling & Monitoring):** `selectRecommendedRelocationPlan`, transaksi atomik commit kapasitas di `validate` & `relocation`, update PDF Berita Acara, endpoint analitik `teamPerformance` & `capacityOverview`, pembaruan UI portal internal Satpol PP & Sudin + `offlineMock.ts`, dan integration test *race condition* (`409 CAPACITY_EXCEEDED`).
-  - **Sprint Revisi C (Fase Berikutnya — UI Portal Publik & Panduan PKL):** Redesign UI Portal Publik (Masukan #1) dan pembaruan menu Panduan PKL berbasis hasil wawancara PKL (Masukan #5).
+  - **Sprint Revisi A (P0 | Fondasi DB, Role Kecamatan & Kapasitas):** Migrasi Prisma (`PatrolTeam`, `ReportRelocationAllocation`, kapasitas `RelocationSite`, kolom relokasi di `ViolationReport`), pemetaan `district` 8 kamera Semarang, seed data baru, auth/JWT + middleware *hard-lock* kecamatan, CRUD kapasitas Sudin, serta unit test RBAC & kapasitas.
+  - **Sprint Revisi B (P1 | Logika Relokasi 4-Tier, Controlling & Monitoring):** `selectRecommendedRelocationPlan`, transaksi atomik commit kapasitas di `validate` & `relocation`, update PDF Berita Acara, endpoint analitik `teamPerformance` & `capacityOverview`, pembaruan UI portal internal Satpol PP & Sudin + `offlineMock.ts`, dan integration test *race condition* (`409 CAPACITY_EXCEEDED`).
+  - **Sprint Revisi C (Fase Berikutnya | UI Portal Publik & Panduan PKL):** Redesign UI Portal Publik (Masukan #1) dan pembaruan menu Panduan PKL berbasis hasil wawancara PKL (Masukan #5).

@@ -55,7 +55,7 @@ const MOCK_USERS: UserWithRegionRecord[] = [
     id: 'u-satpol-jkp',
     email: 'satpol.jakpus@patra.demo',
     passwordHash: TEST_PASSWORD_HASH,
-    fullName: 'Petugas Tim 1 Tanah Abang — Jakarta Pusat',
+    fullName: 'Petugas Tim 1 Tanah Abang | Jakarta Pusat',
     noTelp: '+62 812 3456 7890',
     role: 'SATPOL_PP',
     isDemo: true,
@@ -64,7 +64,7 @@ const MOCK_USERS: UserWithRegionRecord[] = [
     team: {
       id: 'team-jkp-1',
       code: 'jkp-tim-1-tanah-abang',
-      name: 'Tim 1 Jakarta Pusat — Tanah Abang',
+      name: 'Tim 1 Jakarta Pusat | Tanah Abang',
       assignedDistricts: ['Tanah Abang', 'Menteng'],
     },
   },
@@ -181,7 +181,7 @@ test('Auth endpoints: login, demo-login, /me, and /logout succeed with expected 
     assert.ok(typeof loginJson.data.token === 'string' && loginJson.data.token.length > 20);
     assert.equal(loginJson.data.user.role, 'SATPOL_PP');
     assert.equal(loginJson.data.user.region.city, 'Kota Jakarta Pusat');
-    assert.equal(loginJson.data.user.team.name, 'Tim 1 Jakarta Pusat — Tanah Abang');
+    assert.equal(loginJson.data.user.team.name, 'Tim 1 Jakarta Pusat | Tanah Abang');
     assert.deepEqual(loginJson.data.user.team.assignedDistricts, ['Tanah Abang', 'Menteng']);
     assert.equal('passwordHash' in loginJson.data.user, false);
 
@@ -383,9 +383,9 @@ test('RBAC, Region-Lock, and Multer upload error mappings', async () => {
             regionId: 'reg-jkp',
             city: 'Kota Jakarta Pusat',
             email: 'satpol.jakpus@patra.demo',
-            fullName: 'Petugas Tim 1 Tanah Abang — Jakarta Pusat',
+            fullName: 'Petugas Tim 1 Tanah Abang | Jakarta Pusat',
             teamId: 'team-jkp-1',
-            teamName: 'Tim 1 Jakarta Pusat — Tanah Abang',
+            teamName: 'Tim 1 Jakarta Pusat | Tanah Abang',
             assignedDistricts: ['Tanah Abang', 'Menteng'],
           },
           'reg-smg',

@@ -107,13 +107,13 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
       {
         id: 'team-jkp-1',
         code: 'jkp-tanah-abang',
-        name: 'Tim Alpha — Kec. Tanah Abang',
+        name: 'Tim Alpha | Kec. Tanah Abang',
         assignedDistricts: ['Tanah Abang'],
       },
       {
         id: 'team-jkp-2',
         code: 'jkp-menteng-gambir',
-        name: 'Tim Bravo — Kec. Menteng & Gambir',
+        name: 'Tim Bravo | Kec. Menteng & Gambir',
         assignedDistricts: ['Menteng', 'Gambir'],
       },
     ],
@@ -423,13 +423,13 @@ const mockStore: Record<MockCityKey, MockRegionState> = {
       {
         id: 'team-smg-1',
         code: 'smg-tengah',
-        name: 'Tim Tengah — Kec. Semarang Tengah',
+        name: 'Tim Tengah | Kec. Semarang Tengah',
         assignedDistricts: ['Semarang Tengah'],
       },
       {
         id: 'team-smg-2',
         code: 'smg-selatan-barat',
-        name: 'Tim Selatan & Barat — Koridor Kota',
+        name: 'Tim Selatan & Barat | Koridor Kota',
         assignedDistricts: ['Semarang Selatan', 'Semarang Barat', 'Candisari'],
       },
     ],

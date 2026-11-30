@@ -37,8 +37,8 @@ test('seed pilot data satisfies contract counts, schemas, team scopes, and site 
     assert.equal(createZoneSchema.safeParse(zone).success, true);
   }
 
-  // Every relocation site (pilot + 15 extra public cities) passes schema with valid capacities and NO quota field
-  assert.equal(EXTRA_PUBLIC_RELOCATION_SITES.length, 30);
+  // Every relocation site (pilot + 19 extra public cities) passes schema with valid capacities and NO quota field
+  assert.equal(EXTRA_PUBLIC_RELOCATION_SITES.length, 38);
   for (const site of [...SEED_RELOCATION_SITES, ...EXTRA_PUBLIC_RELOCATION_SITES]) {
     assert.equal(createRelocationSiteSchema.safeParse(site).success, true);
     assert.equal('quota' in site, false);

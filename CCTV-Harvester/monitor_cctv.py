@@ -1,5 +1,5 @@
 """
-CCTV-Harvester — Pemantau CCTV Publik, Pemisah Kualitas (Bagus vs Jelek),
+CCTV-Harvester | Pemantau CCTV Publik, Pemisah Kualitas (Bagus vs Jelek),
 dan Auto-Capture + Auto-Label Dataset PKL YOLO Menggunakan Gemini Vision.
 
 Contoh penggunaan:
@@ -421,7 +421,7 @@ def run_scan_round(
             time.sleep(args.delay_sec)
             continue
 
-        # Kamera dinyatakan BAGUS — catat status di state internal (tanpa simpan sampel non-PKL)
+        # Kamera dinyatakan BAGUS | catat status di state internal (tanpa simpan sampel non-PKL)
         quality_report["cctv_bagus"][cam_id] = {
             "id": cam_id,
             "name": cam_name,

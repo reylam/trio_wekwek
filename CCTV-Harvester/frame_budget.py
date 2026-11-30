@@ -1,5 +1,5 @@
 """
-Frame budget per kamera — agar dataset terdiri dari BANYAK kamera berbeda, bukan banyak frame
+Frame budget per kamera | agar dataset terdiri dari BANYAK kamera berbeda, bukan banyak frame
 dari kamera yang itu-itu saja.
 
 Alasan: frame dari 1 kamera berbagi latar yang sama, sehingga model menghafal latar kamera
@@ -17,7 +17,7 @@ Aturan (bisa diubah lewat argumen CLI):
 
 Ledger disimpan di `.state/camera_frame_ledger.json`. Saat pertama kali dibuat (atau `--rebuild-ledger`),
 ledger dihitung ulang dari frame yang SUDAH ada di disk: staging `.state/raw_roi_captures/`,
-`output/dataset_pkl/images/`, serta dataset & karantina AI-Patra — sehingga kamera yang sudah
+`output/dataset_pkl/images/`, serta dataset & karantina AI-Patra | sehingga kamera yang sudah
 banyak frame-nya di dataset tidak dipanen lagi.
 """
 

@@ -1,7 +1,7 @@
 {
   "name": "fe-patra",
   "version": "0.1.0",
-  "description": "Frontend PATRA — Pantauan Transparan Ruang Publik",
+  "description": "Frontend PATRA | Pantauan Transparan Ruang Publik",
   "private": true,
   "type": "module",
   "scripts": {

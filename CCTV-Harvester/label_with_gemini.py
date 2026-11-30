@@ -1,5 +1,5 @@
 r"""
-Tahap 2 — Batch Auto-Labeling via Gemini API + Visualisasi & Export ke `dataset_pkl/`.
+Tahap 2 | Batch Auto-Labeling via Gemini API + Visualisasi & Export ke `dataset_pkl/`.
 
 Membaca seluruh gambar dari `CCTV-Harvester/output/raw_roi_captures/` (atau folder custom),
 memberi label PKL memakai Gemini Vision dengan jeda antar gambar agar aman dari rate limit,

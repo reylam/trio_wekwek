@@ -179,7 +179,7 @@ def main() -> int:
         "--keep-classes",
         type=str,
         default="Emperan,Gerobak",
-        help="Daftar kelas yang dipertahankan (default: Emperan,Gerobak — buang Payung/Terpal/Panggul pemicu FP/FN)",
+        help="Daftar kelas yang dipertahankan (default: Emperan,Gerobak | buang Payung/Terpal/Panggul pemicu FP/FN)",
     )
     ap.add_argument("--apply", action="store_true", help="Terapkan perubahan langsung ke AI-Patra/dataset/ & config")
     ap.add_argument("--dry-run", action="store_true", help="Simulasi & tampilkan laporan tanpa mengubah file")

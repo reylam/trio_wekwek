@@ -348,6 +348,13 @@ export function createReportService(deps: ReportServiceDeps = {}) {
     }
 
     const totalAllocated = guardAllocations.reduce((sum, a) => sum + a.allocatedCount, 0);
+    if (totalAllocated > opts.requiredCount) {
+      throw new AppError(
+        400,
+        'ALLOCATION_EXCEEDS_RELOCATED_COUNT',
+        `Total slot alokasi (${totalAllocated}) tidak boleh melebihi jumlah PKL yang direlokasi (${opts.requiredCount}).`,
+      );
+    }
     const unaccommodatedPklCount = Math.max(0, opts.requiredCount - totalAllocated);
     const sortedByDistance = [...activeSites].sort(
       (a, b) =>
@@ -736,8 +743,7 @@ export function createReportService(deps: ReportServiceDeps = {}) {
             rawAllocations: input.allocations,
             isRecommended: false,
           });
-          recommendedRelocationSiteId =
-            existing.recommendedRelocationSiteId ?? checked.relocationSiteId;
+          recommendedRelocationSiteId = checked.relocationSiteId;
           relocationMatchStatus = checked.relocationMatchStatus;
           unaccommodatedPklCount = checked.unaccommodatedPklCount;
           replaceAllocations = checked.guardAllocations.map(
@@ -802,6 +808,16 @@ export function createReportService(deps: ReportServiceDeps = {}) {
             relocatedPklCount: breakdown.relocatedPklCount,
             enforcedPklCount: breakdown.enforcedPklCount,
             relocationRequested: breakdown.relocationRequested,
+            ...(replaceAllocations.length > 0
+              ? {
+                  allocations: replaceAllocations.map((a) => ({
+                    relocationSiteId: a.relocationSiteId,
+                    allocatedCount: a.allocatedCount,
+                    rankOrder: a.rankOrder,
+                    isRecommended: a.isRecommended,
+                  })),
+                }
+              : {}),
             ...(isRevisionResubmit && existing.afterImageUrl
               ? { previousAfterImageUrl: existing.afterImageUrl }
               : {}),
@@ -1139,6 +1155,12 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           detail.lng,
           sites,
           3,
+        ),
+        availableRelocationSites: findNearestRelocationSites(
+          detail.lat,
+          detail.lng,
+          sites,
+          sites.length,
         ),
       };
     },

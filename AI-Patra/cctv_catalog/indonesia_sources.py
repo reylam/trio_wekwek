@@ -307,8 +307,8 @@ PROVINCE_NORMALIZE: dict[str, str] = {
 CAMERA_OWNER_PREFIX_RE = re.compile(
     r"^(?:"
     r"(?:jkp|jkb|jks|jkt|jku)\s+(?:satpol\s*pp|satpolpp|dishub|polda|polri|dbm)\s+|"
-    r"atcs\s+solo\s*[—–-]\s*|"
-    r"(?:yogyakarta|magelang|palembang|padang|bandung|cianjur|tasikmalaya)\s+cctv\s*[-—–]\s*|"
+    r"atcs\s+solo\s*[|–-]\s*|"
+    r"(?:yogyakarta|magelang|palembang|padang|bandung|cianjur|tasikmalaya)\s+cctv\s*[-|–]\s*|"
     r"cctv\s+|atcs\s+"
     r")+",
     re.IGNORECASE,
@@ -896,7 +896,7 @@ def fetch_banda_aceh_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int
             lat, lng = _deterministic_jitter(5.5483, 95.3238, len(cameras), radius=0.015)
             exact = False
 
-        display_name = f"{name} — {address}" if address and address.lower() not in name.lower() else name
+        display_name = f"{name} | {address}" if address and address.lower() not in name.lower() else name
         cameras.append(
             PublicCamera(
                 id=sanitize_id(f"bna_{item.get('id', len(cameras)+1)}_{name[:28]}"),
@@ -1132,7 +1132,7 @@ def fetch_surakarta_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]
         cameras.append(
             PublicCamera(
                 id=sanitize_id(f"slo_{item.get('id', len(cameras)+1)}_{name[:28]}"),
-                name=f"ATCS Solo — {name}",
+                name=f"ATCS Solo | {name}",
                 city="Kota Surakarta",
                 province="Jawa Tengah",
                 island="Jawa",
@@ -1624,7 +1624,7 @@ def fetch_live_env_indonesia_cameras(timeout: int = 25) -> tuple[list[PublicCame
             continue
 
         raw_name = str(props.get("name") or "").strip()
-        clean_name = raw_name.split("—", 1)[1].strip() if "—" in raw_name else raw_name
+        clean_name = raw_name.split("|", 1)[1].strip() if "|" in raw_name else raw_name
         attribution = str(props.get("attribution") or meta["attribution"]).strip()
 
         if is_toll_camera(raw_name, clean_name, attribution, url):

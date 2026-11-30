@@ -1,5 +1,5 @@
 """
-PATRA — Gabungkan hasil CCTV-Harvester ke dataset TANPA mengacak ulang split.
+PATRA | Gabungkan hasil CCTV-Harvester ke dataset TANPA mengacak ulang split.
 
 Berbeda dengan `curate_and_merge_dataset.py` (yang menjalankan ulang split penuh sehingga test set
 berubah), skrip ini:

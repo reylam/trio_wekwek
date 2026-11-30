@@ -1,5 +1,5 @@
 """
-PATRA — Export YOLO PyTorch (`best.pt`) -> Browser-Ready ONNX (`best.onnx`).
+PATRA | Export YOLO PyTorch (`best.pt`) -> Browser-Ready ONNX (`best.onnx`).
 
 Spesifikasi:
 - `opset=12`, `dynamic=False` (static shape), `simplify=True`, ukuran file `<= 12 MB`.
@@ -87,7 +87,7 @@ def inspect_onnx(onnx_path: Path) -> dict:
             print(f"Format  : Raw YOLO head {out_shape} (membutuhkan NMS di postprocess)")
         else:
             info["format"] = "unknown"
-            print(f"Format  : Custom shape {out_shape} — pastikan parser FE kompatibel.")
+            print(f"Format  : Custom shape {out_shape} | pastikan parser FE kompatibel.")
         info["output_shape"] = [int(x) if isinstance(x, int) else str(x) for x in out_shape]
     print("=======================================================\n")
     return info

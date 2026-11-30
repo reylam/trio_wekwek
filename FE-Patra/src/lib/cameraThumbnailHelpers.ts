@@ -231,7 +231,7 @@ const SAME_ORIGIN_HLS_PROXIES: ReadonlyArray<{
   prefix: string;
 }> = [
   {
-    host: 'restreamer.magelangkota.go.id',
+    host: 'restreamer.magelangkota.g|.id',
     prefix: '/hls-proxy/magelang-restreamer',
   },
 ];
@@ -279,7 +279,7 @@ export function resolveHlsPlaybackUrl(rawUrl: string): ResolvedHlsUrl {
       };
     }
   } catch {
-    // URL relatif atau tidak valid — kembalikan apa adanya
+    // URL relatif atau tidak valid, kembalikan apa adanya
   }
 
   return {

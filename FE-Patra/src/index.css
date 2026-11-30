@@ -28,6 +28,10 @@
 }
 
 /* Custom slim scrollbar matching PATRA design */
+html {
+  scrollbar-color: #73a6e9 #edf2fb;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -44,6 +48,30 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
+  background: #043fa5;
+}
+
+.patra-blue-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #73a6e9 #edf2fb;
+}
+
+.patra-blue-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.patra-blue-scroll::-webkit-scrollbar-track {
+  background: #edf2fb;
+  border-radius: 9999px;
+}
+
+.patra-blue-scroll::-webkit-scrollbar-thumb {
+  background: #73a6e9;
+  border-radius: 9999px;
+}
+
+.patra-blue-scroll::-webkit-scrollbar-thumb:hover {
   background: #043fa5;
 }
 

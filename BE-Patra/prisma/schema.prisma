@@ -1,4 +1,4 @@
-// PATRA — Prisma Schema (PostgreSQL / Supabase Pooler)
+// PATRA | Prisma Schema (PostgreSQL / Supabase Pooler)
 // Single Source of Truth: .agent/rules/data_contract.md Section 2
 // URL koneksi dikelola via BE-Patra/prisma.config.ts (DATABASE_URL pooler :6543, DIRECT_URL :5432 untuk migrate)
 
@@ -88,7 +88,7 @@ model PatrolTeam {
   regionId          String
   region            Region            @relation(fields: [regionId], references: [id], onDelete: Restrict)
   code              String            @unique // mis. "jkp-tanah-abang"
-  name              String            // mis. "Tim Alpha — Kec. Tanah Abang"
+  name              String            // mis. "Tim Alpha | Kec. Tanah Abang"
   // Array string nama kecamatan sesuai CctvCamera.district, mis. ["Tanah Abang"]
   assignedDistricts Json
   isActive          Boolean           @default(true)
@@ -219,7 +219,7 @@ model ViolationReport {
   lat                         Float
   lng                         Float
 
-  // Data deteksi (Before) — menerapkan Peak Active Count saat Incident Merging
+  // Data deteksi (Before) | menerapkan Peak Active Count saat Incident Merging
   detectedCount               Int                          @default(1)
   maxConfidence               Float                        @default(0.0)
   beforeImageUrl              String

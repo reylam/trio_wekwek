@@ -379,7 +379,7 @@ export default function SatpolLayout() {
         {sidebarContent}
       </aside>
 
-      {/* Unified Mobile Topbar — Matches CCTV Monitoring, Regional Map, & Reports Mobile Mockups */}
+      {/* Unified Mobile Topbar:|Matches CCTV Monitoring, Regional Map, & Reports Mobile Mockups */}
       {!isLiveCctvDetail && (
         <div
           className={cn(

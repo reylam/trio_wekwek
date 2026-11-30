@@ -1,11 +1,11 @@
 """
-PATRA — High-Angle CCTV PKL Detection Training Script (v5).
+PATRA | High-Angle CCTV PKL Detection Training Script (v5).
 
 Melatih / fine-tuning YOLO (default `yolo26n`) pada dataset camera-grouped (0% leakage)
 dan menyalin bobot terbaik ke `AI-Patra/model/best.pt`.
 
 Perubahan v5 (berdasarkan diagnosis run `v4_16x9`):
-- `warmup_bias_lr=0.0` — default Ultralytics 0.1 membuat lr bias head = 0.08 di epoch 1
+- `warmup_bias_lr=0.0` | default Ultralytics 0.1 membuat lr bias head = 0.08 di epoch 1
   (cls_loss 54 -> merusak head pretrained) saat lr0 kecil.
 - Default SGD (lr0=0.005, momentum=0.937, wd=5e-4). Untuk AdamW gunakan wd ~0.05
   (wd 0.001 pada AdamW praktis tanpa regularisasi).
@@ -46,7 +46,7 @@ PRESETS: dict[str, dict] = {
     "v5_960": dict(imgsz=960, batch=8, epochs=30, close_mosaic=0, name="v5_yolo26n_960"),
     # Baseline pembanding di resolusi lama.
     "v5_640": dict(imgsz=640, batch=16, epochs=30, close_mosaic=0, name="v5_yolo26n_640"),
-    # Teacher besar (offline, untuk pseudo-label 594 stream HLS) — TIDAK untuk browser.
+    # Teacher besar (offline, untuk pseudo-label 594 stream HLS) | TIDAK untuk browser.
     "teacher_1280": dict(
         model="yolo11l.pt", imgsz=1280, batch=4, epochs=120, freeze=0, lr0=0.002, name="teacher_yolo11l_1280"
     ),

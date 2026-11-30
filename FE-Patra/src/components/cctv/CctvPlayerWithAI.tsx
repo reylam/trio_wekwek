@@ -50,7 +50,7 @@ const DEFAULT_THRESHOLD_SEC = Number(
 const INFERENCE_CONF_THRESH = 0.2;
 /**
  * Ambang untuk MEMBUAT track baru (hysteresis). Model v8_gerobak (yolo26n 544x960, test mAP50 0.474):
- * sweet spot di conf 0.35 (Precision 66.7%, Recall 38.5%, F1 0.488) — menekan FP statis seperti
+ * sweet spot di conf 0.35 (Precision 66.7%, Recall 38.5%, F1 0.488),|menekan FP statis seperti
  * banner/rambu (yang tidak tersaring filter stasioner) sambil mempertahankan F1 mendekati puncak (0.500).
  */
 const TRACKER_BIRTH_CONF = 0.35;
@@ -173,7 +173,7 @@ export default function CctvPlayerWithAI({
     };
   }, []);
 
-  // 1. Setup Live HLS Direct Playback (tanpa mode simulasi — fallback non-CORS jika server membatasi canvas)
+  // 1. Setup Live HLS Direct Playback (tanpa mode simulasi;|fallback non-CORS jika server membatasi canvas)
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;

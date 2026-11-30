@@ -1,5 +1,5 @@
 """
-PATRA — Terapkan perbaikan label hasil audit visual (`curation/label_fixes_v5.json`).
+PATRA | Terapkan perbaikan label hasil audit visual (`curation/label_fixes_v5.json`).
 
 Tiga jenis perbaikan (lihat field `policy` di manifest):
   - delete     : hapus box duplikat/parsial/salah objek (dicocokkan per koordinat).

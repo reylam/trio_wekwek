@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildAutoRelocationAllocations,
   buildGoogleMapsRouteUrl,
   buildPaginationItems,
   computeDurationDisplay,
   computePklResponseSummary,
   computeReportCounts,
+  validateRelocationAllocationSelection,
 } from './reportHelpers.ts';
 
 test('computePklResponseSummary menghitung rincian respons pasca-edukasi dan menolak angka negatif/non-integer', () => {
@@ -142,4 +144,42 @@ test('buildPaginationItems menghasilkan daftar halaman ringkas untuk berbagai pa
   assert.deepEqual(buildPaginationItems(1, 7), [1, 2, 3, 'ellipsis', 6, 7]);
   assert.deepEqual(buildPaginationItems(4, 7), [1, 'ellipsis', 3, 4, 5, 'ellipsis', 7]);
   assert.deepEqual(buildPaginationItems(7, 7), [1, 2, 'ellipsis', 5, 6, 7]);
+});
+
+test('buildAutoRelocationAllocations memilih lokasi terdekat yang cukup dan otomatis split bila perlu', () => {
+  const sites = [
+    { id: 's1', effectiveAvailableCapacity: 0 },
+    { id: 's2', effectiveAvailableCapacity: 3 },
+    { id: 's3', effectiveAvailableCapacity: 10 },
+  ];
+
+  assert.deepEqual(buildAutoRelocationAllocations(0, sites), {});
+  assert.deepEqual(buildAutoRelocationAllocations(2, sites), { s2: 2 });
+  assert.deepEqual(buildAutoRelocationAllocations(5, sites), { s3: 5 });
+  assert.deepEqual(buildAutoRelocationAllocations(12, sites), { s2: 3, s3: 9 });
+});
+
+test('validateRelocationAllocationSelection memvalidasi batas kuota, over-allocation, dan pilihan wajib', () => {
+  const sites = [
+    { id: 's1', name: 'Lokbin A', availableCapacity: 4, effectiveAvailableCapacity: 3 },
+    { id: 's2', name: 'Lokbin B', availableCapacity: 6, effectiveAvailableCapacity: 6 },
+  ];
+
+  const valid = validateRelocationAllocationSelection(5, { s1: 2, s2: 3 }, sites);
+  assert.equal(valid.error, null);
+  assert.equal(valid.totalAllocated, 5);
+  assert.equal(valid.unaccommodated, 0);
+  assert.deepEqual(valid.allocations, [
+    { relocationSiteId: 's1', allocatedCount: 2 },
+    { relocationSiteId: 's2', allocatedCount: 3 },
+  ]);
+
+  const overNeed = validateRelocationAllocationSelection(3, { s1: 2, s2: 2 }, sites);
+  assert.ok(overNeed.error?.includes('melebihi jumlah PKL direlokasi'));
+
+  const overCap = validateRelocationAllocationSelection(6, { s1: 5 }, sites);
+  assert.ok(overCap.error?.includes('melebihi sisa kuota tersedia'));
+
+  const emptySel = validateRelocationAllocationSelection(2, {}, sites);
+  assert.ok(emptySel.error?.includes('Pilih minimal 1 Lokasi Binaan'));
 });

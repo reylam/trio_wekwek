@@ -528,13 +528,13 @@ test('GET /api/dinas/analytics computes KPIs, WIB 30d trend, 24 peak hours, top 
       {
         id: 'team-jkp-1',
         code: 'jkp-tim-1-tanah-abang',
-        name: 'Tim 1 Jakarta Pusat — Tanah Abang',
+        name: 'Tim 1 Jakarta Pusat | Tanah Abang',
         assignedDistricts: ['Tanah Abang', 'Menteng'],
       },
       {
         id: 'team-jkp-2',
         code: 'jkp-tim-2-gambir',
-        name: 'Tim 2 Jakarta Pusat — Gambir',
+        name: 'Tim 2 Jakarta Pusat | Gambir',
         assignedDistricts: ['Gambir', 'Sawah Besar'],
       },
     ],

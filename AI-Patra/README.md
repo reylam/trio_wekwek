@@ -1,21 +1,21 @@
-# AI-Patra — Pelatihan YOLO26n High-Angle, Export ONNX & Katalog CCTV Publik
+# AI-Patra | Pelatihan YOLO26n High-Angle, Export ONNX & Katalog CCTV Publik
 
-Folder ini menyimpan seluruh aset pelatihan AI dan skrip *offline pre-sync* katalog CCTV publik untuk **PATRA** (tanpa server AI Python — inferensi berjalan langsung di browser melalui `FE-Patra/src/services/yolo/`).
+Folder ini menyimpan seluruh aset pelatihan AI dan skrip *offline pre-sync* katalog CCTV publik untuk **PATRA** (tanpa server AI Python | inferensi berjalan langsung di browser melalui `FE-Patra/src/services/yolo/`).
 
 ## Struktur Folder
-- `dataset/` — Dataset *high-angle* CCTV 16:9 (`data.yaml`, `train/`, `valid/`, `test/`), split berbasis kamera (0% *leakage*).
-- `dataset_quarantine/` — Dibuat oleh `apply_label_fixes.py`: `needs_relabel/` (frame background yang ternyata berisi PKL tak berlabel, perlu dilabeli ulang manual) + `label_backup_v5/` (label asli untuk `--revert`).
-- `curation/label_fixes_v5.json` — Manifest audit visual label pertama (hapus box duplikat/parsial, tambah box objek statis yang hilang, karantina frame).
-- `curation/label_fixes_v6.json` — Aturan **opsi 1**: semua gerobak/lapak di trotoar dilabeli, buka maupun tertutup terpal. Kandidat train+valid dari prediksi out-of-fold yang diverifikasi visual; test direview buta. Diterapkan setelah v5. Gambar di `needs_relabel/` juga harus dilabeli dengan aturan ini.
-- `model/` — Bobot `best.pt`, hasil ekspor `best.onnx` + sidecar `best.json` (ukuran input), disalin ke `FE-Patra/public/models/`.
-- `cctv_catalog/` — Skrip `indonesia_sources.py` dan snapshot JSON cadangan `cctv_snapshot.json`.
-- `prepare_dataset.py` — Normalisasi label, split camera-grouped, audit integritas.
-- `apply_label_fixes.py` — Terapkan / batalkan manifest perbaikan label (default dry-run).
-- `kfold_camera.py` — K-fold berbasis kamera (`make`) + ringkasan mean ± sd (`report`).
-- `yolo.py` — Training v5 (preset `v5_960`, `v5_640`, `teacher_1280`).
-- `export_onnx.py` — Ekspor ONNX statis opset 12, mendukung input rect (`--imgsz 544 960`), batas 12 MB.
-- `verify_onnx.py` — Parity `.pt` vs `.onnx` (ukuran input auto dari ONNX).
-- `evaluate_models.py` — Evaluasi ONNX: sweep threshold, mAP, analisis ukuran/kamera/cahaya, visual error.
+- `dataset/` | Dataset *high-angle* CCTV 16:9 (`data.yaml`, `train/`, `valid/`, `test/`), split berbasis kamera (0% *leakage*).
+- `dataset_quarantine/` | Dibuat oleh `apply_label_fixes.py`: `needs_relabel/` (frame background yang ternyata berisi PKL tak berlabel, perlu dilabeli ulang manual) + `label_backup_v5/` (label asli untuk `--revert`).
+- `curation/label_fixes_v5.json` | Manifest audit visual label pertama (hapus box duplikat/parsial, tambah box objek statis yang hilang, karantina frame).
+- `curation/label_fixes_v6.json` | Aturan **opsi 1**: semua gerobak/lapak di trotoar dilabeli, buka maupun tertutup terpal. Kandidat train+valid dari prediksi out-of-fold yang diverifikasi visual; test direview buta. Diterapkan setelah v5. Gambar di `needs_relabel/` juga harus dilabeli dengan aturan ini.
+- `model/` | Bobot `best.pt`, hasil ekspor `best.onnx` + sidecar `best.json` (ukuran input), disalin ke `FE-Patra/public/models/`.
+- `cctv_catalog/` | Skrip `indonesia_sources.py` dan snapshot JSON cadangan `cctv_snapshot.json`.
+- `prepare_dataset.py` | Normalisasi label, split camera-grouped, audit integritas.
+- `apply_label_fixes.py` | Terapkan / batalkan manifest perbaikan label (default dry-run).
+- `kfold_camera.py` | K-fold berbasis kamera (`make`) + ringkasan mean ± sd (`report`).
+- `yolo.py` | Training v5 (preset `v5_960`, `v5_640`, `teacher_1280`).
+- `export_onnx.py` | Ekspor ONNX statis opset 12, mendukung input rect (`--imgsz 544 960`), batas 12 MB.
+- `verify_onnx.py` | Parity `.pt` vs `.onnx` (ukuran input auto dari ONNX).
+- `evaluate_models.py` | Evaluasi ONNX: sweep threshold, mAP, analisis ukuran/kamera/cahaya, visual error.
 
 ## Alur Eksekusi v5 (PowerShell, dari root repo)
 

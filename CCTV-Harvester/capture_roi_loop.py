@@ -1,5 +1,5 @@
 r"""
-Tahap 1 — Automation Screenshot CCTV + Crop ROI Setiap 5 Menit.
+Tahap 1 | Automation Screenshot CCTV + Crop ROI Setiap 5 Menit.
 
 Mengambil screenshot dari kamera CCTV di katalog secara berkala (default 300 detik / 5 menit),
 memisahkan CCTV bagus vs jelek (quality_filter.py), lalu menyimpan gambar hasil crop ROI

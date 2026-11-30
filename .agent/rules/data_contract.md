@@ -1,10 +1,10 @@
 > **Aturan Agen AI:** Dilarang menambah, mengganti nama, atau menghapus field, enum, dan endpoint di luar dokumen ini tanpa persetujuan eksplisit user. Jika fitur butuh perubahan kontrak, berhenti dan tanyakan dulu.
 
-# PHASE 3B (REVISED PHASE 5) — DATA CONTRACT & SINGLE SOURCE OF TRUTH (`PATRA`)
+# PHASE 3B (REVISED PHASE 5) | DATA CONTRACT & SINGLE SOURCE OF TRUTH (`PATRA`)
 
 > **Produk:** `PATRA (Pantauan Transparan Ruang Publik)`  
 > **Fungsi Dokumen:** _Single Source of Truth_ mutlak bagi Dev 1 (Fullstack), Dev 2 (AI & CCTV), Dev 3 (UI/UX & QA), dan AI Coding Agent untuk **Skema Prisma PostgreSQL**, **Kontrak REST API Express**, **Skema JSON Katalog CCTV Publik**, **Interface `<CctvPlayerWithAI />`**, dan **Sample Seed Data**.  
-> **Status Dokumen:** `Phase 5 Revised — Approved by User` (PatrolTeam Hard-Lock Kecamatan, Kapasitas + Sisa Efektif, & 4-Tier Relocation Waterfall; lihat [docs/system_flow_redesign.md](../../docs/system_flow_redesign.md))
+> **Status Dokumen:** `Phase 5 Revised | Approved by User` (PatrolTeam Hard-Lock Kecamatan, Kapasitas + Sisa Efektif, & 4-Tier Relocation Waterfall; lihat [docs/system_flow_redesign.md](../../docs/system_flow_redesign.md))
 
 ---
 
@@ -211,7 +211,7 @@ erDiagram
 Lokasi target: `BE-Patra/prisma/schema.prisma` (Prisma v7 + `@prisma/adapter-pg` dengan konfigurasi URL di `BE-Patra/prisma.config.ts`).
 
 ```prisma
-// PATRA — Prisma Schema (PostgreSQL / Supabase Pooler)
+// PATRA | Prisma Schema (PostgreSQL / Supabase Pooler)
 // URL koneksi dikelola via apps/api/prisma.config.ts (DATABASE_URL pooler :6543, DIRECT_URL :5432 untuk migrate)
 
 generator client {
@@ -300,7 +300,7 @@ model PatrolTeam {
   regionId          String
   region            Region            @relation(fields: [regionId], references: [id], onDelete: Restrict)
   code              String            @unique // mis. "jkp-tanah-abang"
-  name              String            // mis. "Tim Alpha — Kec. Tanah Abang"
+  name              String            // mis. "Tim Alpha | Kec. Tanah Abang"
   // Array string nama kecamatan sesuai CctvCamera.district, mis. ["Tanah Abang"]
   assignedDistricts Json
   isActive          Boolean           @default(true)
@@ -431,7 +431,7 @@ model ViolationReport {
   lat                         Float
   lng                         Float
 
-  // Data deteksi (Before) — menerapkan Peak Active Count saat Incident Merging
+  // Data deteksi (Before) | menerapkan Peak Active Count saat Incident Merging
   detectedCount               Int                          @default(1)
   maxConfidence               Float                        @default(0.0)
   beforeImageUrl              String
@@ -584,7 +584,7 @@ model AuditLog {
       "team": {
         "id": "team-jkp-ta",
         "code": "jkp-tanah-abang",
-        "name": "Tim Alpha — Kec. Tanah Abang",
+        "name": "Tim Alpha | Kec. Tanah Abang",
         "assignedDistricts": ["Tanah Abang"]
       },
       "region": {
@@ -662,7 +662,7 @@ model AuditLog {
 }
 ```
 
-#### C. Auto-Detect & Manual Capture — _Incident Merging_ + _4-Tier Waterfall_ (`POST /api/reports/auto-detect`)
+#### C. Auto-Detect & Manual Capture | _Incident Merging_ + _4-Tier Waterfall_ (`POST /api/reports/auto-detect`)
 
 Dikirim sebagai `multipart/form-data`:
 
@@ -679,7 +679,7 @@ Dikirim sebagai `multipart/form-data`:
 }
 ```
 
-- **Response Skenario 1 (`201 Created` — Incident Baru + Rekomendasi Relokasi Awal):**
+- **Response Skenario 1 (`201 Created` | Incident Baru + Rekomendasi Relokasi Awal):**
 
 ```json
 {
@@ -714,11 +714,11 @@ Dikirim sebagai `multipart/form-data`:
 }
 ```
 
-- **Response Skenario 2 (`200 OK` — Merged & Escalated karena `currentActiveViolators > activeReport.detectedCount`):**
+- **Response Skenario 2 (`200 OK` | Merged & Escalated karena `currentActiveViolators > activeReport.detectedCount`):**
   `"outcome": "MERGED_ESCALATED", "merged": true, "escalated": true` (re-evaluasi otomatis alokasi relokasi bila jumlah bertambah; URL snapshot lama tersimpan di `AuditLog.metadata.previousBeforeImageUrl`).
-- **Response Skenario 3 (`200 OK` — Merged No-Op karena `currentActiveViolators <= activeReport.detectedCount`):**
+- **Response Skenario 3 (`200 OK` | Merged No-Op karena `currentActiveViolators <= activeReport.detectedCount`):**
   `"outcome": "MERGED_NOOP", "merged": true, "escalated": false` (tidak mengunggah file ke Storage & tidak menulis `AuditLog`).
-- **Response Skenario 4 (`200 OK` — Dalam Masa _Cooldown_ Pasca Penindakan):**
+- **Response Skenario 4 (`200 OK` | Dalam Masa _Cooldown_ Pasca Penindakan):**
   `"outcome": "COOLDOWN_SUPPRESSED", "suppressedByCooldown": true, "cooldownRemainingSec": 21`.
 - **Error `403 Forbidden` (Kamera di Luar Kota atau Luar Kecamatan Tim):**
 
@@ -754,7 +754,7 @@ Dikirim sebagai `multipart/form-data`:
 }
 ```
 
-- **Response `200 OK`:** Mengembalikan laporan terbaru dengan `status: "PENDING_VALIDATION"`, `afterImageUrl`, `actionSubmittedAt`, `relocationAllocations`, dan entri `AuditLog` (`ACTION_SUBMITTED` atau `REVISION_SUBMITTED` dengan `actorName: "Regu Patroli Alpha (Tim Alpha — Kec. Tanah Abang)"`).
+- **Response `200 OK`:** Mengembalikan laporan terbaru dengan `status: "PENDING_VALIDATION"`, `afterImageUrl`, `actionSubmittedAt`, `relocationAllocations`, dan entri `AuditLog` (`ACTION_SUBMITTED` atau `REVISION_SUBMITTED` dengan `actorName: "Regu Patroli Alpha (Tim Alpha | Kec. Tanah Abang)"`).
 - **Error `409 Conflict`:** Jika status laporan saat ini bukan `NEED_ACTION` / `NEEDS_REVISION`:
 
 ```json
@@ -827,7 +827,7 @@ Dikirim sebagai `multipart/form-data`:
       {
         "teamId": "team-jkp-ta",
         "teamCode": "jkp-tanah-abang",
-        "teamName": "Tim Alpha — Kec. Tanah Abang",
+        "teamName": "Tim Alpha | Kec. Tanah Abang",
         "assignedDistricts": ["Tanah Abang"],
         "totalReports": 20,
         "needActionCount": 3,
@@ -932,7 +932,7 @@ Disesuaikan langsung dengan output `indonesia_sources.py`, ditambah field opsion
 2. **Pemanfaatan `needs_cors_proxy`:**
    - Kamera dengan `needs_cors_proxy: false` dan protokol `https://` diputar langsung di browser via `hls.js` menggunakan `playback_url || stream_url` tanpa membebani Vercel serverless.
    - Kamera dengan `needs_cors_proxy: true` atau `http://` di lingkungan HTTPS langsung menandai _prefer fallback_ (atau melewati percobaan cepat 5 detik lalu masuk Mode Simulasi lokal agar tidak memicu _mixed content_ / CORS error).
-3. **_Auto-Fallback_ 5 Detik:** Jika `hls.js` gagal mencapai event `MANIFEST_PARSED` / `video` gagal memutar dalam **5000 ms**, atau memicu `FATAL` error / `SecurityError` (_tainted canvas_), pemutar otomatis memuat `fallback_video_url` (default `/videos/demo-jakarta.mp4` atau `/videos/demo-semarang.mp4` berdasarkan kota) dengan `loop` aktif dan lencana status **"Live CCTV Offline — Mode Simulasi"**.
+3. **_Auto-Fallback_ 5 Detik:** Jika `hls.js` gagal mencapai event `MANIFEST_PARSED` / `video` gagal memutar dalam **5000 ms**, atau memicu `FATAL` error / `SecurityError` (_tainted canvas_), pemutar otomatis memuat `fallback_video_url` (default `/videos/demo-jakarta.mp4` atau `/videos/demo-semarang.mp4` berdasarkan kota) dengan `loop` aktif dan lencana status **"Live CCTV Offline | Mode Simulasi"**.
 4. **Poligon ROI Opsional (`roi_polygon`):** Array minimal 3 pasangan `[x, y]` ternormalisasi `0.0..1.0`. Bila `null`/kosong → otomatis _Full-Frame_ tanpa error.
 
 ---
@@ -1082,10 +1082,10 @@ Contoh data realistis yang akan diimplementasikan di `BE-Patra/prisma/seed.ts` (
 #### `PatrolTeam` Kota Pilot
 | `code` | `city` | `name` | `assignedDistricts` |
 | :--- | :--- | :--- | :--- |
-| `jkp-tanah-abang` | `Kota Jakarta Pusat` | `Tim Alpha — Kec. Tanah Abang` | `["Tanah Abang"]` |
-| `jkp-menteng-gambir` | `Kota Jakarta Pusat` | `Tim Bravo — Kec. Menteng & Gambir` | `["Menteng", "Gambir"]` |
-| `smg-tengah` | `Kota Semarang` | `Tim Tengah — Kec. Semarang Tengah` | `["Semarang Tengah"]` |
-| `smg-selatan-barat` | `Kota Semarang` | `Tim Selatan & Barat — Koridor Kota` | `["Semarang Selatan", "Semarang Barat", "Candisari", "Gajah Mungkur", "Banyumanik", "Semarang Utara", "Semarang Timur", "Pedurungan", "Ngaliyan", "Tugu"]` |
+| `jkp-tanah-abang` | `Kota Jakarta Pusat` | `Tim Alpha | Kec. Tanah Abang` | `["Tanah Abang"]` |
+| `jkp-menteng-gambir` | `Kota Jakarta Pusat` | `Tim Bravo | Kec. Menteng & Gambir` | `["Menteng", "Gambir"]` |
+| `smg-tengah` | `Kota Semarang` | `Tim Tengah | Kec. Semarang Tengah` | `["Semarang Tengah"]` |
+| `smg-selatan-barat` | `Kota Semarang` | `Tim Selatan & Barat | Koridor Kota` | `["Semarang Selatan", "Semarang Barat", "Candisari", "Gajah Mungkur", "Banyumanik", "Semarang Utara", "Semarang Timur", "Pedurungan", "Ngaliyan", "Tugu"]` |
 
 #### `User` Akun Demo
 | `demoKey`                   | `role`       | `city`               | `teamCode`            | `email`                            | `fullName`                            |
@@ -1101,17 +1101,17 @@ _(Password demo di-hash saat seeding menggunakan `bcryptjs`, tidak pernah dieksp
 
 ### 6.3 `CctvCamera` (Contoh Multi-Kota dari Katalog Publik)
 
-- **Kota Jakarta Pusat (JakCCTV — `Diskominfotik DKI Jakarta`):**
-  1. `jkt_035_JKP_POLRI_UOB_PLAZA_C01` — _JKP POLRI UOB PLAZA C01_ (`Tanah Abang`, `Pasar & Pusat Belanja`, `needs_cors_proxy: false`, `roiPolygon` trotoar depan plaza, `fallbackVideoUrl: "/videos/demo-jakarta.mp4"`).
-  2. `jkt_041_JKP_PASAR_TANAH_ABANG_C02` — _JKP PASAR TANAH ABANG BLOK A_ (`Tanah Abang`, `Pasar & Pusat Belanja`, `roiPolygon` bahu jalan, `fallbackVideoUrl: "/videos/demo-jakarta.mp4"`).
-  3. `jkt_052_JKP_STASIUN_GAMBIR_C01` — _JKP STASIUN GAMBIR SELATAN_ (`Gambir`, `Transportasi Publik`, `roiPolygon: null` untuk menguji _full-frame fallback_).
-- **Kota Semarang (PantauSemar — `Diskominfo Kota Semarang`):**
-  1. `smg_001_SIMPANG_LIMA_UTARA` — _SIMPANG LIMA SISI UTARA_ (`Semarang Tengah`, `Ruang Publik`, `needs_cors_proxy: false`, `roiPolygon` area pedestrian, `fallbackVideoUrl: "/videos/demo-semarang.mp4"`).
-  2. `smg_008_PASAR_JOHAR_TIMUR` — _KORIDOR PASAR JOHAR TIMUR_ (`Semarang Tengah`, `Pasar & Pusat Belanja`, `roiPolygon` trotoar pasar, `fallbackVideoUrl: "/videos/demo-semarang.mp4"`).
-  3. `smg_014_KOTA_LAMA_LETJEN_SUPRAPTO` — _KOTA LAMA JL. LETJEN SUPRAPTO_ (`Semarang Utara`, `Kawasan Wisata`, `roiPolygon: null`).
+- **Kota Jakarta Pusat (JakCCTV | `Diskominfotik DKI Jakarta`):**
+  1. `jkt_035_JKP_POLRI_UOB_PLAZA_C01` | _JKP POLRI UOB PLAZA C01_ (`Tanah Abang`, `Pasar & Pusat Belanja`, `needs_cors_proxy: false`, `roiPolygon` trotoar depan plaza, `fallbackVideoUrl: "/videos/demo-jakarta.mp4"`).
+  2. `jkt_041_JKP_PASAR_TANAH_ABANG_C02` | _JKP PASAR TANAH ABANG BLOK A_ (`Tanah Abang`, `Pasar & Pusat Belanja`, `roiPolygon` bahu jalan, `fallbackVideoUrl: "/videos/demo-jakarta.mp4"`).
+  3. `jkt_052_JKP_STASIUN_GAMBIR_C01` | _JKP STASIUN GAMBIR SELATAN_ (`Gambir`, `Transportasi Publik`, `roiPolygon: null` untuk menguji _full-frame fallback_).
+- **Kota Semarang (PantauSemar | `Diskominfo Kota Semarang`):**
+  1. `smg_001_SIMPANG_LIMA_UTARA` | _SIMPANG LIMA SISI UTARA_ (`Semarang Tengah`, `Ruang Publik`, `needs_cors_proxy: false`, `roiPolygon` area pedestrian, `fallbackVideoUrl: "/videos/demo-semarang.mp4"`).
+  2. `smg_008_PASAR_JOHAR_TIMUR` | _KORIDOR PASAR JOHAR TIMUR_ (`Semarang Tengah`, `Pasar & Pusat Belanja`, `roiPolygon` trotoar pasar, `fallbackVideoUrl: "/videos/demo-semarang.mp4"`).
+  3. `smg_014_KOTA_LAMA_LETJEN_SUPRAPTO` | _KOTA LAMA JL. LETJEN SUPRAPTO_ (`Semarang Utara`, `Kawasan Wisata`, `roiPolygon: null`).
      _(Pada saat implementasi, seluruh katalog aktual dari `cctv_snapshot.json` hasil `indonesia_sources.py` akan di-upsert otomatis oleh skrip seed/sync, termasuk pemetaan `district` untuk 8 kamera Semarang yang bernilai `null`.)_
 
-### 6.4 `RelocationSite` (3 Lokasi Binaan per Kota Pilot — Dengan Kapasitas Demo)
+### 6.4 `RelocationSite` (3 Lokasi Binaan per Kota Pilot | Dengan Kapasitas Demo)
 
 - **Kota Jakarta Pusat:**
   1. _Lokasi Binaan JP 37 Thamrin City_ (`-6.1944, 106.8195`, `maxCapacity: 25`, `occupiedCapacity: 25` [FULL untuk demo *fallback*], Kuliner/Minuman/Pakaian; Listrik, Air Bersih, Toilet, Area Teduh).

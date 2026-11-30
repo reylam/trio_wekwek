@@ -1,7 +1,7 @@
 // Modul terisolasi untuk evaluasi Poligon ROI ternormalisasi (0..1) & Centroid/IoU Tracker State Machine
 // Mengikuti .agent/rules/data_contract.md Section 5 & docs/requirement.md Section 4.3
 //
-// v5 — presisi live CCTV (tanpa mengubah kontrak TrackedObjectOverlay / TrackerLifecycleState):
+// v5 | presisi live CCTV (tanpa mengubah kontrak TrackedObjectOverlay / TrackerLifecycleState):
 // - Hysteresis confidence: track BARU hanya lahir dari deteksi >= birthConf (default 0.45);
 //   deteksi lemah (>= confThresh inferensi, mis. 0.25) hanya boleh MEMPERPANJANG track yang ada.
 // - Konfirmasi temporal: track baru tampil/dihitung setelah terdeteksi >= confirmHits dari

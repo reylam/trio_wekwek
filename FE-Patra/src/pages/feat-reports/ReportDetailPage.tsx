@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
@@ -11,9 +13,14 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Loader2,
+  MapPin,
+  Minus,
   Plus,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import { reportApi } from '@/services/api';
@@ -37,10 +44,12 @@ import {
   REPORT_STATUS_META,
 } from '@/lib/formatters';
 import {
+  buildAutoRelocationAllocations,
   buildGoogleMapsRouteUrl,
   computePklResponseSummary,
+  validateRelocationAllocationSelection,
 } from '@/lib/reportHelpers';
-import type { ViolationReportDetailDto } from '@/types';
+import type { NearestRelocationSiteDto, ViolationReportDetailDto } from '@/types';
 import { cn } from '@/lib/utils';
 
 type SubmissionView = 'form' | 'success' | 'error';
@@ -60,6 +69,10 @@ export default function ReportDetailPage() {
   const [relocatedPklCount, setRelocatedPklCount] = useState<string>('0');
   const [enforcedPklCount, setEnforcedPklCount] = useState<string>('0');
   const [educationNotes, setEducationNotes] = useState('');
+  const [siteAllocations, setSiteAllocations] = useState<Record<string, number>>({});
+  const [hasManualSiteSelection, setHasManualSiteSelection] = useState(false);
+  const [showAllLeftSites, setShowAllLeftSites] = useState(false);
+  const sitesRailRef = useRef<HTMLDivElement | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
 
@@ -80,22 +93,34 @@ export default function ReportDetailPage() {
 
   const report = reportQuery.data;
 
+  const candidateSites: NearestRelocationSiteDto[] = useMemo(() => {
+    if (!report) return [];
+    if (report.availableRelocationSites && report.availableRelocationSites.length > 0) {
+      return report.availableRelocationSites;
+    }
+    return report.nearestRelocationSites ?? [];
+  }, [report]);
+
   // Prefill form dari data laporan (hanya saat report.id berubah agar input tidak tertimpa)
   useEffect(() => {
     if (!report) return;
     const savedEdu = report.educatedPklCount ?? 0;
     const savedRel = report.relocatedPklCount ?? 0;
     const savedEnf = report.enforcedPklCount ?? 0;
+    let initialRel = 0;
+
     if (savedEdu + savedRel + savedEnf > 0) {
       setEducatedPklCount(String(savedEdu));
       setRelocatedPklCount(String(savedRel));
       setEnforcedPklCount(String(savedEnf));
+      initialRel = savedRel;
     } else {
       const baseTotal = Math.max(0, report.actualPklCount ?? report.detectedCount);
       if (report.actionType === 'RELOCATION_ASSISTANCE' || report.relocationRequested) {
         setEducatedPklCount('0');
         setRelocatedPklCount(String(baseTotal));
         setEnforcedPklCount('0');
+        initialRel = baseTotal;
       } else if (report.actionType === 'ADMINISTRATIVE_ACTION') {
         setEducatedPklCount('0');
         setRelocatedPklCount('0');
@@ -106,6 +131,30 @@ export default function ReportDetailPage() {
         setEnforcedPklCount('0');
       }
     }
+
+    const allSites =
+      report.availableRelocationSites && report.availableRelocationSites.length > 0
+        ? report.availableRelocationSites
+        : report.nearestRelocationSites;
+
+    if (initialRel > 0) {
+      if (report.relocationAllocations.length > 0) {
+        const prefilled: Record<string, number> = {};
+        for (const alloc of report.relocationAllocations) {
+          prefilled[alloc.relocationSiteId] = alloc.allocatedCount;
+        }
+        setSiteAllocations(prefilled);
+        setHasManualSiteSelection(report.relocationAllocations.some((a) => !a.isRecommended));
+      } else {
+        setSiteAllocations(buildAutoRelocationAllocations(initialRel, allSites));
+        setHasManualSiteSelection(false);
+      }
+    } else {
+      setSiteAllocations({});
+      setHasManualSiteSelection(false);
+    }
+
+    setShowAllLeftSites(false);
     if (report.educationNotes) setEducationNotes(report.educationNotes);
   }, [report?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -127,6 +176,103 @@ export default function ReportDetailPage() {
     enforced: parseCountField(enforcedPklCount),
   });
 
+  // Sinkronkan rekomendasi otomatis lokasi binaan saat jumlah PKL direlokasi berubah
+  useEffect(() => {
+    if (responseSummary.relocated <= 0) {
+      setSiteAllocations({});
+      setHasManualSiteSelection(false);
+      return;
+    }
+    if (!hasManualSiteSelection) {
+      setSiteAllocations(
+        buildAutoRelocationAllocations(responseSummary.relocated, candidateSites),
+      );
+      return;
+    }
+    setSiteAllocations((prev) => {
+      const currentTotal = Object.values(prev).reduce((sum, n) => sum + (n || 0), 0);
+      if (currentTotal <= responseSummary.relocated) return prev;
+      return buildAutoRelocationAllocations(responseSummary.relocated, candidateSites);
+    });
+  }, [responseSummary.relocated, candidateSites, hasManualSiteSelection]);
+
+  const relocationValidation = useMemo(
+    () =>
+      validateRelocationAllocationSelection(
+        responseSummary.relocated,
+        siteAllocations,
+        candidateSites,
+      ),
+    [responseSummary.relocated, siteAllocations, candidateSites],
+  );
+
+  const handleQuickSelectSite = (site: NearestRelocationSiteDto) => {
+    const maxSlot = Math.max(0, site.availableCapacity);
+    if (maxSlot <= 0) return;
+
+    setFormError(null);
+    setHasManualSiteSelection(true);
+
+    let targetRel = responseSummary.relocated;
+    if (targetRel <= 0) {
+      const fallbackTotal = Math.max(
+        1,
+        responseSummary.totalActual > 0
+          ? responseSummary.totalActual
+          : (report?.detectedCount ?? 1),
+      );
+      if (responseSummary.educated > 0 && responseSummary.enforced === 0) {
+        setEducatedPklCount('0');
+        setRelocatedPklCount(String(fallbackTotal));
+        targetRel = fallbackTotal;
+      } else {
+        setRelocatedPklCount('1');
+        targetRel = 1;
+      }
+    }
+
+    const primaryTake = Math.min(targetRel, maxSlot);
+    const next: Record<string, number> = { [site.id]: primaryTake };
+    let remaining = targetRel - primaryTake;
+
+    if (remaining > 0) {
+      for (const other of candidateSites) {
+        if (other.id === site.id || remaining <= 0) continue;
+        const otherCap = Math.max(0, other.effectiveAvailableCapacity);
+        if (otherCap <= 0) continue;
+        const take = Math.min(remaining, otherCap);
+        next[other.id] = take;
+        remaining -= take;
+      }
+    }
+
+    setSiteAllocations(next);
+  };
+
+  const handleAdjustSiteSlot = (site: NearestRelocationSiteDto, rawNext: number) => {
+    setFormError(null);
+    setHasManualSiteSelection(true);
+    const maxSlot = Math.max(0, Math.min(site.availableCapacity, responseSummary.relocated));
+    const clamped = Math.max(0, Math.min(maxSlot, Math.trunc(rawNext || 0)));
+    setSiteAllocations((prev) => {
+      const next = { ...prev };
+      if (clamped <= 0) {
+        delete next[site.id];
+      } else {
+        next[site.id] = clamped;
+      }
+      return next;
+    });
+  };
+
+  const handleResetRecommendedSites = () => {
+    setFormError(null);
+    setHasManualSiteSelection(false);
+    setSiteAllocations(
+      buildAutoRelocationAllocations(responseSummary.relocated, candidateSites),
+    );
+  };
+
   const submitMutation = useMutation({
     mutationFn: async () => {
       if (!reportId || !afterFile) {
@@ -134,6 +280,9 @@ export default function ReportDetailPage() {
       }
       if (responseSummary.hasInvalidInput) {
         throw new Error('Jumlah PKL pada tiap respons harus berupa bilangan bulat 0 atau lebih.');
+      }
+      if (responseSummary.relocated > 0 && relocationValidation.error) {
+        throw new Error(relocationValidation.error);
       }
       return reportApi.submitAction(
         reportId,
@@ -145,6 +294,9 @@ export default function ReportDetailPage() {
           actualPklCount: responseSummary.totalActual,
           educationNotes: educationNotes.trim(),
           relocationRequested: responseSummary.relocationRequested,
+          ...(responseSummary.relocated > 0 && relocationValidation.allocations.length > 0
+            ? { allocations: relocationValidation.allocations }
+            : {}),
         },
         afterFile,
       );
@@ -153,6 +305,8 @@ export default function ReportDetailPage() {
       queryClient.setQueryData(['reports', 'detail', scopeKey, reportId], updated);
       void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: ['cctv'] });
+      void queryClient.invalidateQueries({ queryKey: ['dinas'] });
+      void queryClient.invalidateQueries({ queryKey: ['relocation-sites'] });
       setFormError(null);
       setLastErrorMessage(null);
       setLastSubmittedReport(updated);
@@ -220,6 +374,10 @@ export default function ReportDetailPage() {
     }
     if (responseSummary.hasInvalidInput) {
       setFormError('Jumlah PKL pada setiap kategori respons harus berupa bilangan bulat ≥ 0.');
+      return;
+    }
+    if (responseSummary.relocated > 0 && relocationValidation.error) {
+      setFormError(relocationValidation.error);
       return;
     }
     if (educationNotes.trim().length < 5) {
@@ -294,9 +452,25 @@ export default function ReportDetailPage() {
                   Koordinasi Lokasi Binaan
                 </dt>
                 <dd className="font-semibold text-primary sm:col-span-7">
-                  {lastSubmittedReport.relocationRequested
-                    ? `Otomatis diteruskan ke Sudin PPKUKM (${lastSubmittedReport.relocatedPklCount ?? 0} slot)`
-                    : 'Tidak perlu alokasi lapak (0 relokasi)'}
+                  {lastSubmittedReport.relocationRequested ? (
+                    <div>
+                      <div>
+                        Otomatis diteruskan ke Sudin PPKUKM (
+                        {lastSubmittedReport.relocatedPklCount ?? 0} slot)
+                      </div>
+                      {lastSubmittedReport.relocationAllocations.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-[11px] font-medium text-slate-600">
+                          {lastSubmittedReport.relocationAllocations.map((alloc) => (
+                            <li key={alloc.id}>
+                              • {alloc.relocationSiteName} ({alloc.allocatedCount} PKL)
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ) : (
+                    'Tidak perlu alokasi lapak (0 relokasi)'
+                  )}
                 </dd>
 
                 <dt className="text-slate-400 sm:col-span-5">Evidence</dt>
@@ -462,10 +636,10 @@ export default function ReportDetailPage() {
   const statusMeta = REPORT_STATUS_META[report.status];
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-white lg:min-h-screen">
-      <div className="grid min-h-[calc(100vh-3.5rem)] grid-cols-1 lg:min-h-screen lg:grid-cols-12">
-        {/* LEFT PANEL (#EEF4FC — Before Evidence, Details, Audit Log, Relocation Sites) */}
-        <section className="flex flex-col justify-between gap-5 bg-[#EEF4FC] p-4 sm:p-6 lg:col-span-6 lg:rounded-r-3xl lg:shadow-[6px_0_24px_-12px_rgba(4,63,165,0.16)]">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-white lg:h-screen lg:overflow-hidden">
+      <div className="grid min-h-[calc(100vh-3.5rem)] grid-cols-1 lg:h-full lg:grid-cols-12">
+        {/* LEFT PANEL (#EEF4FC: Before Evidence, Details, Audit Log, Relocation Sites - Tetap Diam di Desktop) */}
+        <section className="flex flex-col justify-between gap-5 bg-[#EEF4FC] p-4 sm:p-6 lg:col-span-6 lg:h-full lg:overflow-y-auto lg:rounded-r-3xl lg:shadow-[6px_0_24px_-12px_rgba(4,63,165,0.16)] lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
           <div className="space-y-4">
             {/* Top Bar */}
             <div className="flex flex-wrap items-center gap-3">
@@ -629,63 +803,82 @@ export default function ReportDetailPage() {
 
               {report.unaccommodatedPklCount > 0 && (
                 <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-700">
-                  {report.unaccommodatedPklCount} PKL belum tertampung — koordinasikan
+                  {report.unaccommodatedPklCount} PKL belum tertampung,|koordinasikan
                   dengan Sudin UMKM.
                 </p>
               )}
 
-              <p className="mt-2 text-xs font-bold underline underline-offset-2 text-primary">
-                Nearest Designated Sites:
-              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold underline underline-offset-2 text-primary">
+                  Nearest Designated Sites ({candidateSites.length}):
+                </p>
+                {candidateSites.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllLeftSites((prev) => !prev)}
+                    className="text-[10.5px] font-semibold text-primary underline underline-offset-2 hover:text-secondary"
+                  >
+                    {showAllLeftSites
+                      ? 'Ringkas (3 terdekat)'
+                      : `Lihat semua (${candidateSites.length})`}
+                  </button>
+                )}
+              </div>
 
-              {report.nearestRelocationSites.length === 0 ? (
+              {candidateSites.length === 0 ? (
                 <p className="mt-1.5 text-[11px] text-primary/80">
                   Belum ada data Lokasi Binaan terdaftar di kota ini.
                 </p>
               ) : (
                 <div className="mt-1.5 space-y-2 text-[11px] text-primary">
-                  {report.nearestRelocationSites.map((site, index) => {
-                    const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
-                    const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
-                    return (
-                      <div key={site.id}>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="font-bold">Site {index + 1}:</span>
-                          <span className="font-medium">{site.name}</span>
-                          <span className="font-mono font-bold">
-                            • ±{site.distanceLabel}
-                          </span>
-                          <span
-                            className={cn(
-                              'rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold',
-                              capMeta.badgeClass,
-                            )}
-                          >
-                            {capMeta.label}
-                          </span>
-                          {siteRoute && (
-                            <a
-                              href={siteRoute}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[10px] font-semibold underline underline-offset-2 hover:text-secondary"
+                  {(showAllLeftSites ? candidateSites : candidateSites.slice(0, 3)).map(
+                    (site, index) => {
+                      const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
+                      const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
+                      return (
+                        <div key={site.id}>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="font-bold">Site {index + 1}:</span>
+                            <span className="font-medium">{site.name}</span>
+                            <span className="font-mono font-bold">
+                              • ±{site.distanceLabel}
+                            </span>
+                            <span
+                              className={cn(
+                                'rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold',
+                                capMeta.badgeClass,
+                              )}
                             >
-                              Open Route
-                            </a>
+                              {capMeta.label}
+                            </span>
+                            {siteRoute && (
+                              <a
+                                href={siteRoute}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] font-semibold underline underline-offset-2 hover:text-secondary"
+                              >
+                                Open Route
+                              </a>
+                            )}
+                          </div>
+                          <p className="font-mono text-[10px] text-primary/85">
+                            Slot: {site.occupiedCapacity}/{site.maxCapacity} terisi
+                            {site.pendingCapacity > 0
+                              ? ` • Pending ${site.pendingCapacity}`
+                              : ''}{' '}
+                            • Sisa efektif {site.effectiveAvailableCapacity} slot
+                          </p>
+                          <p className="text-[10px] text-primary/75">{site.address}</p>
+                          {site.facilities.length > 0 && (
+                            <p className="text-[10px] text-primary/75">
+                              Fasilitas: {site.facilities.join(', ')}
+                            </p>
                           )}
                         </div>
-                        <p className="font-mono text-[10px] text-primary/85">
-                          Slot: {site.occupiedCapacity}/{site.maxCapacity} terisi • Sisa
-                          efektif {site.effectiveAvailableCapacity} slot
-                        </p>
-                        {site.facilities.length > 0 && (
-                          <p className="text-[10px] text-primary/75">
-                            Fasilitas: {site.facilities.join(', ')}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
+                      );
+                    },
+                  )}
                 </div>
               )}
 
@@ -704,8 +897,8 @@ export default function ReportDetailPage() {
           </div>
         </section>
 
-        {/* RIGHT PANEL (Putih — Form Follow-Up / Revise Form / Read-Only View Details) */}
-        <section className="flex flex-col bg-white lg:col-span-6">
+        {/* RIGHT PANEL (Putih: Form Follow-Up / Revise Form / Read-Only View Details - Scroll Kanan Warna Biru) */}
+        <section className="patra-blue-scroll flex flex-col bg-white lg:col-span-6 lg:h-full lg:overflow-y-auto">
           {/* Revision Banner Penuh di Atas Kanan (Sesuai Revised Form.png) */}
           {isRevisionMode && (
             <div className="flex items-start gap-3 bg-[#C80000] px-5 py-3.5 text-white">
@@ -718,9 +911,9 @@ export default function ReportDetailPage() {
             </div>
           )}
 
-          <div className="flex flex-1 flex-col justify-start p-5 sm:p-8 lg:p-10">
+          <div className="flex flex-1 flex-col justify-start p-4 sm:p-6 lg:px-8 lg:py-6">
             {canSubmitAction ? (
-              <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl space-y-5">
+              <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl space-y-4">
                 {formError && (
                   <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
                     {formError}
@@ -736,7 +929,7 @@ export default function ReportDetailPage() {
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={(e) => void handleDrop(e)}
                   className={cn(
-                    'flex min-h-[175px] cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-primary bg-[#E3EEFB] px-5 py-6 text-center transition',
+                    'flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-primary bg-[#E3EEFB] px-5 py-4 text-center transition',
                     isDragging && 'bg-[#DCE8F8] ring-2 ring-primary/30',
                   )}
                 >
@@ -908,6 +1101,323 @@ export default function ReportDetailPage() {
                   </div>
                 </div>
 
+                {/* Daftar Lokasi Binaan Terdekat (Horizontal Rail - Tanpa Scroll Vertikal) */}
+                <div className="rounded-2xl border border-primary/20 bg-[#F4F8FE] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <h3 className="text-xs font-extrabold text-primary sm:text-sm">
+                        Lokasi Binaan Terdekat
+                      </h3>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-primary/80 shadow-sm">
+                        {candidateSites.length} lokasi
+                      </span>
+                      {responseSummary.relocated > 0 && (
+                        <span
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums',
+                            relocationValidation.totalAllocated === responseSummary.relocated
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : 'border-amber-200 bg-amber-50 text-amber-800',
+                          )}
+                        >
+                          {relocationValidation.totalAllocated}/{responseSummary.relocated} PKL
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {responseSummary.relocated > 0 && hasManualSiteSelection && (
+                        <button
+                          type="button"
+                          onClick={handleResetRecommendedSites}
+                          className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-white px-2 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-[#E9F1FD]"
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                      {candidateSites.length > 2 && (
+                        <div className="hidden items-center gap-1 sm:flex">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sitesRailRef.current?.scrollBy({
+                                left: -260,
+                                behavior: 'smooth',
+                              })
+                            }
+                            aria-label="Geser daftar lokasi ke kiri"
+                            className="flex h-6 w-6 items-center justify-center rounded-full border border-primary/20 bg-white text-primary transition hover:bg-primary hover:text-white"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sitesRailRef.current?.scrollBy({
+                                left: 260,
+                                behavior: 'smooth',
+                              })
+                            }
+                            aria-label="Geser daftar lokasi ke kanan"
+                            className="flex h-6 w-6 items-center justify-center rounded-full border border-primary/20 bg-white text-primary transition hover:bg-primary hover:text-white"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {candidateSites.length === 0 ? (
+                    <p className="mt-2 rounded-xl border border-dashed border-primary/25 bg-white/80 px-3 py-2.5 text-center text-[11px] text-slate-500">
+                      Belum ada Lokasi Binaan aktif terdaftar di kota ini.
+                    </p>
+                  ) : (
+                    <div
+                      ref={sitesRailRef}
+                      className="patra-blue-scroll mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1.5"
+                    >
+                      {candidateSites.map((site, index) => {
+                        const allocated = siteAllocations[site.id] ?? 0;
+                        const isSelected = allocated > 0;
+                        const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
+                        const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
+                        const isFull = site.availableCapacity <= 0;
+                        const effectiveBarPct = Math.min(
+                          100,
+                          Math.round(
+                            ((site.occupiedCapacity + site.pendingCapacity) /
+                              Math.max(1, site.maxCapacity)) *
+                              100,
+                          ),
+                        );
+
+                        return (
+                          <div
+                            key={site.id}
+                            className={cn(
+                              'flex w-[228px] shrink-0 snap-start flex-col justify-between rounded-xl border bg-white p-2.5 transition sm:w-[244px]',
+                              isSelected
+                                ? 'border-primary bg-[#EDF4FF]/80 ring-1 ring-primary/35'
+                                : 'border-slate-200/90 hover:border-primary/40',
+                              isFull && !isSelected && 'opacity-75',
+                            )}
+                          >
+                            <div>
+                              {/* Baris atas: Rank, Jarak, Status */}
+                              <div className="flex items-center justify-between gap-1">
+                                <div className="flex items-center gap-1">
+                                  <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-primary">
+                                    #{index + 1}
+                                    {index === 0 ? ' Terdekat' : ''}
+                                  </span>
+                                  <span className="font-mono text-[10px] font-bold text-primary/85">
+                                    ±{site.distanceLabel}
+                                  </span>
+                                </div>
+                                <span
+                                  className={cn(
+                                    'shrink-0 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold leading-none',
+                                    capMeta.badgeClass,
+                                  )}
+                                >
+                                  {capMeta.label}
+                                </span>
+                              </div>
+
+                              {/* Nama & Alamat ringkas */}
+                              <p
+                                title={site.name}
+                                className="mt-1.5 truncate text-xs font-extrabold text-slate-900"
+                              >
+                                {site.name}
+                              </p>
+                              <p
+                                title={site.address}
+                                className="mt-0.5 truncate text-[10px] text-slate-500"
+                              >
+                                {site.address}
+                              </p>
+
+                              {/* Sisa Kuota & Progress Bar */}
+                              <div className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5">
+                                <div className="flex items-center justify-between gap-1 font-mono text-[10px]">
+                                  <span className="font-bold">
+                                    Sisa{' '}
+                                    <span
+                                      className={
+                                        site.effectiveAvailableCapacity <= 0
+                                          ? 'text-red-700'
+                                          : site.capacityStatus === 'NEAR_FULL'
+                                            ? 'text-amber-700'
+                                            : 'text-emerald-700'
+                                      }
+                                    >
+                                      {site.effectiveAvailableCapacity} slot
+                                    </span>
+                                  </span>
+                                  <span className="text-slate-500">
+                                    {site.occupiedCapacity}/{site.maxCapacity}
+                                    {site.pendingCapacity > 0
+                                      ? ` (+${site.pendingCapacity})`
+                                      : ''}
+                                  </span>
+                                </div>
+                                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-200">
+                                  <div
+                                    className={cn(
+                                      'h-full rounded-full transition-all',
+                                      site.effectiveAvailableCapacity <= 0
+                                        ? 'bg-red-500'
+                                        : site.capacityStatus === 'NEAR_FULL'
+                                          ? 'bg-amber-500'
+                                          : 'bg-emerald-500',
+                                    )}
+                                    style={{ width: `${effectiveBarPct}%` }}
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Kategori & Fasilitas 1 baris ringkas */}
+                              {(site.tradeCategories.length > 0 ||
+                                site.facilities.length > 0) && (
+                                <p
+                                  title={[
+                                    site.tradeCategories.length > 0
+                                      ? `Kategori: ${site.tradeCategories.join(', ')}`
+                                      : '',
+                                    site.facilities.length > 0
+                                      ? `Fasilitas: ${site.facilities.join(', ')}`
+                                      : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' | ')}
+                                  className="mt-1.5 truncate text-[10px] text-slate-500"
+                                >
+                                  {site.tradeCategories.slice(0, 2).join(', ')}
+                                  {site.tradeCategories.length > 0 &&
+                                  site.facilities.length > 0
+                                    ? ' • '
+                                    : ''}
+                                  {site.facilities.slice(0, 2).join(', ')}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Footer Kartu: Rute & Tombol Aksi / Stepper */}
+                            <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2">
+                              {siteRoute ? (
+                                <a
+                                  href={siteRoute}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary underline underline-offset-2 hover:text-secondary"
+                                >
+                                  <span>Rute</span>
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              ) : (
+                                <span />
+                              )}
+
+                              {isFull ? (
+                                <span className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                  Penuh
+                                </span>
+                              ) : responseSummary.relocated > 0 ? (
+                                allocated === 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickSelectSite(site)}
+                                    className="rounded-md border border-primary/35 bg-white px-2.5 py-1 text-[10px] font-bold text-primary transition hover:bg-primary hover:text-white"
+                                  >
+                                    Pilih
+                                  </button>
+                                ) : (
+                                  <div className="inline-flex items-center gap-0.5 rounded-md border border-primary/40 bg-white p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleAdjustSiteSlot(site, allocated - 1)
+                                      }
+                                      aria-label={`Kurangi slot ${site.name}`}
+                                      className="flex h-5 w-5 items-center justify-center rounded text-primary transition hover:bg-[#E9F1FD]"
+                                    >
+                                      <Minus className="h-3 w-3" />
+                                    </button>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={Math.min(
+                                        site.availableCapacity,
+                                        responseSummary.relocated,
+                                      )}
+                                      value={allocated}
+                                      onChange={(e) =>
+                                        handleAdjustSiteSlot(
+                                          site,
+                                          Number.parseInt(e.target.value, 10) || 0,
+                                        )
+                                      }
+                                      aria-label={`Jumlah PKL untuk ${site.name}`}
+                                      className="w-8 bg-transparent text-center font-mono text-[11px] font-bold text-primary focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        allocated >=
+                                          Math.min(
+                                            site.availableCapacity,
+                                            responseSummary.relocated,
+                                          ) ||
+                                        relocationValidation.totalAllocated >=
+                                          responseSummary.relocated
+                                      }
+                                      onClick={() =>
+                                        handleAdjustSiteSlot(site, allocated + 1)
+                                      }
+                                      aria-label={`Tambah slot ${site.name}`}
+                                      className="flex h-5 w-5 items-center justify-center rounded text-primary transition hover:bg-[#E9F1FD] disabled:opacity-40"
+                                    >
+                                      <Plus className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                )
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickSelectSite(site)}
+                                  className="rounded-md border border-primary/35 bg-white px-2.5 py-1 text-[10px] font-bold text-primary transition hover:bg-primary hover:text-white"
+                                >
+                                  Arahkan
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {responseSummary.relocated > 0 && relocationValidation.error && (
+                    <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-red-700">
+                      {relocationValidation.error}
+                    </p>
+                  )}
+
+                  {responseSummary.relocated > 0 &&
+                    !relocationValidation.error &&
+                    relocationValidation.unaccommodated > 0 && (
+                      <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-800">
+                        {relocationValidation.unaccommodated} PKL belum teralokasi. Geser
+                        ke samping untuk pilih lokasi lain atau lanjutkan koordinasi
+                        Sudin UMKM.
+                      </p>
+                    )}
+                </div>
+
                 {/* Field Education Notes + Total Aktual & Info Relokasi Otomatis */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
                   <div className="flex flex-col sm:col-span-7">
@@ -919,11 +1429,11 @@ export default function ReportDetailPage() {
                     </label>
                     <textarea
                       id="educationNotes"
-                      rows={5}
+                      rows={4}
                       value={educationNotes}
                       onChange={(e) => setEducationNotes(e.target.value)}
                       placeholder="Catat hasil pendekatan persuasif, alasan PKL pindah mandiri/relokasi/menolak..."
-                      className="mt-2 min-h-[124px] w-full flex-1 rounded-2xl border border-primary/50 bg-white px-4 py-3 text-xs leading-relaxed text-primary placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+                      className="mt-2 min-h-[100px] w-full flex-1 rounded-2xl border border-primary/50 bg-white px-4 py-2.5 text-xs leading-relaxed text-primary placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
                     />
                   </div>
 
@@ -955,13 +1465,29 @@ export default function ReportDetailPage() {
                       )}
                     >
                       {responseSummary.relocationRequested ? (
-                        <p className="font-medium">
-                          <span className="font-bold">Otomatis diteruskan</span> ke Sudin PPKUKM untuk alokasi{' '}
-                          <span className="font-bold">
-                            {responseSummary.relocated} slot Lokasi Binaan
-                          </span>
-                          .
-                        </p>
+                        <div className="space-y-1 font-medium">
+                          <p>
+                            <span className="font-bold">Diteruskan ke Sudin UMKM</span>{' '}
+                            untuk alokasi{' '}
+                            <span className="font-bold">
+                              {responseSummary.relocated} slot Lokasi Binaan
+                            </span>
+                            .
+                          </p>
+                          {relocationValidation.allocations.length > 0 && (
+                            <p className="text-[10.5px] text-primary/85">
+                              Tujuan:{' '}
+                              {relocationValidation.allocations
+                                .map((a) => {
+                                  const s = candidateSites.find(
+                                    (item) => item.id === a.relocationSiteId,
+                                  );
+                                  return `${s?.name ?? a.relocationSiteId} (${a.allocatedCount})`;
+                                })
+                                .join(', ')}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <p className="font-medium">
                           0 PKL direlokasi (tidak memakai slot Lokasi Binaan). Kasus tetap dikirim ke Sudin untuk verifikasi.
@@ -1088,12 +1614,16 @@ export default function ReportDetailPage() {
 
                 {(report.relocationSiteName || report.relocationAllocations.length > 0) && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
-                    {report.relocationSiteName && (
+                    {report.relocationSiteName ? (
                       <p className="font-semibold">
                         Arahan Relokasi Ditetapkan: {report.relocationSiteName}
                       </p>
+                    ) : (
+                      <p className="font-semibold">
+                        Usulan Lokasi Binaan (Menunggu Validasi Sudin):
+                      </p>
                     )}
-                    {report.relocationAllocations.length > 1 && (
+                    {report.relocationAllocations.length > 0 && (
                       <ul className="mt-1 space-y-0.5 text-[11px]">
                         {report.relocationAllocations.map((alloc) => (
                           <li key={alloc.id}>

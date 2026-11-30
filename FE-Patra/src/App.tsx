@@ -140,7 +140,7 @@ export default function App() {
                       }
                     />
 
-                    {/* Portal Satpol PP (Region-Locked — Hanya 3 Menu Inti) */}
+                    {/* Portal Satpol PP (Region-Locked,|Hanya 3 Menu Inti) */}
                     <Route
                       path="/satpol"
                       element={
@@ -167,7 +167,7 @@ export default function App() {
                       }
                     />
 
-                    {/* Portal Dinas UMKM (Region-Locked — Hanya 3 Menu Inti) */}
+                    {/* Portal Dinas UMKM (Region-Locked,|Hanya 3 Menu Inti) */}
                     <Route
                       path="/dinas"
                       element={

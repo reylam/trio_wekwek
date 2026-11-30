@@ -29,7 +29,7 @@ Tugasmu pada setiap gambar CCTV:
 2. Deteksi HANYA objek gerobak PKL yang tampak jelas di trotoar/bahu jalan/area publik menggunakan TEPAT 1 kelas berikut:
    - "Gerobak": gerobak dorong / gerobak jualan PKL (bakso, mie ayam, gorengan, kopi, dll) dengan bentuk fisik gerobak yang jelas (rangka, etalase/kotak jualan, roda, atau atap gerobak).
    ATURAN TERTUTUP: gerobak yang ditinggal di trotoar atau bahu jalan TETAP dilabeli walaupun sedang TUTUP,
-   tidak ada pedagang, atau ditutup/dibungkus terpal — selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
+   tidak ada pedagang, atau ditutup/dibungkus terpal | selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
    Bounding box mencakup seluruh badan gerobak beserta atap/kanopinya.
 3. JANGAN memberi label pada: emperan/lapak meja/lesehan tanpa gerobak, payung atau terpal/tenda yang berdiri sendiri tanpa gerobak, tumpukan
    barang tertutup terpal yang bentuknya tidak jelas, Panggul, segala jenis sepeda motor, mobil, truk, angkot, bajaj,

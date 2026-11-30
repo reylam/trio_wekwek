@@ -1,4 +1,4 @@
-// Berita Acara Penertiban & Arahan Relokasi PKL — PDFKit streaming, TEPAT 1 halaman A4 (document.md §3.4).
+// Berita Acara Penertiban & Arahan Relokasi PKL | PDFKit streaming, TEPAT 1 halaman A4 (document.md §3.4).
 // Prinsip anti-meluber: semua teks digambar di koordinat absolut DENGAN `height` + `ellipsis`,
 // sehingga LineWrapper PDFKit tidak pernah memanggil continueOnNewPage().
 import fs from 'node:fs';
@@ -59,7 +59,7 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
 };
 
 // ---------------------------------------------------------------------------
-// Util waktu WIB (Asia/Jakarta = UTC+7 tetap, tanpa DST) — NFR-007
+// Util waktu WIB (Asia/Jakarta = UTC+7 tetap, tanpa DST) | NFR-007
 // ---------------------------------------------------------------------------
 const pad2 = (n: number) => String(n).padStart(2, '0');
 

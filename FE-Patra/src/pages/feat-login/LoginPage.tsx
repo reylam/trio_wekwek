@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   Building2,
   ChevronDown,
   Eye,
@@ -161,15 +162,33 @@ export default function LoginPage() {
 
           {/* Mobile Hero Header + Centered Logo + Stacked Headline + Officer (Log In (Satpol PP) - Mobile.png) */}
           <div className="relative z-20 flex flex-col md:hidden">
-            <div className="flex justify-end">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                to="/"
+                aria-label="Kembali ke Portal Publik PATRA"
+                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" />
+                <span>Portal Publik</span>
+              </Link>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
                 Bahasa Indonesia (WIB)
                 <ChevronDown className="h-3.5 w-3.5" />
               </span>
             </div>
 
             <div className="mt-1.5 flex flex-col items-center">
-              <PatraMark inverted className="h-12 w-12 drop-shadow-sm" />
+              <Link
+                to="/"
+                aria-label="Kembali ke Portal Publik PATRA"
+                title="Kembali ke Portal Publik PATRA"
+                className="group inline-flex rounded-xl transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <PatraMark
+                  inverted
+                  className="h-12 w-12 drop-shadow-sm transition duration-150 group-hover:scale-105 group-hover:opacity-90"
+                />
+              </Link>
             </div>
 
             <div className="mt-3">
@@ -194,9 +213,19 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Desktop Header Brand (hanya logogram putih sesuai mockup Log In) */}
+          {/* Desktop Header Brand (logogram putih dapat diklik kembali ke Portal Publik) */}
           <div className="relative z-20 hidden pt-3 md:flex md:pl-4">
-            <PatraMark inverted className="h-14 w-14 drop-shadow-sm lg:h-16 lg:w-16" />
+            <Link
+              to="/"
+              aria-label="Kembali ke Portal Publik PATRA"
+              title="Kembali ke Portal Publik PATRA"
+              className="group inline-flex items-center rounded-xl transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <PatraMark
+                inverted
+                className="h-14 w-14 drop-shadow-sm transition duration-150 group-hover:scale-105 group-hover:opacity-90 lg:h-16 lg:w-16"
+              />
+            </Link>
           </div>
 
           {/* Desktop Officer (Polisi Login.png) overlap mulus di atas kurva putih */}
@@ -214,7 +243,15 @@ export default function LoginPage() {
         {/* Right Form Panel */}
         <div className="relative z-20 flex flex-col justify-between bg-white px-5 pb-6 pt-5 sm:px-8 sm:py-6 md:col-span-7 md:pl-10 lg:pl-12">
           {/* Top utility row (Desktop only; on mobile rendered inside blue hero) */}
-          <div className="hidden items-center justify-end gap-3 text-xs font-medium text-secondary md:flex">
+          <div className="hidden items-center justify-between gap-3 text-xs font-medium text-secondary md:flex">
+            <Link
+              to="/"
+              aria-label="Kembali ke Portal Publik PATRA"
+              className="group inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1 text-[11px] font-medium text-primary/80 transition hover:bg-[#E4EEFC] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" />
+              <span>Portal Publik</span>
+            </Link>
             <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-3 py-1 text-[11px] text-primary/80">
               Bahasa Indonesia (WIB)
               <ChevronDown className="h-3.5 w-3.5" />

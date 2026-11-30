@@ -1,5 +1,5 @@
 """
-PATRA — Camera-grouped K-Fold untuk evaluasi yang tidak bising.
+PATRA | Camera-grouped K-Fold untuk evaluasi yang tidak bising.
 
 Kenapa: split `valid` hanya ~67 box / 20 kamera -> mAP@50 berayun ±0.05 antar epoch, sehingga
 selisih antar eksperimen < ~0.06 tidak bisa dibedakan dari noise. K-fold berbasis kamera
@@ -82,7 +82,7 @@ def make_folds(k: int, seed: int, splits: tuple[str, ...]) -> int:
         (d / "val.txt").write_text("\n".join(p.resolve().as_posix() for p in fold_imgs[i]) + "\n", encoding="utf-8")
         (d / "data.yaml").write_text(
             "\n".join([
-                f"# Camera-grouped fold {i}/{k} (seed={seed}) — dibuat oleh kfold_camera.py",
+                f"# Camera-grouped fold {i}/{k} (seed={seed}) | dibuat oleh kfold_camera.py",
                 f"train: {(d / 'train.txt').resolve().as_posix()}",
                 f"val: {(d / 'val.txt').resolve().as_posix()}",
                 f"test: {test_dir}",
@@ -113,7 +113,7 @@ def make_full(splits: tuple[str, ...]) -> int:
 
     Dipakai SETELAH konfigurasi dipilih lewat k-fold (jumlah epoch tetap, tanpa early stopping),
     sehingga semua kamera non-test ikut melatih model. `val` diisi split valid hanya agar
-    Ultralytics bisa jalan — angkanya optimistis karena kamera valid ikut di-train.
+    Ultralytics bisa jalan | angkanya optimistis karena kamera valid ikut di-train.
     Angka yang dilaporkan = mean k-fold + evaluasi test sekali.
     """
     imgs = [
