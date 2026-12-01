@@ -24,7 +24,7 @@ export async function healthdb(_req: Request, res: Response) {
 
   try {
     const prisma = getPrisma();
-    const [regionCount, cameraCount, reportCount] = await prisma.$transaction([
+    const [regionCount, cameraCount, reportCount] = await Promise.all([
       prisma.region.count(),
       prisma.cctvCamera.count(),
       prisma.violationReport.count(),

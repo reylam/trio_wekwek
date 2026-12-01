@@ -4,6 +4,7 @@ import {
   buildPublicAuditStages,
   containsPublicPhotoLeak,
   normalizeCityParam,
+  partitionCitySuggestions,
   toLeafletPolygonLatLngs,
 } from './publicHelpers.ts';
 
@@ -124,4 +125,59 @@ test('containsPublicPhotoLeak mendeteksi kebocoran URL foto pada struktur bersar
     nested: [{ afterImageUrl: 'https://supabase.co/after.jpg' }],
   };
   assert.equal(containsPublicPhotoLeak(leakyAfter), true);
+});
+
+test('partitionCitySuggestions memprioritaskan saran yang cocok sambil tetap menyertakan sisa daftar kota', () => {
+  const cities = [
+    {
+      id: '1',
+      code: 'padang',
+      city: 'Kota Padang',
+      province: 'Sumatera Barat',
+      centerLat: -0.947,
+      centerLng: 100.417,
+      defaultZoom: 13,
+    },
+    {
+      id: '2',
+      code: 'semarang',
+      city: 'Kota Semarang',
+      province: 'Jawa Tengah',
+      centerLat: -6.984,
+      centerLng: 110.409,
+      defaultZoom: 13,
+    },
+    {
+      id: '3',
+      code: 'bandung',
+      city: 'Kota Bandung',
+      province: 'Jawa Barat',
+      centerLat: -6.917,
+      centerLng: 107.619,
+      defaultZoom: 13,
+    },
+  ];
+
+  const empty = partitionCitySuggestions(cities, '   ');
+  assert.equal(empty.hasQuery, false);
+  assert.equal(empty.suggestions.length, 0);
+  assert.equal(empty.others.length, 3);
+
+  const byCity = partitionCitySuggestions(cities, 'padang');
+  assert.equal(byCity.hasQuery, true);
+  assert.deepEqual(
+    byCity.suggestions.map((c) => c.city),
+    ['Kota Padang'],
+  );
+  assert.equal(byCity.others.length, 2);
+
+  const byProvince = partitionCitySuggestions(cities, 'jawa');
+  assert.deepEqual(
+    byProvince.suggestions.map((c) => c.city),
+    ['Kota Bandung', 'Kota Semarang'],
+  );
+  assert.deepEqual(
+    byProvince.others.map((c) => c.city),
+    ['Kota Padang'],
+  );
 });

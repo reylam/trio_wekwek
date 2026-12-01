@@ -150,7 +150,7 @@ export const RelocationSiteRepository = {
 
   async countReferencingReports(id: string): Promise<number> {
     const prisma = getPrisma();
-    const [reportRefs, allocationRefs] = await prisma.$transaction([
+    const [reportRefs, allocationRefs] = await Promise.all([
       prisma.violationReport.count({
         where: {
           OR: [{ relocationSiteId: id }, { recommendedRelocationSiteId: id }],

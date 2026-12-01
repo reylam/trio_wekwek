@@ -492,7 +492,7 @@ export const ReportRepository = {
     excludeReportId?: string,
   ): Promise<ActiveRelocationSiteRecord[]> {
     const prisma = getPrisma();
-    const [rows, pendingRows] = await prisma.$transaction([
+    const [rows, pendingRows] = await Promise.all([
       prisma.relocationSite.findMany({
         where: { regionId, isActive: true },
         select: {
@@ -671,7 +671,7 @@ export const ReportRepository = {
     };
 
     const skip = (query.page - 1) * query.pageSize;
-    const [rows, totalItems] = await prisma.$transaction([
+    const [rows, totalItems] = await Promise.all([
       prisma.violationReport.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

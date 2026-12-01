@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronDown, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import publicFooterCharactersUrl from '@/assets/images/Public Footer.png';
 import publicFooterSceneryUrl from '@/assets/images/Public Footer 2.png';
 import publicHeaderBgUrl from '@/assets/images/Public Header.png';
+import CitySearchCombobox from '@/components/public/CitySearchCombobox';
 import { SatpolRadioOfficerSvg } from '@/components/reports/SatpolIllustrations';
 import { formatKpiSla } from '@/lib/dinasHelpers';
 import { publicApi } from '@/services/publicApi';
@@ -109,27 +110,27 @@ export default function PublicHomePage() {
   return (
     <div className="bg-white">
       {/* HERO BANNER (Public Header.png + Blue Overlay + Officer + Cloud Wave) */}
-      <section className="relative overflow-hidden bg-[#043FA5]">
-        <img
-          src={publicHeaderBgUrl}
-          alt=""
+      <section className="relative z-30 overflow-x-clip bg-[#043FA5]">
+        {/* Lapisan background terklip agar dropdown kota bebas menjulur ke bawah tanpa terpotong */}
+        <div
           aria-hidden="true"
-          decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <img
+            src={publicHeaderBgUrl}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className="h-full w-full select-none object-cover object-center"
+          />
 
-        {/* Lapisan gradien biru PATRA agar tipografi putih terbaca kontras */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#043FA5]/90 via-[#0C4AB2]/75 to-[#1559C4]/40"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#043FA5]/35 via-transparent to-[#043FA5]/40"
-        />
+          {/* Lapisan gradien biru PATRA agar tipografi putih terbaca kontras */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#043FA5]/90 via-[#0C4AB2]/75 to-[#1559C4]/40" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#043FA5]/35 via-transparent to-[#043FA5]/40" />
+        </div>
 
         <div className="relative mx-auto max-w-7xl px-4 pt-9 pb-28 sm:px-6 sm:pt-12 sm:pb-32 md:pt-14 md:pb-32 lg:px-10 lg:pb-36">
-          <div className="relative z-20 max-w-xl md:max-w-[58%] lg:max-w-[54%]">
+          <div className="relative z-30 max-w-xl md:max-w-[58%] lg:max-w-[54%]">
             <h1 className="text-[26px] font-extrabold leading-[1.13] tracking-[-0.02em] text-white drop-shadow-sm sm:text-[36px] lg:text-[42px] xl:text-[46px]">
               Mewujudkan Indonesia
               <br />
@@ -147,36 +148,24 @@ export default function PublicHomePage() {
               privasi warga.
             </p>
 
-            {/* City / Province Filter Dropdown */}
+            {/* City / Province Searchable Combobox Dropdown (selalu membuka ke bawah) */}
             <div
               data-tour="public-city-filter"
-              className="relative mt-8 w-[55%] max-w-[215px] sm:w-[270px] sm:max-w-none md:w-[290px]"
+              className="relative mt-8 w-[68%] min-w-[220px] max-w-[270px] sm:w-[320px] sm:max-w-none md:w-[350px]"
             >
-              <label htmlFor="public-city-select" className="sr-only">
-                Pilih Provinsi dan Kabupaten atau Kota
-              </label>
-              <select
-                id="public-city-select"
+              <CitySearchCombobox
+                cities={cities}
                 value={selectedCity}
-                onChange={(e) => setSelectedCity(e.target.value)}
-                className="w-full appearance-none rounded-lg bg-white py-2.5 pl-3.5 pr-9 text-xs font-medium text-slate-600 shadow-lg outline-none ring-1 ring-white/40 transition focus:ring-2 focus:ring-white sm:py-3"
-              >
-                <option value="all">Pilih Provinsi &amp; Kabupaten/Kota</option>
-                {cities.map((c) => (
-                  <option key={c.id} value={c.city}>
-                    {c.city}, {c.province}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-                aria-hidden="true"
+                onChange={setSelectedCity}
+                isLoading={citiesQuery.isLoading}
+                placeholder="Pilih atau ketik Provinsi & Kota..."
+                allLabel="Semua Provinsi & Kabupaten/Kota"
               />
             </div>
           </div>
 
           {/* Ilustrasi Petugas Satpol PP di Kanan Hero (Tuck di belakang awan bawah) */}
-          <SatpolRadioOfficerSvg className="absolute bottom-3 right-0 z-10 h-[168px] w-[135px] sm:bottom-1 sm:right-4 sm:h-[290px] sm:w-[235px] md:bottom-0 md:right-4 md:h-[365px] md:w-[295px] lg:right-8 lg:h-[420px] lg:w-[335px] xl:right-10 xl:h-[450px] xl:w-[360px]" />
+          <SatpolRadioOfficerSvg className="pointer-events-none absolute bottom-3 right-0 z-10 h-[168px] w-[135px] sm:bottom-1 sm:right-4 sm:h-[290px] sm:w-[235px] md:bottom-0 md:right-4 md:h-[365px] md:w-[295px] lg:right-8 lg:h-[420px] lg:w-[335px] xl:right-10 xl:h-[450px] xl:w-[360px]" />
         </div>
 
         {/* Pembatas Awan Putih Halus di Bawah Hero */}

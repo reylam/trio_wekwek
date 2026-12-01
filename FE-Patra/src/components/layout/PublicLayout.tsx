@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, LogIn, Menu, X } from 'lucide-react';
-import { PatraMark } from '@/components/ui/PatraLogo';
+import { PatraMark, PatraWordmark } from '@/components/ui/PatraLogo';
 import { useWalkthrough } from '@/components/walkthrough/WalkthroughContext';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
 import { useAuth } from '@/context/AuthContext';
@@ -22,7 +22,7 @@ export default function PublicLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isHomePage = location.pathname === '/';
-  const isFullBleedPage = isHomePage || location.pathname === '/zona-hijau';
+  const isMapPage = location.pathname === '/zona-hijau';
 
   // Tutup menu mobile dan atur posisi gulir saat pindah halaman publik
   useEffect(() => {
@@ -264,38 +264,47 @@ export default function PublicLayout() {
       </div>
 
       {/* Shared Footer */}
-      {isFullBleedPage ? (
-        <footer className="bg-[#666666] px-4 py-2.5 text-center text-[10px] font-medium text-white/95 sm:text-xs">
-          © 2026 PATRA - Pantauan Transparan Ruang Publik. Tata Kelola Terbuka &amp; Berkeadilan Sosial.
+      {isMapPage ? (
+        <footer className="border-t border-white/15 bg-gradient-to-r from-[#001A4D] via-[#002870] to-[#043FA5] px-4 py-4 text-center text-xs font-medium text-blue-50/95 sm:text-sm">
+          © 2026 PATRA | Pantauan Transparan Ruang Publik. Tata Kelola Terbuka &amp; Berkeadilan Sosial.
         </footer>
       ) : (
-        <footer className="mt-10 bg-white">
-          <div className="border-t border-slate-200">
-            <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-10">
-              <div className="flex items-center gap-2.5">
-                <PatraMark className="h-6 w-6" />
-                <span className="font-bold text-primary">PATRA</span>
-                <span className="text-slate-400">·</span>
-                <span>Pantauan Transparan Ruang Publik</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-5 font-medium">
-                <Link to="/" className="hover:text-primary">
-                  Beranda
-                </Link>
-                <Link to="/zona-hijau" className="hover:text-primary">
-                  Peta Transparansi
-                </Link>
-                <Link to="/panduan-pkl" className="hover:text-primary">
-                  Panduan PKL
-                </Link>
-                <Link to="/tentang" className="hover:text-primary">
-                  Tentang &amp; Privasi
-                </Link>
-              </div>
+        <footer
+          className={cn(
+            'border-t border-[#1D56B8]/40 bg-gradient-to-br from-[#001A4D] via-[#002870] to-[#043FA5] text-white',
+            !isHomePage && 'mt-12',
+          )}
+        >
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center sm:px-6 sm:py-10 lg:px-10">
+            <div className="max-w-md space-y-2.5">
+              <PatraWordmark variant="white" />
+              <p className="text-xs leading-relaxed text-blue-100/85 sm:text-sm">
+                Menjembatani ketertiban ruang publik dan pemberdayaan ekonomi
+                mikro secara transparan, terukur, dan menghormati privasi warga.
+              </p>
             </div>
+
+            <nav
+              aria-label="Navigasi Footer Portal Publik"
+              className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-semibold text-blue-100 sm:text-sm"
+            >
+              <Link to="/" className="transition hover:text-white">
+                Beranda
+              </Link>
+              <Link to="/zona-hijau" className="transition hover:text-white">
+                Peta Transparansi
+              </Link>
+              <Link to="/panduan-pkl" className="transition hover:text-white">
+                Panduan PKL
+              </Link>
+              <Link to="/tentang" className="transition hover:text-white">
+                Tentang &amp; Privasi
+              </Link>
+            </nav>
           </div>
-          <div className="bg-[#666666] px-4 py-2.5 text-center text-[10px] font-medium text-white/95 sm:text-xs">
-            © 2026 PATRA - Pantauan Transparan Ruang Publik. Tata Kelola Terbuka &amp; Berkeadilan Sosial.
+
+          <div className="border-t border-white/15 bg-[#00143D]/55 px-4 py-4 text-center text-xs font-medium text-blue-100/90 sm:text-[13px]">
+            © 2026 PATRA | Pantauan Transparan Ruang Publik. Tata Kelola Terbuka &amp; Berkeadilan Sosial.
           </div>
         </footer>
       )}

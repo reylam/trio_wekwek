@@ -50,7 +50,7 @@ function toStringArray(value: unknown): string[] {
 export const DinasRepository = {
   /**
    * Mengambil seluruh laporan, lokasi binaan, tim patroli & alokasi pending untuk 1 region
-   * menggunakan batch array $transaction([...]) (aman untuk PgBouncer pooler, tanpa pin CCTV).
+   * secara paralel via Promise.all (menghindari timeout P2028 pada PgBouncer pooler, tanpa pin CCTV).
    */
   async getAnalyticsInputsByRegion(regionId: string): Promise<{
     reports: DinasAnalyticsReportRow[];
@@ -58,7 +58,7 @@ export const DinasRepository = {
     patrolTeams: PatrolTeamDto[];
   }> {
     const prisma = getPrisma();
-    const [reportRows, siteRows, teamRows, pendingRows] = await prisma.$transaction([
+    const [reportRows, siteRows, teamRows, pendingRows] = await Promise.all([
       prisma.violationReport.findMany({
         where: { regionId },
         select: {

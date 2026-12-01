@@ -1,4 +1,4 @@
-import type { GeoLngLat, PublicAuditFeedItemDto } from '@/types';
+import type { GeoLngLat, PublicAuditFeedItemDto, PublicCityItem } from '@/types';
 
 /**
  * Menormalkan parameter kota untuk query /api/public/*.
@@ -130,4 +130,65 @@ export function containsPublicPhotoLeak(payload: unknown): boolean {
     }
   }
   return false;
+}
+
+export interface PartitionedCityList {
+  hasQuery: boolean;
+  suggestions: PublicCityItem[];
+  others: PublicCityItem[];
+}
+
+/**
+ * Memisahkan daftar wilayah menjadi saran pencarian yang relevan di bagian atas
+ * sambil tetap mempertahankan sisa daftar wilayah agar pengguna tetap bisa menjelajah semua kota.
+ */
+export function partitionCitySuggestions(
+  cities: PublicCityItem[],
+  rawQuery: string,
+): PartitionedCityList {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) {
+    return {
+      hasQuery: false,
+      suggestions: [],
+      others: cities,
+    };
+  }
+
+  const scored: Array<{ item: PublicCityItem; rank: number }> = [];
+  const others: PublicCityItem[] = [];
+
+  for (const item of cities) {
+    const cityLower = item.city.toLowerCase();
+    const provLower = item.province.toLowerCase();
+    const codeLower = item.code.toLowerCase();
+    const combinedLower = `${cityLower}, ${provLower}`;
+
+    let rank = -1;
+    if (cityLower.startsWith(q)) {
+      rank = 0;
+    } else if (cityLower.includes(q)) {
+      rank = 1;
+    } else if (provLower.startsWith(q)) {
+      rank = 2;
+    } else if (provLower.includes(q) || codeLower.includes(q) || combinedLower.includes(q)) {
+      rank = 3;
+    }
+
+    if (rank >= 0) {
+      scored.push({ item, rank });
+    } else {
+      others.push(item);
+    }
+  }
+
+  scored.sort(
+    (a, b) => a.rank - b.rank || a.item.city.localeCompare(b.item.city),
+  );
+
+  return {
+    hasQuery: true,
+    suggestions: scored.map((entry) => entry.item),
+    others,
+  };
 }

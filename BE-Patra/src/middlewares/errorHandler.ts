@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
+import { isTransientDbError } from '../config/prisma.js';
 import type { ApiErrorDetail } from '../interface/index.js';
 
 export class AppError extends Error {
@@ -124,6 +125,19 @@ export default function errorHandler(
     return res.status(413).json({
       ok: false,
       error: { code: 'PAYLOAD_TOO_LARGE', message: 'Ukuran body request terlalu besar.' },
+    });
+  }
+
+  if (isTransientDbError(err)) {
+    const code = typeof rawErr?.code === 'string' ? rawErr.code : 'DATABASE_UNAVAILABLE';
+    console.warn('[BE-Patra transient DB error]', req.method, req.originalUrl, code);
+    return res.status(503).json({
+      ok: false,
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message:
+          'Koneksi ke server database sedang sibuk atau terputus sementara. Silakan muat ulang beberapa saat lagi.',
+      },
     });
   }
 
