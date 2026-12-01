@@ -351,7 +351,7 @@ export default function LoginPage() {
             </form>
 
             {/* LOCKED DECISION FEAT-PUB-02: Panel Akses Demo 1-Klik */}
-            <div className="mt-5 rounded-xl border border-accent/55 bg-canvas/80 p-3">
+            <div className="mt-4 rounded-xl border border-accent/55 bg-canvas/80 p-2.5 sm:p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -425,7 +425,7 @@ export default function LoginPage() {
                     <div
                       role="listbox"
                       aria-label="Daftar kota publik PATRA"
-                      className="mt-1 max-h-36 w-full overflow-y-auto overscroll-contain rounded-lg border border-accent/60 bg-white py-1 shadow-md"
+                      className="patra-blue-scroll absolute inset-x-0 bottom-full z-50 mb-1.5 max-h-48 w-full overflow-y-auto overscroll-contain rounded-xl border border-accent/80 bg-white py-1 shadow-[0_-12px_32px_-8px_rgba(4,63,165,0.28)]"
                     >
                       {EXTRA_PUBLIC_CITY_ACCOUNTS.map((item) => {
                         const isItemLoading = activeDemoKey === item.demoKey;
