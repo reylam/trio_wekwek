@@ -135,7 +135,7 @@ export const PublicRepository = {
     const prisma = getPrisma();
     const regionFilter = regionId ? { regionId } : {};
 
-    const [zonesRaw, hotspotsRaw, sitesRaw, pendingRows] = await prisma.$transaction([
+    const [zonesRaw, hotspotsRaw, sitesRaw, pendingRows] = await Promise.all([
       prisma.restrictedZone.findMany({
         where: { ...regionFilter, isActive: true },
         orderBy: { createdAt: 'desc' },

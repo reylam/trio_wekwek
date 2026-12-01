@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { ReportStatus } from '../interface/index.js';
+import { isTransientDbError } from '../config/prisma.js';
 import errorHandler from '../middlewares/errorHandler.js';
 import type {
   PublicAuditFeedRecord,
@@ -337,4 +338,38 @@ test('Public portal edge & failure cases: empty city, unknown city (404), and in
       assert.equal(((await res.json()) as any).error.code, 'VALIDATION_ERROR');
     }
   });
+});
+
+test('isTransientDbError recognizes Prisma/pg pooler timeout errors and errorHandler maps them to 503', async () => {
+  assert.equal(isTransientDbError({ code: 'ETIMEDOUT', message: 'timeout' }), true);
+  assert.equal(isTransientDbError({ code: 'P1001', message: "Can't reach database server" }), true);
+  assert.equal(isTransientDbError({ code: 'P2028', message: 'Unable to start a transaction in the given time' }), true);
+  assert.equal(isTransientDbError({ code: 'P2002', message: 'Unique constraint failed' }), false);
+
+  const failingRepo: PublicRepositoryPort = {
+    ...createMockPublicRepo(),
+    async findAllRegions() {
+      const err = new Error("Can't reach database server") as Error & { code?: string };
+      err.code = 'P1001';
+      throw err;
+    },
+  };
+  const service = createPublicService({ repo: failingRepo });
+  const app = express();
+  app.use('/api/public', createPublicRouter({ controller: createPublicController(service) }));
+  app.use(errorHandler);
+
+  const server = app.listen(0);
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/public/cities`);
+    assert.equal(res.status, 503);
+    const body = (await res.json()) as any;
+    assert.equal(body.ok, false);
+    assert.equal(body.error.code, 'DATABASE_UNAVAILABLE');
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => (err ? reject(err) : resolve()));
+    });
+  }
 });

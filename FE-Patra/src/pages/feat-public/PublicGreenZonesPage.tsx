@@ -474,7 +474,7 @@ export default function PublicGreenZonesPage() {
   };
 
   return (
-    <div className="relative h-[calc(100vh-4rem-36px)] min-h-[540px] w-full overflow-hidden bg-slate-100">
+    <div className="relative h-[calc(100vh-4rem-56px)] min-h-[540px] w-full overflow-hidden bg-slate-100">
       {/* Peta Full-Bleed */}
       <div ref={mapContainerRef} className="z-0 h-full w-full" />
 
