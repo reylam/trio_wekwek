@@ -29,6 +29,9 @@ const PublicPklGuidePage = lazyWithRetry(
 const PublicAboutPage = lazyWithRetry(
   () => import('@/pages/feat-public/PublicAboutPage'),
 );
+const PublicTimelinePage = lazyWithRetry(
+  () => import('@/pages/feat-public/PublicTimelinePage'),
+);
 const LoginPage = lazyWithRetry(() => import('@/pages/feat-login/LoginPage'));
 
 const SatpolLayout = lazyWithRetry(() => import('@/components/layout/SatpolLayout'));
@@ -128,6 +131,7 @@ export default function App() {
                       <Route path="/" element={<PublicHomePage />} />
                       <Route path="/zona-hijau" element={<PublicGreenZonesPage />} />
                       <Route path="/panduan-pkl" element={<PublicPklGuidePage />} />
+                      <Route path="/timeline" element={<PublicTimelinePage />} />
                       <Route path="/tentang" element={<PublicAboutPage />} />
                     </Route>
 

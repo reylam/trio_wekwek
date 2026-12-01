@@ -192,3 +192,78 @@ export function partitionCitySuggestions(
     others,
   };
 }
+
+const wibClockFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * Memformat ISO timestamp menjadi jam WIB ringkas (mis. "08:19 WIB") untuk tabel Timeline publik.
+ */
+export function formatWibClockTime(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '-';
+  const hhmm = wibClockFormatter.format(date).replace('.', ':');
+  return `${hhmm} WIB`;
+}
+
+export type TimelineCellTone = 'primary' | 'amber' | 'danger';
+
+export interface PublicTimelineRowView {
+  location: string;
+  detectedTime: string;
+  satpol: { text: string; tone: TimelineCellTone };
+  dinas: { text: string; tone: TimelineCellTone };
+}
+
+/**
+ * Memetakan PublicAuditFeedItemDto ke 4 kolom tabel Public Timeline secara valid dan konsisten dengan ReportStatus.
+ */
+export function resolvePublicTimelineRow(
+  item: PublicAuditFeedItemDto,
+): PublicTimelineRowView {
+  const location = item.address?.trim() || item.city?.trim() || '-';
+  const detectedTime = formatWibClockTime(item.detectedAt);
+
+  let satpol: PublicTimelineRowView['satpol'];
+  let dinas: PublicTimelineRowView['dinas'];
+
+  switch (item.status) {
+    case 'NEED_ACTION':
+      satpol = { text: 'Belum Ditindak', tone: 'danger' };
+      dinas = { text: 'Belum Tervalidasi', tone: 'danger' };
+      break;
+    case 'NEEDS_REVISION':
+      satpol = { text: 'Sedang Dalam Penindakan', tone: 'amber' };
+      dinas = { text: 'Belum Tervalidasi', tone: 'danger' };
+      break;
+    case 'PENDING_VALIDATION': {
+      const actionTime = formatWibClockTime(item.actionSubmittedAt);
+      satpol = {
+        text: actionTime === '-' ? 'Sudah Ditindak' : actionTime,
+        tone: 'primary',
+      };
+      dinas = { text: 'Sedang Dalam Pengecekan', tone: 'amber' };
+      break;
+    }
+    case 'VALIDATED': {
+      const actionTime = formatWibClockTime(item.actionSubmittedAt);
+      const validTime = formatWibClockTime(item.validatedAt);
+      satpol = {
+        text: actionTime === '-' ? 'Sudah Ditindak' : actionTime,
+        tone: 'primary',
+      };
+      dinas = {
+        text: validTime === '-' ? 'Tervalidasi' : validTime,
+        tone: 'primary',
+      };
+      break;
+    }
+  }
+
+  return { location, detectedTime, satpol, dinas };
+}

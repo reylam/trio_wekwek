@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowRight, LogIn, Menu, X } from 'lucide-react';
 import { PatraMark, PatraWordmark } from '@/components/ui/PatraLogo';
 import { useWalkthrough } from '@/components/walkthrough/WalkthroughContext';
@@ -8,21 +8,22 @@ import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 
 const PUBLIC_NAV_ITEMS = [
-  { to: '/', label: 'Beranda', end: true, kind: 'route' as const },
-  { to: '/zona-hijau', label: 'Peta Transparansi', end: false, kind: 'route' as const },
-  { to: '/panduan-pkl', label: 'Panduan PKL', end: false, kind: 'route' as const },
-  { to: '/#alur-penataan', label: 'Timeline', end: false, kind: 'hash' as const },
-];
+  { to: '/', label: 'Beranda', end: true },
+  { to: '/zona-hijau', label: 'Peta Transparansi', end: false },
+  { to: '/panduan-pkl', label: 'Panduan PKL', end: false },
+  { to: '/timeline', label: 'Timeline', end: false },
+] as const;
 
 export default function PublicLayout() {
   const { user } = useAuth();
   const { isOpen: isTourOpen } = useWalkthrough();
   const location = useLocation();
-  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isHomePage = location.pathname === '/';
   const isMapPage = location.pathname === '/zona-hijau';
+  const isTimelinePage = location.pathname === '/timeline';
+  const isCompactFooter = isMapPage || isTimelinePage;
 
   // Tutup menu mobile dan atur posisi gulir saat pindah halaman publik
   useEffect(() => {
@@ -39,18 +40,6 @@ export default function PublicLayout() {
 
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname, location.hash, isTourOpen]);
-
-  const handleTimelineClick = () => {
-    setMobileOpen(false);
-    if (location.pathname === '/') {
-      const target = document.getElementById('alur-penataan');
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-    }
-    navigate('/#alur-penataan');
-  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
@@ -88,77 +77,33 @@ export default function PublicLayout() {
               aria-label="Navigasi Portal Publik"
               className="hidden h-16 items-stretch gap-6 md:flex lg:gap-8"
             >
-              {PUBLIC_NAV_ITEMS.map((item) => {
-                if (item.kind === 'hash') {
-                  const isTimelineActive =
-                    location.pathname === '/' && location.hash === '#alur-penataan';
-                  return (
-                    <button
-                      key={item.to}
-                      type="button"
-                      onClick={handleTimelineClick}
-                      className={cn(
-                        'relative inline-flex items-center px-1 text-[13px] font-semibold transition-colors',
-                        isTimelineActive
-                          ? 'text-primary'
-                          : 'text-slate-400 hover:text-primary',
-                      )}
-                    >
+              {PUBLIC_NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'relative inline-flex items-center px-1 text-[13px] font-semibold transition-colors',
+                      isActive
+                        ? 'text-primary'
+                        : 'text-slate-400 hover:text-primary',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
                       <span>{item.label}</span>
-                      {isTimelineActive && (
+                      {isActive && (
                         <span
                           className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-primary"
                           aria-hidden="true"
                         />
                       )}
-                    </button>
-                  );
-                }
-
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) => {
-                      const active =
-                        isActive &&
-                        !(
-                          item.to === '/' &&
-                          location.pathname === '/' &&
-                          location.hash === '#alur-penataan'
-                        );
-                      return cn(
-                        'relative inline-flex items-center px-1 text-[13px] font-semibold transition-colors',
-                        active
-                          ? 'text-primary'
-                          : 'text-slate-400 hover:text-primary',
-                      );
-                    }}
-                  >
-                    {({ isActive }) => {
-                      const active =
-                        isActive &&
-                        !(
-                          item.to === '/' &&
-                          location.pathname === '/' &&
-                          location.hash === '#alur-penataan'
-                        );
-                      return (
-                        <>
-                          <span>{item.label}</span>
-                          {active && (
-                            <span
-                              className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-primary"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </>
-                      );
-                    }}
-                  </NavLink>
-                );
-              })}
+                    </>
+                  )}
+                </NavLink>
+              ))}
             </nav>
 
             <div data-tour="public-demo-panel" className="shrink-0">
@@ -197,40 +142,23 @@ export default function PublicLayout() {
             className="border-t border-slate-100 bg-white px-4 py-3 shadow-md md:hidden"
           >
             <div className="flex flex-col gap-1">
-              {PUBLIC_NAV_ITEMS.map((item) =>
-                item.kind === 'hash' ? (
-                  <button
-                    key={item.to}
-                    type="button"
-                    onClick={handleTimelineClick}
-                    className={cn(
-                      'rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors',
-                      location.pathname === '/' &&
-                        location.hash === '#alur-penataan'
+              {PUBLIC_NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
+                      isActive
                         ? 'bg-[#EEF4FD] text-primary'
                         : 'text-slate-600 hover:bg-slate-50',
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ) : (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      cn(
-                        'rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
-                        isActive
-                          ? 'bg-[#EEF4FD] text-primary'
-                          : 'text-slate-600 hover:bg-slate-50',
-                      )
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                ),
-              )}
+                    )
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
 
               <NavLink
                 to="/tentang"
@@ -264,7 +192,7 @@ export default function PublicLayout() {
       </div>
 
       {/* Shared Footer */}
-      {isMapPage ? (
+      {isCompactFooter ? (
         <footer className="border-t border-white/15 bg-gradient-to-r from-[#001A4D] via-[#002870] to-[#043FA5] px-4 py-4 text-center text-xs font-medium text-blue-50/95 sm:text-sm">
           © 2026 PATRA | Pantauan Transparan Ruang Publik. Tata Kelola Terbuka &amp; Berkeadilan Sosial.
         </footer>
@@ -296,6 +224,9 @@ export default function PublicLayout() {
               </Link>
               <Link to="/panduan-pkl" className="transition hover:text-white">
                 Panduan PKL
+              </Link>
+              <Link to="/timeline" className="transition hover:text-white">
+                Timeline
               </Link>
               <Link to="/tentang" className="transition hover:text-white">
                 Tentang &amp; Privasi

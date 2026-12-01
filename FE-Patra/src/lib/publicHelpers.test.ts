@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   buildPublicAuditStages,
   containsPublicPhotoLeak,
+  formatWibClockTime,
   normalizeCityParam,
   partitionCitySuggestions,
+  resolvePublicTimelineRow,
   toLeafletPolygonLatLngs,
 } from './publicHelpers.ts';
 
@@ -180,4 +182,94 @@ test('partitionCitySuggestions memprioritaskan saran yang cocok sambil tetap men
     byProvince.others.map((c) => c.city),
     ['Kota Padang'],
   );
+});
+
+test('formatWibClockTime memformat ISO valid menjadi HH:mm WIB dan menolak input kosong/korup', () => {
+  assert.equal(formatWibClockTime('2026-11-23T01:19:00.000Z'), '08:19 WIB');
+  assert.equal(formatWibClockTime('2026-11-23T07:32:00.000Z'), '14:32 WIB');
+  assert.equal(formatWibClockTime(null), '-');
+  assert.equal(formatWibClockTime('invalid-date'), '-');
+});
+
+test('resolvePublicTimelineRow memetakan keempat status laporan ke kolom Timeline secara valid', () => {
+  const validated = resolvePublicTimelineRow({
+    id: 't1',
+    reportCode: 'PTR-202611-001',
+    city: 'Kota Jakarta Barat',
+    address: 'Jl. Raya Kb. Jeruk, Kemanggisan',
+    status: 'VALIDATED',
+    detectedAt: '2026-11-23T01:19:00.000Z',
+    actionSubmittedAt: '2026-11-23T03:21:00.000Z',
+    validatedAt: '2026-11-23T07:32:00.000Z',
+    responseSlaMinutes: 122,
+    relocationSiteName: null,
+  });
+  assert.deepEqual(validated, {
+    location: 'Jl. Raya Kb. Jeruk, Kemanggisan',
+    detectedTime: '08:19 WIB',
+    satpol: { text: '10:21 WIB', tone: 'primary' },
+    dinas: { text: '14:32 WIB', tone: 'primary' },
+  });
+
+  const pendingCheck = resolvePublicTimelineRow({
+    id: 't2',
+    reportCode: 'PTR-202611-002',
+    city: 'Kota Semarang',
+    address: 'Jl. Pandanaran',
+    status: 'PENDING_VALIDATION',
+    detectedAt: '2026-11-23T01:19:00.000Z',
+    actionSubmittedAt: '2026-11-23T03:21:00.000Z',
+    validatedAt: null,
+    responseSlaMinutes: 122,
+    relocationSiteName: null,
+  });
+  assert.equal(pendingCheck.satpol.tone, 'primary');
+  assert.deepEqual(pendingCheck.dinas, {
+    text: 'Sedang Dalam Pengecekan',
+    tone: 'amber',
+  });
+
+  const needsRevision = resolvePublicTimelineRow({
+    id: 't3',
+    reportCode: 'PTR-202611-003',
+    city: 'Kota Semarang',
+    address: '',
+    status: 'NEEDS_REVISION',
+    detectedAt: '2026-11-23T01:19:00.000Z',
+    actionSubmittedAt: '2026-11-23T03:21:00.000Z',
+    validatedAt: null,
+    responseSlaMinutes: 122,
+    relocationSiteName: null,
+  });
+  assert.equal(needsRevision.location, 'Kota Semarang');
+  assert.deepEqual(needsRevision.satpol, {
+    text: 'Sedang Dalam Penindakan',
+    tone: 'amber',
+  });
+  assert.deepEqual(needsRevision.dinas, {
+    text: 'Belum Tervalidasi',
+    tone: 'danger',
+  });
+
+  const needAction = resolvePublicTimelineRow({
+    id: 't4',
+    reportCode: 'PTR-202611-004',
+    city: 'Kota Jakarta Pusat',
+    address: 'Jl. Thamrin',
+    status: 'NEED_ACTION',
+    detectedAt: 'invalid',
+    actionSubmittedAt: null,
+    validatedAt: null,
+    responseSlaMinutes: null,
+    relocationSiteName: null,
+  });
+  assert.equal(needAction.detectedTime, '-');
+  assert.deepEqual(needAction.satpol, {
+    text: 'Belum Ditindak',
+    tone: 'danger',
+  });
+  assert.deepEqual(needAction.dinas, {
+    text: 'Belum Tervalidasi',
+    tone: 'danger',
+  });
 });
