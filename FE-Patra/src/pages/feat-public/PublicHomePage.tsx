@@ -1,93 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import L from 'leaflet';
-import {
-  AlertCircle,
-  ArrowRight,
-  ArrowUpRight,
-  Building2,
-  ChevronDown,
-  Loader2,
-  Lock,
-  MapPin,
-  RefreshCw,
-  Search,
-  Shield,
-} from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
-import { useAuth } from '@/context/AuthContext';
-import { ApiError } from '@/lib/apiClient';
-import { escapeHtml, formatKpiSla } from '@/lib/dinasHelpers';
+import { AlertCircle, ChevronDown, RefreshCw } from 'lucide-react';
+import publicFooterCharactersUrl from '@/assets/images/Public Footer.png';
+import publicFooterSceneryUrl from '@/assets/images/Public Footer 2.png';
+import publicHeaderBgUrl from '@/assets/images/Public Header.png';
+import { SatpolRadioOfficerSvg } from '@/components/reports/SatpolIllustrations';
+import { formatKpiSla } from '@/lib/dinasHelpers';
 import { publicApi } from '@/services/publicApi';
 import { cn } from '@/lib/utils';
 
-const DEMO_PORTAL_BUTTONS = [
+const TIMELINE_STEPS = [
   {
-    demoKey: 'satpol-semarang',
-    roleLabel: 'Satpol PP',
-    cityLabel: 'Kota Semarang',
-    scopeTag: 'Pemantauan & Tindak',
-    icon: Shield,
+    id: 'step-1',
+    title: '1. Pemantauan Koridor',
+    description:
+      'Pantau kepadatan dan potensi pelanggaran trotoar secara internal rekaman CCTV serta foto mentah warga tetap aman dan tidak dipublikasikan.',
+    desktopSide: 'left' as const,
   },
   {
-    demoKey: 'dinas-semarang',
-    roleLabel: 'Dinas UMKM',
-    cityLabel: 'Kota Semarang',
-    scopeTag: 'Validasi & Relokasi',
-    icon: Building2,
+    id: 'step-2',
+    title: '2. Pendekatan Persuasif',
+    description:
+      'Satpol PP turun langsung ke lapangan secara persuasif sekaligus mendata pedagang yang butuh tempat usaha resmi.',
+    desktopSide: 'right' as const,
   },
   {
-    demoKey: 'satpol-jkt-pusat',
-    roleLabel: 'Satpol PP',
-    cityLabel: 'Jakarta Pusat',
-    scopeTag: 'Pemantauan & Tindak',
-    icon: Shield,
-  },
-  {
-    demoKey: 'dinas-jkt-pusat',
-    roleLabel: 'Sudin PPKUKM',
-    cityLabel: 'Jakarta Pusat',
-    scopeTag: 'Validasi & Relokasi',
-    icon: Building2,
+    id: 'step-3',
+    title: '3. Relokasi ke Zona Hijau',
+    description:
+      'Dinas UMKM mengarahkan pedagang ke lokasi binaan resmi yang legal, tertata, dan tetap ramai pembeli.',
+    desktopSide: 'left' as const,
   },
 ] as const;
 
-function createPublicRelocationPinIcon(selected = false): L.DivIcon {
-  const size = selected ? 32 : 26;
-  const half = size / 2;
-  const ring = selected
-    ? 'box-shadow:0 0 0 5px rgba(5,150,105,0.25), 0 4px 12px rgba(15,23,42,0.3);'
-    : 'box-shadow:0 3px 10px rgba(15,23,42,0.28);';
-
-  return L.divIcon({
-    className: 'patra-map-pin',
-    iconSize: [size, size],
-    iconAnchor: [half, half],
-    popupAnchor: [0, -half],
-    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#059669;border:2.5px solid #FFFFFF;${ring}display:flex;align-items:center;justify-content:center;">
-      <svg width="${selected ? 15 : 12}" height="${selected ? 15 : 12}" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-        <circle cx="12" cy="10" r="3"/>
-      </svg>
-    </div>`,
-  });
-}
-
 export default function PublicHomePage() {
-  const { demoLogin } = useAuth();
-  const navigate = useNavigate();
-  const { pushToast } = useToast();
-
   const [selectedCity, setSelectedCity] = useState<string>('all');
-  const [siteSearch, setSiteSearch] = useState<string>('');
-  const [focusedSiteId, setFocusedSiteId] = useState<string | null>(null);
-  const [demoLoadingKey, setDemoLoadingKey] = useState<string | null>(null);
-
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const sitesLayerRef = useRef<L.LayerGroup | null>(null);
-  const siteMarkerMapRef = useRef<Map<string, L.Marker>>(new Map());
 
   const citiesQuery = useQuery({
     queryKey: ['public', 'cities'],
@@ -103,700 +50,320 @@ export default function PublicHomePage() {
     staleTime: 60_000,
   });
 
-  const mapQuery = useQuery({
-    queryKey: ['public', 'map', selectedCity],
-    queryFn: () => publicApi.getMap(cityQueryArg),
-    staleTime: 60_000,
-  });
-
   const cities = citiesQuery.data ?? [];
-  const quickCities = useMemo(() => {
-    const priorityCodes = ['semarang', 'jkt-pusat', 'yogyakarta', 'bandung', 'bogor', 'bali'];
-    const picked = priorityCodes
-      .map((code) => cities.find((c) => c.code === code))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-    const pickedIds = new Set(picked.map((c) => c.id));
-    for (const c of cities) {
-      if (picked.length >= 4) break;
-      if (!pickedIds.has(c.id)) {
-        picked.push(c);
-        pickedIds.add(c.id);
-      }
-    }
-    return picked.slice(0, 4);
-  }, [cities]);
-
-  const formatQuickCityLabel = (city: string) => {
-    if (/denpasar\s*&\s*bali/i.test(city)) return 'Bali';
-    return city.replace(/^(Kota|Kabupaten)\s+/i, '').trim();
-  };
-  const relocationSites = mapQuery.data?.relocationSites ?? [];
-
-  const filteredSites = useMemo(() => {
-    const q = siteSearch.trim().toLowerCase();
-    if (!q) return relocationSites;
-    return relocationSites.filter(
-      (site) =>
-        site.name.toLowerCase().includes(q) ||
-        site.address.toLowerCase().includes(q) ||
-        site.tradeCategories.some((cat) => cat.toLowerCase().includes(q)) ||
-        site.facilities.some((fac) => fac.toLowerCase().includes(q)),
-    );
-  }, [relocationSites, siteSearch]);
-
-  // Inisialisasi Leaflet Map Sekali
-  useEffect(() => {
-    const container = mapContainerRef.current;
-    if (!container || mapRef.current) return;
-
-    const map = L.map(container, {
-      center: [-6.75, 108.6],
-      zoom: 7,
-      zoomControl: true,
-    });
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(map);
-
-    const sitesLayer = L.layerGroup().addTo(map);
-
-    mapRef.current = map;
-    sitesLayerRef.current = sitesLayer;
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-      sitesLayerRef.current = null;
-      siteMarkerMapRef.current.clear();
-    };
-  }, []);
-
-  // Sinkronisasi Layer Peta Publik (hanya Zona Hijau / Lokasi Binaan Resmi)
-  useEffect(() => {
-    const map = mapRef.current;
-    const sitesLayer = sitesLayerRef.current;
-    const mapData = mapQuery.data;
-    if (!map || !sitesLayer || !mapData) return;
-
-    sitesLayer.clearLayers();
-    siteMarkerMapRef.current.clear();
-
-    const bounds: L.LatLngTuple[] = [];
-
-    for (const site of mapData.relocationSites) {
-      const isSelected = focusedSiteId === site.id;
-
-      L.circle([site.lat, site.lng], {
-        radius: 140,
-        color: '#059669',
-        weight: isSelected ? 2 : 1.5,
-        fillColor: '#10B981',
-        fillOpacity: isSelected ? 0.24 : 0.14,
-      }).addTo(sitesLayer);
-
-      const marker = L.marker([site.lat, site.lng], {
-        icon: createPublicRelocationPinIcon(isSelected),
-      }).addTo(sitesLayer);
-
-      marker.bindPopup(
-        `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:220px;padding:10px 12px;">
-          <p style="margin:0;font-size:10px;font-weight:700;letter-spacing:0.05em;color:#059669;">ZONA HIJAU · LOKASI BINAAN UMKM</p>
-          <p style="margin:4px 0 0;font-size:13px;font-weight:700;color:#0F172A;">${escapeHtml(site.name)}</p>
-          <p style="margin:3px 0 6px;font-size:11px;color:#475569;line-height:1.35;">${escapeHtml(site.address)}</p>
-          <p style="margin:0;font-size:11px;color:#0F172A;"><strong>Kategori:</strong> ${escapeHtml(site.tradeCategories.join(', '))}</p>
-          <p style="margin:2px 0 0;font-size:11px;color:#0F172A;"><strong>Fasilitas:</strong> ${escapeHtml(site.facilities.join(', '))}</p>
-        </div>`,
-      );
-
-      marker.on('click', () => {
-        setFocusedSiteId(site.id);
-      });
-
-      siteMarkerMapRef.current.set(site.id, marker);
-      bounds.push([site.lat, site.lng]);
-    }
-
-    if (focusedSiteId) {
-      const targetMarker = siteMarkerMapRef.current.get(focusedSiteId);
-      if (targetMarker) {
-        map.flyTo(targetMarker.getLatLng(), Math.max(map.getZoom(), 15), {
-          duration: 0.55,
-        });
-        targetMarker.openPopup();
-        return;
-      }
-    }
-
-    if (selectedCity !== 'all') {
-      map.setView(
-        [mapData.region.centerLat, mapData.region.centerLng],
-        mapData.region.defaultZoom,
-        { animate: true },
-      );
-    } else if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [44, 44], maxZoom: 13 });
-    } else if (bounds.length === 1) {
-      map.setView(bounds[0], 14);
-    } else {
-      map.setView(
-        [mapData.region.centerLat, mapData.region.centerLng],
-        mapData.region.defaultZoom,
-      );
-    }
-  }, [mapQuery.data, selectedCity, focusedSiteId]);
-
-  const handleQuickDemo = async (demoKey: string) => {
-    setDemoLoadingKey(demoKey);
-    try {
-      const signedIn = await demoLogin(demoKey);
-      navigate(
-        signedIn.role === 'SATPOL_PP' ? '/satpol/cctv' : '/dinas/dashboard',
-        { replace: true },
-      );
-    } catch (err) {
-      pushToast({
-        variant: 'error',
-        title: 'Gagal Masuk Mode Demo',
-        description:
-          err instanceof ApiError
-            ? err.message
-            : 'Pastikan server BE-Patra aktif jika VITE_USE_BACKEND=true.',
-      });
-    } finally {
-      setDemoLoadingKey(null);
-    }
-  };
-
   const kpi = overviewQuery.data?.kpi;
   const resolutionPercent = Math.max(
     0,
     Math.min(100, kpi?.resolutionRatePercent ?? 0),
   );
-  const activeRegionLabel = overviewQuery.data?.city ?? 'Semua Wilayah';
-  const greenZonesHref =
+  const activeRegionLabel =
     selectedCity === 'all'
-      ? '/zona-hijau'
-      : `/zona-hijau?city=${encodeURIComponent(selectedCity)}`;
+      ? 'Seluruh Kota'
+      : (overviewQuery.data?.city ?? selectedCity);
+
+  const kpiCards = [
+    {
+      key: 'violations',
+      title: 'Total Pelanggaran Bulan Ini',
+      subtitle: 'Insiden trotoar tercatat pada periode berjalan',
+      value: overviewQuery.isLoading
+        ? '...'
+        : String(kpi?.totalViolationsThisMonth ?? 0),
+      titleClass: 'text-[#991B1B]',
+      valueClass: 'text-[#991B1B]',
+      glowColor: 'rgba(239, 68, 68, 0.16)',
+    },
+    {
+      key: 'resolution',
+      title: 'Tingkat Penyelesaian',
+      subtitle: 'Diverifikasi silang Satpol PP & Dinas UMKM',
+      value: overviewQuery.isLoading ? '...' : `${resolutionPercent}%`,
+      titleClass: 'text-[#15803D]',
+      valueClass: 'text-[#15803D]',
+      glowColor: 'rgba(34, 197, 94, 0.17)',
+    },
+    {
+      key: 'sla',
+      title: 'Rata-rata SLA Respons',
+      subtitle: 'Jeda deteksi hingga unggah bukti penindakan',
+      value: overviewQuery.isLoading
+        ? '...'
+        : formatKpiSla(kpi?.avgResponseSlaMinutes ?? null),
+      titleClass: 'text-[#043FA5]',
+      valueClass: 'text-[#043FA5]',
+      glowColor: 'rgba(4, 63, 165, 0.16)',
+    },
+    {
+      key: 'relocation',
+      title: 'PKL Diarahkan Relokasi',
+      subtitle: 'PKL diarahkan ke Lokasi Binaan resmi',
+      value: overviewQuery.isLoading
+        ? '...'
+        : String(kpi?.totalPklDirectedToRelocation ?? 0),
+      titleClass: 'text-slate-600',
+      valueClass: 'text-slate-500',
+      glowColor: 'rgba(100, 116, 139, 0.16)',
+    },
+  ] as const;
 
   return (
-    <>
-      {/* Editorial Masthead Band */}
-      <section
-        className="border-b border-slate-200 bg-white"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(4, 63, 165, 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(4, 63, 165, 0.035) 1px, transparent 1px)',
-          backgroundSize: '32px 32px',
-        }}
-      >
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-            {/* Editorial Title + Wilayah Filter */}
-            <div className="lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">
-                <span className="inline-flex items-center gap-2 text-primary">
-                  <span className="h-2 w-2 bg-primary" aria-hidden="true" />
-                  Portal Publik PATRA
-                </span>
-                <span className="text-slate-300">/</span>
-                <span>SDG 16</span>
-                <span className="text-slate-300">/</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700">
-                  <Lock className="h-3 w-3" />
-                  Privasi Warga Terjaga
-                </span>
-              </div>
+    <div className="bg-white">
+      {/* HERO BANNER (Public Header.png + Blue Overlay + Officer + Cloud Wave) */}
+      <section className="relative overflow-hidden bg-[#043FA5]">
+        <img
+          src={publicHeaderBgUrl}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
+        />
 
-              <h1 className="mt-4 max-w-2xl text-[28px] font-extrabold leading-[1.12] tracking-[-0.025em] text-slate-950 sm:text-[38px]">
-                Penataan ruang publik dan direktori zona hijau binaan UMKM.
-              </h1>
+        {/* Lapisan gradien biru PATRA agar tipografi putih terbaca kontras */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#043FA5]/90 via-[#0C4AB2]/75 to-[#1559C4]/40"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#043FA5]/35 via-transparent to-[#043FA5]/40"
+        />
 
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600">
-                Pantau ringkasan kinerja penataan kota dan temukan lokasi selter
-                binaan resmi yang disediakan pemerintah daerah untuk berdagang
-                secara tertib dan aman.
-              </p>
+        <div className="relative mx-auto max-w-7xl px-4 pt-9 pb-28 sm:px-6 sm:pt-12 sm:pb-32 md:pt-14 md:pb-32 lg:px-10 lg:pb-36">
+          <div className="relative z-20 max-w-xl md:max-w-[58%] lg:max-w-[54%]">
+            <h1 className="text-[26px] font-extrabold leading-[1.13] tracking-[-0.02em] text-white drop-shadow-sm sm:text-[36px] lg:text-[42px] xl:text-[46px]">
+              Mewujudkan Indonesia
+              <br />
+              Transparan dan Teratur
+              <br />
+              Melalui Pengawasan
+              <br />
+              Ruang Publik
+            </h1>
 
-              {/* Dynamic Kabupaten/Kota Filter Bar */}
-              <div
-                data-tour="public-city-filter"
-                className="mt-6 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4"
+            <p className="mt-3.5 max-w-[500px] text-xs leading-relaxed text-white/90 sm:mt-4 sm:text-[13.5px] lg:text-sm">
+              PATRA (Pantauan Transparan Ruang Publik) dirancang untuk
+              menjembatani ketertiban trotoar dan pemberdayaan ekonomi mikro
+              secara terukur, terverifikasi lintas instansi, dan menghormati
+              privasi warga.
+            </p>
+
+            {/* City / Province Filter Dropdown */}
+            <div
+              data-tour="public-city-filter"
+              className="relative mt-8 w-[55%] max-w-[215px] sm:w-[270px] sm:max-w-none md:w-[290px]"
+            >
+              <label htmlFor="public-city-select" className="sr-only">
+                Pilih Provinsi dan Kabupaten atau Kota
+              </label>
+              <select
+                id="public-city-select"
+                value={selectedCity}
+                onChange={(e) => setSelectedCity(e.target.value)}
+                className="w-full appearance-none rounded-lg bg-white py-2.5 pl-3.5 pr-9 text-xs font-medium text-slate-600 shadow-lg outline-none ring-1 ring-white/40 transition focus:ring-2 focus:ring-white sm:py-3"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="public-city-select"
-                    className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500"
-                  >
-                    Cakupan Wilayah (Kabupaten / Kota)
-                  </label>
-                  {cities.length > 0 && (
-                    <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-primary ring-1 ring-slate-200">
-                      {cities.length} Wilayah
-                    </span>
-                  )}
-                </div>
+                <option value="all">Pilih Provinsi &amp; Kabupaten/Kota</option>
+                {cities.map((c) => (
+                  <option key={c.id} value={c.city}>
+                    {c.city}, {c.province}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
 
-                <div className="relative mt-2">
-                  <select
-                    id="public-city-select"
-                    value={selectedCity}
-                    onChange={(e) => {
-                      setSelectedCity(e.target.value);
-                      setFocusedSiteId(null);
-                    }}
-                    className="w-full appearance-none rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs font-semibold text-slate-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  >
-                    <option value="all">
-                      Semua Wilayah{cities.length > 0 ? ` (${cities.length} Kabupaten / Kota)` : ''}
-                    </option>
-                    {cities.map((c) => (
-                      <option key={c.id} value={c.city}>
-                        {c.city}, {c.province}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-                    aria-hidden="true"
-                  />
-                </div>
+          {/* Ilustrasi Petugas Satpol PP di Kanan Hero (Tuck di belakang awan bawah) */}
+          <SatpolRadioOfficerSvg className="absolute bottom-3 right-0 z-10 h-[168px] w-[135px] sm:bottom-1 sm:right-4 sm:h-[290px] sm:w-[235px] md:bottom-0 md:right-4 md:h-[365px] md:w-[295px] lg:right-8 lg:h-[420px] lg:w-[335px] xl:right-10 xl:h-[450px] xl:w-[360px]" />
+        </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCity('all');
-                      setFocusedSiteId(null);
-                    }}
+        {/* Pembatas Awan Putih Halus di Bawah Hero */}
+        <svg
+          viewBox="0 0 1440 120"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-px z-20 h-14 w-full sm:h-20 lg:h-24"
+        >
+          <path
+            d="M0,120 L0,64
+               C28,38 72,38 102,60
+               C126,28 178,24 210,56
+               C238,34 282,36 306,64
+               C338,44 386,48 412,72
+               C446,52 496,54 526,76
+               C558,54 612,52 644,74
+               C678,56 728,58 756,78
+               C792,50 848,48 880,72
+               C914,42 968,42 1000,68
+               C1036,34 1094,32 1126,64
+               C1160,28 1222,26 1256,58
+               C1292,22 1356,22 1392,56
+               C1414,42 1430,44 1440,56
+               L1440,120 Z"
+            fill="#FFFFFF"
+          />
+        </svg>
+      </section>
+
+      {/* RINGKASAN KINERJA (4 Kartu dengan Glow Warna Lembut) */}
+      <section
+        id="ringkasan-kpi"
+        data-tour="public-kpi"
+        className="mx-auto max-w-7xl px-4 pt-6 pb-8 sm:px-6 sm:pt-8 sm:pb-10 lg:px-10 lg:pt-10 lg:pb-12"
+      >
+        <h2 className="text-lg font-extrabold tracking-tight text-primary sm:text-2xl">
+          Ringkasan Kinerja ({activeRegionLabel})
+        </h2>
+
+        {overviewQuery.isError ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/60 px-5 py-4">
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Gagal memuat ringkasan KPI publik dari server.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void overviewQuery.refetch()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#002870]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Muat Ulang</span>
+            </button>
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:mt-5 lg:grid-cols-4 lg:gap-5">
+            {kpiCards.map((card) => (
+              <div
+                key={card.key}
+                style={{
+                  backgroundImage: `radial-gradient(circle at 86% 14%, ${card.glowColor}, transparent 68%)`,
+                }}
+                className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-[0_6px_22px_-10px_rgba(15,23,42,0.14)] sm:p-5"
+              >
+                <div>
+                  <h3
                     className={cn(
-                      'rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors',
-                      selectedCity === 'all'
-                        ? 'border-primary bg-primary text-white shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                      'text-xs font-extrabold leading-snug sm:text-[13px]',
+                      card.titleClass,
                     )}
                   >
-                    Semua Wilayah
-                  </button>
-                  {quickCities.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCity(c.city);
-                        setFocusedSiteId(null);
-                      }}
+                    {card.title}
+                  </h3>
+                  <p className="mt-0.5 text-[10.5px] leading-snug text-slate-500 sm:text-[11px]">
+                    {card.subtitle}
+                  </p>
+                </div>
+
+                <p
+                  className={cn(
+                    'mt-4 text-2xl font-extrabold tracking-tight tabular-nums sm:mt-5 sm:text-3xl',
+                    card.valueClass,
+                  )}
+                >
+                  {card.value}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* ALUR PENATAAN TERPADU + ILUSTRASI FOOTER TAMAN & JALAN */}
+      <section
+        id="alur-penataan"
+        className="scroll-mt-16 overflow-hidden bg-gradient-to-b from-white via-[#F1F6FE] to-[#BBD8FC] pt-4 sm:pt-6"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+          <h2 className="text-lg font-extrabold tracking-tight text-primary sm:text-2xl">
+            Alur Penataan Terpadu
+          </h2>
+
+          {/* Timeline Vertikal (Left Track di Mobile, Alternating Zigzag Center Track di Desktop) */}
+          <div className="relative mx-auto mt-7 max-w-5xl sm:mt-9">
+            {/* Pilar Vertikal Abu-abu Berkelanjutan hingga Menyatu dengan Trotoar Taman */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-16 left-[25px] top-6 z-0 w-5 rounded-t-full bg-slate-200/95 sm:left-[29px] sm:w-6 md:-bottom-24 md:left-1/2 md:top-7 md:w-8 md:-translate-x-1/2"
+            />
+
+            <div>
+              {TIMELINE_STEPS.map((step, index) => {
+                const isRightDesktop = step.desktopSide === 'right';
+                return (
+                  <div
+                    key={step.id}
+                    className={cn(
+                      'relative grid grid-cols-[56px_1fr] items-center gap-3.5 sm:grid-cols-[64px_1fr] sm:gap-5 md:grid-cols-[1fr_92px_1fr] md:gap-6',
+                      index < TIMELINE_STEPS.length - 1
+                        ? 'pb-7 sm:pb-9 md:pb-12'
+                        : 'pb-8 sm:pb-10 md:pb-14',
+                    )}
+                  >
+                    {/* Node Lingkaran Biru */}
+                    <div
                       className={cn(
-                        'rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors',
-                        selectedCity === c.city
-                          ? 'border-primary bg-primary text-white shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                        'relative z-10 flex justify-center md:col-start-2 md:row-start-1',
                       )}
                     >
-                      {formatQuickCityLabel(c.city)}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      <span className="h-11 w-11 rounded-full border-[4px] border-[#043FA5] bg-[#649EEB] shadow-[0_6px_16px_-4px_rgba(4,63,165,0.45)] sm:h-12 sm:w-12 md:h-14 md:w-14 md:border-[5px]" />
+                    </div>
+
+                    {/* Kartu Dialog Speech-Bubble */}
+                    <div
+                      className={cn(
+                        'relative z-10 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_12px_28px_-14px_rgba(4,63,165,0.22)] sm:p-5 md:row-start-1 md:p-6',
+                        isRightDesktop ? 'md:col-start-3' : 'md:col-start-1',
+                      )}
+                    >
+                      {/* Segitiga Penunjuk ke Node */}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'pointer-events-none absolute top-1/2 h-0 w-0 -translate-y-1/2 border-y-[10px] border-y-transparent drop-shadow-sm md:border-y-[12px]',
+                          isRightDesktop
+                            ? '-left-3.5 border-r-[15px] border-r-white md:-left-4 md:border-r-[18px]'
+                            : '-left-3.5 border-r-[15px] border-r-white md:left-auto md:-right-4 md:border-r-0 md:border-l-[18px] md:border-l-white',
+                        )}
+                      />
+
+                      <h3 className="text-sm font-extrabold text-primary sm:text-base lg:text-lg">
+                        {step.title}
+                      </h3>
+                      <p className="mt-1.5 text-[11.5px] leading-relaxed text-primary/80 sm:text-xs lg:text-[13px]">
+                        {step.description}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
+          </div>
+        </div>
 
-            {/* Panel Akses Instansi & Demo 1-Klik */}
-            <aside
-              data-tour="public-demo-panel"
-              className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-5"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 bg-[#F8FAFC] px-4 py-3">
-                <div>
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-primary">
-                    Akses Portal Instansi
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    Uji alur operasional per wilayah dalam satu klik
-                  </p>
-                </div>
-                <Link
-                  to="/login"
-                  className="shrink-0 text-xs font-semibold text-primary underline decoration-primary/30 underline-offset-4 transition hover:decoration-primary"
-                >
-                  Login Manual
-                </Link>
-              </div>
+        {/* Ilustrasi Footer Taman, Pejalan Kaki, PKL & Satpol PP Menyatu di Atas Jalan */}
+        <div className="relative z-10 -mt-6 w-full overflow-hidden sm:-mt-8 md:-mt-10">
+          <div className="relative mx-auto w-full max-w-[1600px]">
+            <img
+              src={publicFooterSceneryUrl}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="pointer-events-none block h-[175px] w-full select-none object-cover object-bottom sm:h-[235px] md:h-auto md:aspect-[3790/1328]"
+            />
 
-              <div className="grid grid-cols-1 gap-px bg-slate-100 sm:grid-cols-2">
-                {DEMO_PORTAL_BUTTONS.map(
-                  ({ demoKey, roleLabel, cityLabel, scopeTag, icon: Icon }) => {
-                    const busy = demoLoadingKey === demoKey;
-                    return (
-                      <button
-                        key={demoKey}
-                        type="button"
-                        disabled={demoLoadingKey !== null}
-                        onClick={() => void handleQuickDemo(demoKey)}
-                        className="group flex items-start justify-between gap-2.5 bg-white px-4 py-3.5 text-left transition-colors hover:bg-[#F2F6FD] disabled:opacity-55"
-                      >
-                        <div className="flex min-w-0 items-start gap-2.5">
-                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-700 transition-colors group-hover:border-primary/30 group-hover:bg-primary group-hover:text-white">
-                            {busy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Icon className="h-3.5 w-3.5" />
-                            )}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-xs font-bold text-slate-900 group-hover:text-primary">
-                              {roleLabel}
-                            </span>
-                            <span className="block truncate text-[11px] font-medium text-slate-600">
-                              {cityLabel}
-                            </span>
-                            <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-400">
-                              {scopeTag}
-                            </span>
-                          </span>
-                        </div>
-                        <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
-                      </button>
-                    );
-                  },
-                )}
-              </div>
-            </aside>
+            <img
+              src={publicFooterCharactersUrl}
+              alt="Ilustrasi suasana taman kota tertib bersama masyarakat, pedagang binaan, dan petugas Satpol PP"
+              decoding="async"
+              draggable={false}
+              className="pointer-events-none absolute -left-[2%] bottom-[31%] z-10 w-[104%] max-w-none select-none object-contain md:inset-x-0 md:mx-auto md:w-[92%] md:max-w-[1440px]"
+            />
           </div>
         </div>
       </section>
-
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-        {/* Ringkasan KPI */}
-        <section
-          id="ringkasan-kpi"
-          data-tour="public-kpi"
-          className="scroll-mt-20 space-y-3"
-        >
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                Indikator Bulan Berjalan (WIB)
-              </p>
-              <h2 className="mt-0.5 text-lg font-bold tracking-tight text-slate-950">
-                Ringkasan Kinerja ({activeRegionLabel})
-              </h2>
-            </div>
-
-            <p className="text-xs text-slate-500">
-              Data teragregasi publik, tanpa foto mentah warga
-            </p>
-          </div>
-
-          {overviewQuery.isError ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-white px-5 py-4">
-              <div className="flex items-center gap-2.5 text-xs font-semibold text-red-700">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>Gagal memuat ringkasan KPI publik dari server.</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => void overviewQuery.refetch()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#033285]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Muat Ulang</span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="bg-white p-5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  01 / Pelanggaran Bulan Ini
-                </p>
-                <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-slate-950 tabular-nums">
-                  {overviewQuery.isLoading
-                    ? '...'
-                    : (kpi?.totalViolationsThisMonth ?? 0)}
-                </p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Insiden trotoar tercatat pada periode berjalan
-                </p>
-              </div>
-
-              <div className="bg-white p-5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  02 / Penyelesaian Valid
-                </p>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <p className="font-mono text-3xl font-semibold tracking-tight text-emerald-700 tabular-nums">
-                    {overviewQuery.isLoading ? '...' : `${resolutionPercent}%`}
-                  </p>
-                </div>
-                <div
-                  className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
-                  aria-hidden="true"
-                >
-                  <div
-                    className="h-full rounded-full bg-emerald-600 transition-all duration-500"
-                    style={{ width: `${resolutionPercent}%` }}
-                  />
-                </div>
-                <p className="mt-1.5 text-xs text-slate-500">
-                  Diverifikasi silang Satpol PP & Dinas UMKM
-                </p>
-              </div>
-
-              <div className="bg-white p-5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  03 / Rata-Rata SLA Respons
-                </p>
-                <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-primary tabular-nums">
-                  {overviewQuery.isLoading
-                    ? '...'
-                    : formatKpiSla(kpi?.avgResponseSlaMinutes ?? null)}
-                </p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Jeda deteksi hingga unggah bukti penindakan
-                </p>
-              </div>
-
-              <div className="bg-white p-5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  04 / PKL Diarahkan Relokasi
-                </p>
-                <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-slate-950 tabular-nums">
-                  {overviewQuery.isLoading
-                    ? '...'
-                    : (kpi?.totalPklDirectedToRelocation ?? 0)}
-                </p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Pedagang diarahkan ke Lokasi Binaan resmi
-                </p>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Peta Zona Hijau (Lokasi Binaan) + Direktori Ringkas */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
-          <div
-            id="peta-transparansi"
-            data-tour="public-map"
-            className="scroll-mt-20 flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-7"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5">
-              <div>
-                <h2 className="text-sm font-bold text-slate-950">
-                  Peta Zona Hijau (Lokasi Binaan UMKM)
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Titik dan area resmi yang disediakan untuk berdagang secara
-                  tertib
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-                  <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                  <span>Zona Hijau</span>
-                  <span className="font-mono text-[10px] opacity-80">
-                    {relocationSites.length}
-                  </span>
-                </span>
-                <Link
-                  to={greenZonesHref}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-primary/40 hover:text-primary"
-                >
-                  <span>Filter Lengkap</span>
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="relative z-0 isolate flex-1">
-              <div
-                ref={mapContainerRef}
-                className="h-[400px] w-full bg-slate-100 lg:h-[500px]"
-              />
-              {mapQuery.isFetching && (
-                <div className="pointer-events-none absolute right-3 top-3 z-[400] inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-primary shadow-sm">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Memperbarui peta...</span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-[#FAFBFD] px-4 py-2.5 text-[11px] text-slate-600 sm:px-5">
-              <span className="inline-flex items-center gap-2 font-medium text-emerald-800">
-                <span className="h-2.5 w-2.5 rounded-full border border-emerald-700 bg-emerald-500/35" />
-                Zona Hijau / Selter Lokasi Binaan Resmi Pemda
-              </span>
-              <span className="font-mono text-[10px] text-slate-400">
-                Klik pin untuk detail fasilitas & kategori
-              </span>
-            </div>
-          </div>
-
-          <div
-            id="daftar-binaan"
-            data-tour="public-sites-list"
-            className="scroll-mt-20 flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-5"
-          >
-            <div className="border-b border-slate-200 px-4 py-3.5 sm:px-5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-950">
-                    Daftar Lokasi Binaan
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Pilih lokasi untuk melihat titiknya di peta
-                  </p>
-                </div>
-                <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 tabular-nums">
-                  {filteredSites.length} lokasi
-                </span>
-              </div>
-
-              <div className="relative mt-3">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={siteSearch}
-                  onChange={(e) => setSiteSearch(e.target.value)}
-                  placeholder="Cari nama selter, alamat, atau kategori..."
-                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/15"
-                />
-              </div>
-            </div>
-
-            {mapQuery.isLoading ? (
-              <div className="flex min-h-[320px] flex-1 items-center justify-center gap-2 text-xs font-medium text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-                <span>Memuat daftar lokasi binaan...</span>
-              </div>
-            ) : filteredSites.length === 0 ? (
-              <div className="flex min-h-[320px] flex-1 items-center justify-center p-8 text-center text-xs text-slate-500">
-                Belum ada Lokasi Binaan yang cocok dengan filter wilayah atau
-                kata kunci ini.
-              </div>
-            ) : (
-              <div className="max-h-[480px] flex-1 divide-y divide-slate-100 overflow-y-auto lg:max-h-[505px]">
-                {filteredSites.map((site) => {
-                  const isFocused = focusedSiteId === site.id;
-                  return (
-                    <article
-                      key={site.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setFocusedSiteId(site.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setFocusedSiteId(site.id);
-                        }
-                      }}
-                      className={cn(
-                        'cursor-pointer px-4 py-4 outline-none transition-colors focus-visible:bg-emerald-50/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600/35 sm:px-5',
-                        isFocused
-                          ? 'bg-emerald-50/70 ring-1 ring-inset ring-emerald-600/25'
-                          : 'hover:bg-slate-50/80',
-                      )}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700">
-                          <MapPin className="h-3.5 w-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="text-[13px] font-bold leading-snug text-slate-900">
-                            {site.name}
-                          </h3>
-                          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                            {site.address}
-                          </p>
-                        </div>
-                      </div>
-
-                      {site.tradeCategories.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-1.5 pl-9">
-                          {site.tradeCategories.map((cat) => (
-                            <span
-                              key={cat}
-                              className="rounded border border-emerald-200/80 bg-emerald-50/70 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800"
-                            >
-                              {cat}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {site.facilities.length > 0 && (
-                        <p className="mt-2 pl-9 text-[11px] leading-relaxed text-slate-500">
-                          <span className="font-semibold text-slate-700">
-                            Fasilitas:
-                          </span>{' '}
-                          {site.facilities.join(', ')}
-                        </p>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Mekanisme Penataan & Relokasi */}
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#FAFBFD] px-5 py-3.5">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                Alur Penataan Terpadu
-              </p>
-              <h2 className="mt-0.5 text-sm font-bold text-slate-950">
-                Dari pemantauan trotoar hingga penempatan di Zona Hijau Binaan
-              </h2>
-            </div>
-            <Link
-              to="/panduan-pkl"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-            >
-              <span>Baca Panduan PKL & Syarat Relokasi</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
-            <div className="p-5">
-              <p className="font-mono text-xs font-semibold text-primary">
-                01 / Pemantauan Koridor
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                Operator wilayah memantau kepadatan trotoar secara internal
-                tanpa mengekspos rekaman CCTV ataupun foto mentah warga ke kanal
-                publik.
-              </p>
-            </div>
-            <div className="p-5">
-              <p className="font-mono text-xs font-semibold text-primary">
-                02 / Pendekatan Persuasif
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                Satpol PP menindaklanjuti secara humanis di lapangan serta
-                mendata pedagang yang membutuhkan tempat berjualan resmi.
-              </p>
-            </div>
-            <div className="p-5">
-              <p className="font-mono text-xs font-semibold text-emerald-700">
-                03 / Relokasi ke Zona Hijau
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                Dinas UMKM mengarahkan PKL ke Lokasi Binaan resmi dengan
-                fasilitas usaha yang tertata, legal, dan mudah dijangkau
-                pembeli.
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
-    </>
+    </div>
   );
 }

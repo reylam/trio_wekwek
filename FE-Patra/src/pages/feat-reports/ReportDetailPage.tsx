@@ -28,7 +28,6 @@ import { useAuth } from '@/context/AuthContext';
 import {
   SatpolConcernedOfficerSvg,
   SatpolHappyOfficerSvg,
-  SatpolWaveOfficerSvg,
 } from '@/components/reports/SatpolIllustrations';
 import PhotoLightboxModal from '@/components/ui/PhotoLightboxModal';
 import { useToast } from '@/components/ui/Toast';
@@ -37,7 +36,6 @@ import { ApiError } from '@/lib/apiClient';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import {
   AUDIT_ACTION_LABELS,
-  CAPACITY_STATUS_META,
   ENFORCEMENT_ACTION_LABELS,
   formatWibDateTime,
   RELOCATION_MATCH_META,
@@ -71,7 +69,6 @@ export default function ReportDetailPage() {
   const [educationNotes, setEducationNotes] = useState('');
   const [siteAllocations, setSiteAllocations] = useState<Record<string, number>>({});
   const [hasManualSiteSelection, setHasManualSiteSelection] = useState(false);
-  const [showAllLeftSites, setShowAllLeftSites] = useState(false);
   const sitesRailRef = useRef<HTMLDivElement | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
@@ -154,7 +151,6 @@ export default function ReportDetailPage() {
       setHasManualSiteSelection(false);
     }
 
-    setShowAllLeftSites(false);
     if (report.educationNotes) setEducationNotes(report.educationNotes);
   }, [report?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -175,6 +171,40 @@ export default function ReportDetailPage() {
     relocated: parseCountField(relocatedPklCount),
     enforced: parseCountField(enforcedPklCount),
   });
+
+  type PklResponseCategory = 'educated' | 'relocated' | 'enforced';
+
+  const getCategoryValue = (category: PklResponseCategory): number => {
+    const raw =
+      category === 'educated'
+        ? educatedPklCount
+        : category === 'relocated'
+          ? relocatedPklCount
+          : enforcedPklCount;
+    const parsed = parseCountField(raw);
+    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+  };
+
+  const handleStepResponseCount = (category: PklResponseCategory, delta: number) => {
+    setFormError(null);
+    const next = Math.max(0, Math.min(200, getCategoryValue(category) + delta));
+    if (category === 'educated') setEducatedPklCount(String(next));
+    else if (category === 'relocated') setRelocatedPklCount(String(next));
+    else setEnforcedPklCount(String(next));
+  };
+
+  const handleSetSingleResponseCategory = (category: PklResponseCategory) => {
+    setFormError(null);
+    const base = Math.max(
+      1,
+      responseSummary.totalActual > 0
+        ? responseSummary.totalActual
+        : (report?.detectedCount ?? 1),
+    );
+    setEducatedPklCount(category === 'educated' ? String(base) : '0');
+    setRelocatedPklCount(category === 'relocated' ? String(base) : '0');
+    setEnforcedPklCount(category === 'enforced' ? String(base) : '0');
+  };
 
   // Sinkronkan rekomendasi otomatis lokasi binaan saat jumlah PKL direlokasi berubah
   useEffect(() => {
@@ -630,7 +660,7 @@ export default function ReportDetailPage() {
   const pageTitle = isRevisionMode
     ? 'Revise Form'
     : canSubmitAction
-      ? 'Follow-Up & Action Form'
+      ? 'Formulir Tindak Lanjut'
       : 'Report Details';
   const routeUrl = buildGoogleMapsRouteUrl(report.lat, report.lng);
   const statusMeta = REPORT_STATUS_META[report.status];
@@ -638,26 +668,26 @@ export default function ReportDetailPage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-white lg:h-screen lg:overflow-hidden">
       <div className="grid min-h-[calc(100vh-3.5rem)] grid-cols-1 lg:h-full lg:grid-cols-12">
-        {/* LEFT PANEL (#EEF4FC: Before Evidence, Details, Audit Log, Relocation Sites - Tetap Diam di Desktop) */}
-        <section className="flex flex-col justify-between gap-5 bg-[#EEF4FC] p-4 sm:p-6 lg:col-span-6 lg:h-full lg:overflow-y-auto lg:rounded-r-3xl lg:shadow-[6px_0_24px_-12px_rgba(4,63,165,0.16)] lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
-          <div className="space-y-4">
+        {/* LEFT PANEL (#EEF4FC: Before Evidence, Detail, Riwayat Aktivitas, Lokasi Binaan Terdekat) */}
+        <section className="patra-blue-scroll flex flex-col justify-between gap-4 bg-[#EEF4FC] p-4 sm:p-4 lg:col-span-6 lg:h-full lg:overflow-y-auto lg:rounded-r-3xl lg:p-4 lg:shadow-[6px_0_24px_-12px_rgba(4,63,165,0.16)] xl:p-5">
+          <div className="space-y-3">
             {/* Top Bar */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => navigate('/satpol/laporan')}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#C7DDF7] text-primary transition hover:bg-primary hover:text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C7DDF7] text-primary transition hover:bg-primary hover:text-white xl:h-9 xl:w-9"
                 aria-label="Kembali ke Reports & Actions"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <h1 className="text-xl font-extrabold tracking-tight text-primary sm:text-2xl">
+              <h1 className="text-lg font-extrabold tracking-tight text-primary sm:text-xl xl:text-2xl">
                 {pageTitle}
               </h1>
               {!canSubmitAction && (
                 <span
                   className={cn(
-                    'rounded-full border px-3.5 py-0.5 text-xs font-bold',
+                    'rounded-full border px-3 py-0.5 text-xs font-bold',
                     statusMeta.badgeClass,
                   )}
                 >
@@ -666,8 +696,8 @@ export default function ReportDetailPage() {
               )}
             </div>
 
-            {/* Before Snapshot + Details Box */}
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
+            {/* Before Snapshot + Detail Box */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div
                 onClick={() =>
                   setLightboxImage({
@@ -675,7 +705,7 @@ export default function ReportDetailPage() {
                     title: `Before Evidence • ${report.reportCode}`,
                   })
                 }
-                className="relative cursor-pointer overflow-hidden rounded-2xl bg-video-frame shadow-sm sm:col-span-7"
+                className="relative max-h-[185px] cursor-pointer overflow-hidden rounded-2xl bg-video-frame shadow-sm sm:col-span-7 sm:max-h-[195px]"
                 title="Klik untuk memperbesar foto Before (tanpa sensor wajah)"
               >
                 {/* STRICT: NO face blur on internal government view */}
@@ -689,31 +719,33 @@ export default function ReportDetailPage() {
                 </span>
               </div>
 
-              <div className="flex flex-col justify-between rounded-2xl bg-[#DCE8F8] p-4 text-xs sm:col-span-5">
+              <div className="flex flex-col justify-between rounded-2xl bg-[#DCE8F8] p-3 text-xs sm:col-span-5 xl:p-3.5">
                 <div>
-                  <h2 className="text-base font-extrabold text-primary">Details</h2>
-                  <dl className="mt-2 space-y-1 text-[11px] leading-snug text-primary/90">
+                  <h2 className="text-sm font-extrabold text-primary xl:text-base">Detail</h2>
+                  <dl className="mt-1.5 space-y-0.5 text-[10.5px] leading-snug text-primary/90 xl:text-[11px]">
                     <div>
-                      <span className="font-semibold">Ticket ID:</span>{' '}
+                      <span className="font-semibold">ID Tiket:</span>{' '}
                       <span className="font-mono font-bold">{report.reportCode}</span>
                     </div>
                     <div>
-                      <span className="font-semibold">Timestamp:</span>{' '}
+                      <span className="font-semibold">Waktu Kejadian:</span>{' '}
                       <span>{formatWibDateTime(report.createdAt)}</span>
                     </div>
                     <div>
-                      <span className="font-semibold">Address:</span>{' '}
-                      <span>{report.address}</span>
+                      <span className="font-semibold">Alamat:</span>{' '}
+                      <span className="line-clamp-2" title={report.address}>
+                        {report.address}
+                      </span>
                     </div>
                     <div>
-                      <span className="font-semibold">Coordinates:</span>{' '}
+                      <span className="font-semibold">Koordinat:</span>{' '}
                       <span className="font-mono">
                         {report.lat.toFixed(5)}, {report.lng.toFixed(5)}
                       </span>
                     </div>
                     {report.assignedTeam && (
                       <div>
-                        <span className="font-semibold">Patrol Team:</span>{' '}
+                        <span className="font-semibold">Tim Patroli:</span>{' '}
                         <span>{report.assignedTeam.name}</span>
                       </div>
                     )}
@@ -725,28 +757,28 @@ export default function ReportDetailPage() {
                     href={routeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-primary/90"
+                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-[10.5px] font-bold text-white shadow-sm transition hover:bg-primary/90 xl:text-[11px]"
                   >
-                    <span>Show Route to Event</span>
-                    <ExternalLink className="h-3 w-3" />
+                    <span>Lihat Rute ke Lokasi</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" />
                   </a>
                 )}
               </div>
             </div>
 
-            {/* Immutable Audit Log Card */}
-            <div className="rounded-2xl bg-[#DCE8F8] p-4 shadow-sm">
+            {/* Riwayat Aktivitas (Immutable Audit Log Card) */}
+            <div className="rounded-2xl bg-[#DCE8F8] p-3 shadow-sm xl:p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-primary">
-                  Immutable Audit Log
+                <h2 className="text-sm font-extrabold text-primary xl:text-base">
+                  Riwayat Aktivitas
                 </h2>
                 <span className="font-mono text-[10px] font-semibold text-primary/70">
                   Append-Only • SDG 16
                 </span>
               </div>
-              <ol className="mt-3 max-h-44 space-y-2.5 overflow-y-auto border-l-2 border-primary/60 pl-4 pr-2">
+              <ol className="patra-blue-scroll mt-2 max-h-24 space-y-2 overflow-y-auto border-l-2 border-primary/60 pl-4 pr-2 xl:max-h-28">
                 {report.auditLogs.map((log) => (
-                  <li key={log.id} className="relative text-[11px] text-primary">
+                  <li key={log.id} className="relative text-[10.5px] text-primary xl:text-[11px]">
                     <span className="absolute -left-[22px] top-1 h-2.5 w-2.5 rounded-full bg-primary" />
                     <p className="leading-snug">
                       <span className="font-mono font-semibold">
@@ -765,134 +797,256 @@ export default function ReportDetailPage() {
               </ol>
             </div>
 
-            {/* Relocation Sites & Guides Card (Dengan Kapasitas & Waterfall 4-Tier) */}
-            <div className="relative overflow-hidden rounded-2xl bg-[#DCE8F8] p-4 shadow-sm sm:pr-36">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-extrabold text-primary">
-                  Relocation Sites &amp; Guides
-                </h2>
-                {report.relocationMatchStatus && (
-                  <span
-                    className={cn(
-                      'rounded-full border px-2 py-0.5 text-[10px] font-bold',
-                      RELOCATION_MATCH_META[report.relocationMatchStatus].badgeClass,
-                    )}
-                  >
-                    {RELOCATION_MATCH_META[report.relocationMatchStatus].label}
-                  </span>
-                )}
-              </div>
-
-              {report.relocationAllocations.length > 0 && (
-                <div className="mt-2 rounded-xl bg-white/80 p-2.5 text-[11px] text-primary">
-                  <p className="font-bold">Rekomendasi Alokasi Otomatis:</p>
-                  <ul className="mt-1 space-y-0.5">
-                    {report.relocationAllocations.map((alloc) => (
-                      <li key={alloc.id} className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium">
-                          #{alloc.rankOrder} {alloc.relocationSiteName}
-                        </span>
-                        <span className="shrink-0 font-mono font-bold">
-                          {alloc.allocatedCount} PKL
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+            {/* Lokasi Binaan Terdekat (Single Source Horizontal Rail di Panel Kiri) */}
+            <div className="rounded-2xl bg-[#DCE8F8] p-3 shadow-sm xl:p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h2 className="text-base font-extrabold text-primary">
+                    Lokasi Binaan Terdekat
+                  </h2>
+                  {canSubmitAction && responseSummary.relocated > 0 && (
+                    <span
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums',
+                        relocationValidation.totalAllocated === responseSummary.relocated
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-amber-200 bg-amber-50 text-amber-800',
+                      )}
+                    >
+                      {relocationValidation.totalAllocated}/{responseSummary.relocated} PKL
+                    </span>
+                  )}
+                  {!canSubmitAction && report.relocationMatchStatus && (
+                    <span
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 text-[10px] font-bold',
+                        RELOCATION_MATCH_META[report.relocationMatchStatus].badgeClass,
+                      )}
+                    >
+                      {RELOCATION_MATCH_META[report.relocationMatchStatus].label}
+                    </span>
+                  )}
                 </div>
-              )}
 
-              {report.unaccommodatedPklCount > 0 && (
-                <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-700">
-                  {report.unaccommodatedPklCount} PKL belum tertampung,|koordinasikan
-                  dengan Sudin UMKM.
-                </p>
-              )}
-
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold underline underline-offset-2 text-primary">
-                  Nearest Designated Sites ({candidateSites.length}):
-                </p>
-                {candidateSites.length > 3 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllLeftSites((prev) => !prev)}
-                    className="text-[10.5px] font-semibold text-primary underline underline-offset-2 hover:text-secondary"
-                  >
-                    {showAllLeftSites
-                      ? 'Ringkas (3 terdekat)'
-                      : `Lihat semua (${candidateSites.length})`}
-                  </button>
-                )}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {canSubmitAction &&
+                    responseSummary.relocated > 0 &&
+                    hasManualSiteSelection && (
+                      <button
+                        type="button"
+                        onClick={handleResetRecommendedSites}
+                        className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-[#E9F1FD]"
+                      >
+                        <RotateCcw className="h-2.5 w-2.5" />
+                        <span>Reset</span>
+                      </button>
+                    )}
+                  {candidateSites.length > 2 && (
+                    <div className="hidden items-center gap-1 sm:flex">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sitesRailRef.current?.scrollBy({
+                            left: -260,
+                            behavior: 'smooth',
+                          })
+                        }
+                        aria-label="Geser daftar lokasi ke kiri"
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-primary/20 bg-white text-primary transition hover:bg-primary hover:text-white"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sitesRailRef.current?.scrollBy({
+                            left: 260,
+                            behavior: 'smooth',
+                          })
+                        }
+                        aria-label="Geser daftar lokasi ke kanan"
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-primary/20 bg-white text-primary transition hover:bg-primary hover:text-white"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {candidateSites.length === 0 ? (
-                <p className="mt-1.5 text-[11px] text-primary/80">
-                  Belum ada data Lokasi Binaan terdaftar di kota ini.
+                <p className="mt-2.5 rounded-xl bg-white/80 px-3 py-3 text-center text-[11px] text-primary/75">
+                  Belum ada data Lokasi Binaan aktif terdaftar di kota ini.
                 </p>
               ) : (
-                <div className="mt-1.5 space-y-2 text-[11px] text-primary">
-                  {(showAllLeftSites ? candidateSites : candidateSites.slice(0, 3)).map(
-                    (site, index) => {
-                      const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
-                      const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
-                      return (
-                        <div key={site.id}>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="font-bold">Site {index + 1}:</span>
-                            <span className="font-medium">{site.name}</span>
-                            <span className="font-mono font-bold">
-                              • ±{site.distanceLabel}
-                            </span>
-                            <span
-                              className={cn(
-                                'rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold',
-                                capMeta.badgeClass,
-                              )}
-                            >
-                              {capMeta.label}
-                            </span>
-                            {siteRoute && (
-                              <a
-                                href={siteRoute}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[10px] font-semibold underline underline-offset-2 hover:text-secondary"
-                              >
-                                Open Route
-                              </a>
-                            )}
-                          </div>
-                          <p className="font-mono text-[10px] text-primary/85">
-                            Slot: {site.occupiedCapacity}/{site.maxCapacity} terisi
-                            {site.pendingCapacity > 0
-                              ? ` • Pending ${site.pendingCapacity}`
-                              : ''}{' '}
-                            • Sisa efektif {site.effectiveAvailableCapacity} slot
+                <div
+                  ref={sitesRailRef}
+                  className="patra-blue-scroll mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2"
+                >
+                  {candidateSites.map((site) => {
+                    const allocated = canSubmitAction
+                      ? (siteAllocations[site.id] ?? 0)
+                      : (report.relocationAllocations.find(
+                          (a) => a.relocationSiteId === site.id,
+                        )?.allocatedCount ?? 0);
+                    const isSelected = allocated > 0;
+                    const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
+                    const isFull = site.availableCapacity <= 0;
+                    const effectiveBarPct = Math.min(
+                      100,
+                      Math.round(
+                        ((site.occupiedCapacity + site.pendingCapacity) /
+                          Math.max(1, site.maxCapacity)) *
+                          100,
+                      ),
+                    );
+
+                    return (
+                      <div
+                        key={site.id}
+                        className={cn(
+                          'flex w-[216px] shrink-0 snap-start flex-col justify-between rounded-xl border bg-white p-2.5 shadow-sm transition sm:w-[228px] xl:p-3',
+                          isSelected
+                            ? 'border-primary ring-1 ring-primary/35'
+                            : 'border-transparent hover:border-primary/30',
+                          isFull && !isSelected && 'opacity-80',
+                        )}
+                      >
+                        <div>
+                          <h3
+                            title={site.name}
+                            className="line-clamp-2 text-[11.5px] font-extrabold leading-snug text-[#002870] xl:text-xs"
+                          >
+                            {site.name}
+                          </h3>
+                          <p
+                            title={site.address}
+                            className="mt-0.5 line-clamp-1 text-[10px] leading-snug text-slate-400"
+                          >
+                            {site.address}
                           </p>
-                          <p className="text-[10px] text-primary/75">{site.address}</p>
-                          {site.facilities.length > 0 && (
-                            <p className="text-[10px] text-primary/75">
-                              Fasilitas: {site.facilities.join(', ')}
-                            </p>
+
+                          <div className="mt-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#DCE8F8] px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              <span>±{site.distanceLabel}</span>
+                            </span>
+                          </div>
+
+                          <div className="mt-2">
+                            <div className="flex items-center justify-between gap-1 text-[10px] text-primary/85">
+                              <span>
+                                Kapasitas Terisi:{' '}
+                                <strong className="font-mono font-bold text-primary">
+                                  {site.occupiedCapacity}/{site.maxCapacity}
+                                </strong>
+                              </span>
+                              <span className="font-mono text-[9.5px] font-semibold text-slate-500">
+                                {site.pendingCapacity > 0
+                                  ? `Sisa ${site.effectiveAvailableCapacity} (+${site.pendingCapacity})`
+                                  : `Sisa ${site.effectiveAvailableCapacity}`}
+                              </span>
+                            </div>
+                            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                              <div
+                                className={cn(
+                                  'h-full rounded-full transition-all',
+                                  site.effectiveAvailableCapacity <= 0
+                                    ? 'bg-red-500'
+                                    : site.capacityStatus === 'NEAR_FULL'
+                                      ? 'bg-amber-500'
+                                      : 'bg-emerald-500',
+                                )}
+                                style={{ width: `${effectiveBarPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 flex items-center justify-between gap-2 pt-0.5">
+                          {siteRoute ? (
+                            <a
+                              href={siteRoute}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10.5px] font-bold text-primary underline underline-offset-2 hover:text-secondary"
+                            >
+                              Panduan Rute
+                            </a>
+                          ) : (
+                            <span />
+                          )}
+
+                          {!canSubmitAction ? (
+                            allocated > 0 ? (
+                              <span className="rounded-full bg-[#DCE8F8] px-2.5 py-1 font-mono text-[10px] font-bold text-primary">
+                                {allocated} PKL
+                              </span>
+                            ) : null
+                          ) : isFull ? (
+                            <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-700">
+                              Penuh
+                            </span>
+                          ) : responseSummary.relocated > 0 && allocated > 0 ? (
+                            <div className="inline-flex items-center gap-0.5 rounded-full border border-primary/40 bg-[#EEF4FC] px-1 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustSiteSlot(site, allocated - 1)}
+                                aria-label={`Kurangi slot ${site.name}`}
+                                className="flex h-5 w-5 items-center justify-center rounded-full text-primary transition hover:bg-white"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <input
+                                type="number"
+                                min={0}
+                                max={Math.min(
+                                  site.availableCapacity,
+                                  responseSummary.relocated,
+                                )}
+                                value={allocated}
+                                onChange={(e) =>
+                                  handleAdjustSiteSlot(
+                                    site,
+                                    Number.parseInt(e.target.value, 10) || 0,
+                                  )
+                                }
+                                aria-label={`Jumlah PKL untuk ${site.name}`}
+                                className="w-7 bg-transparent text-center font-mono text-[11px] font-bold text-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={
+                                  allocated >=
+                                    Math.min(
+                                      site.availableCapacity,
+                                      responseSummary.relocated,
+                                    ) ||
+                                  relocationValidation.totalAllocated >=
+                                    responseSummary.relocated
+                                }
+                                onClick={() => handleAdjustSiteSlot(site, allocated + 1)}
+                                aria-label={`Tambah slot ${site.name}`}
+                                className="flex h-5 w-5 items-center justify-center rounded-full text-primary transition hover:bg-white disabled:opacity-40"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickSelectSite(site)}
+                              className="rounded-full bg-[#C7DDF7] px-3 py-1 text-[10px] font-bold text-primary transition hover:bg-primary hover:text-white"
+                            >
+                              Pilih Lokasi Ini
+                            </button>
                           )}
                         </div>
-                      );
-                    },
-                  )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
-
-              <p className="mt-3 text-xs font-bold underline underline-offset-2 text-primary">
-                Persuasive Education:
-              </p>
-              <ul className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 text-[11px] font-medium text-primary sm:grid-cols-2">
-                <li>• Emphasize public safety</li>
-                <li>• Greet politely &amp; listen first</li>
-                <li>• Explain permit process</li>
-                <li>• Share relocation options</li>
-              </ul>
-
-              <SatpolWaveOfficerSvg className="pointer-events-none bottom-0 right-1 hidden h-44 w-36 sm:absolute sm:block" />
             </div>
           </div>
         </section>
@@ -911,16 +1065,19 @@ export default function ReportDetailPage() {
             </div>
           )}
 
-          <div className="flex flex-1 flex-col justify-start p-4 sm:p-6 lg:px-8 lg:py-6">
+          <div className="flex flex-1 flex-col p-4 sm:p-5 lg:px-6 lg:py-5 xl:px-8 xl:py-6">
             {canSubmitAction ? (
-              <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl space-y-4">
+              <form
+                onSubmit={handleSubmit}
+                className="mx-auto my-auto w-full max-w-2xl space-y-4 xl:space-y-5"
+              >
                 {formError && (
                   <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
                     {formError}
                   </div>
                 )}
 
-                {/* Drop Your Evidence (Single Compressed Image, Mobile Capture Ready) */}
+                {/* Unggah Bukti Foto (Single Compressed Image, Mobile Capture Ready) */}
                 <label
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -929,7 +1086,7 @@ export default function ReportDetailPage() {
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={(e) => void handleDrop(e)}
                   className={cn(
-                    'flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-primary bg-[#E3EEFB] px-5 py-4 text-center transition',
+                    'flex min-h-[128px] cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-primary bg-[#E3EEFB] px-4 py-4 text-center transition xl:min-h-[144px]',
                     isDragging && 'bg-[#DCE8F8] ring-2 ring-primary/30',
                   )}
                 >
@@ -947,536 +1104,220 @@ export default function ReportDetailPage() {
                       <span>Mengompresi foto bukti...</span>
                     </div>
                   ) : afterPreviewUrl ? (
-                    <div className="w-full space-y-2.5">
+                    <div className="w-full space-y-2">
                       <img
                         src={afterPreviewUrl}
                         alt="Preview Foto After"
-                        className="mx-auto max-h-48 rounded-2xl object-cover shadow-sm"
+                        className="mx-auto max-h-40 rounded-2xl object-cover shadow-sm"
                       />
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#043FA5] to-[#2B68C9] px-4 py-1.5 text-[11px] font-bold text-white shadow">
-                        Replace Photo ({Math.round((afterFile?.size ?? 0) / 1024)} KB)
+                        Ganti Foto ({Math.round((afterFile?.size ?? 0) / 1024)} KB)
                       </span>
                     </div>
                   ) : (
                     <>
-                      <p className="text-base font-extrabold text-primary">
-                        Drop Your Evidence
+                      <p className="text-sm font-extrabold text-primary xl:text-base">
+                        Unggah Bukti Foto
                       </p>
-                      <p className="mt-1 text-[11px] text-primary/70">
-                        *Accepted formats: JPG, PNG (Auto-compressed ≤ 1.5 MB, max 4 MB)
+                      <p className="mt-0.5 text-[11px] text-primary/70">
+                        *Format didukung: JPG, PNG (Dikompresi otomatis)
                       </p>
-                      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#043FA5] to-[#2B68C9] px-5 py-2 text-xs font-bold text-white shadow">
+                      <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#043FA5] to-[#2B68C9] px-4 py-1.5 text-xs font-bold text-white shadow xl:px-5 xl:py-2">
                         <Plus className="h-3.5 w-3.5" />
-                        <span>Add Photo</span>
+                        <span>Tambah File</span>
                       </span>
                     </>
                   )}
                 </label>
 
-                {/* Hasil Respons PKL Pasca-Edukasi (3-Outcome Breakdown) */}
+                {/* Hasil Respons Pedagang (3-Outcome Breakdown dengan Stepper & Maks.) */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-base font-extrabold text-primary">
-                      Hasil Respons PKL Pasca-Edukasi
-                    </label>
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
+                    <h2 className="text-sm font-extrabold text-primary xl:text-base">
+                      Hasil Respons Pedagang
+                    </h2>
+                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold tabular-nums xl:text-[11px]">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
                         AI: {report.detectedCount} PKL
                       </span>
-                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-primary">
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
                         Aktual: {responseSummary.totalActual} PKL
                       </span>
                     </div>
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-                    Seluruh PKL diedukasi secara persuasif terlebih dahulu. Isikan jumlah PKL pada masing-masing respons di bawah ini.
-                  </p>
 
-                  {/* Preset 1-Klik untuk kasus seragam */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    {(() => {
-                      const base = Math.max(
-                        1,
-                        responseSummary.totalActual > 0
-                          ? responseSummary.totalActual
-                          : report.detectedCount,
-                      );
-                      const applyPreset = (edu: number, rel: number, enf: number) => {
-                        setEducatedPklCount(String(edu));
-                        setRelocatedPklCount(String(rel));
-                        setEnforcedPklCount(String(enf));
-                      };
+                  <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {(
+                      [
+                        {
+                          key: 'educated',
+                          id: 'educatedPklCount',
+                          title: 'Pindah Mandiri',
+                          subtitle: 'Mengosongkan tempat sendiri',
+                          rawValue: educatedPklCount,
+                          onChange: setEducatedPklCount,
+                          cardBorder: 'border-emerald-300',
+                          titleColor: 'text-emerald-900',
+                          innerBorder: 'border-emerald-200',
+                          maxBtnClass:
+                            'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
+                        },
+                        {
+                          key: 'relocated',
+                          id: 'relocatedPklCount',
+                          title: 'Direlokasi',
+                          subtitle: 'Bersedia pindah ke lokasi binaan',
+                          rawValue: relocatedPklCount,
+                          onChange: setRelocatedPklCount,
+                          cardBorder: 'border-blue-300',
+                          titleColor: 'text-primary',
+                          innerBorder: 'border-blue-200',
+                          maxBtnClass: 'bg-blue-50 text-primary hover:bg-blue-100',
+                        },
+                        {
+                          key: 'enforced',
+                          id: 'enforcedPklCount',
+                          title: 'Menolak / Penindakan',
+                          subtitle: 'Penindakan & pantauan lanjutan',
+                          rawValue: enforcedPklCount,
+                          onChange: setEnforcedPklCount,
+                          cardBorder: 'border-rose-300',
+                          titleColor: 'text-rose-900',
+                          innerBorder: 'border-rose-200',
+                          maxBtnClass: 'bg-rose-50 text-rose-700 hover:bg-rose-100',
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const currentVal = getCategoryValue(item.key);
                       return (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => applyPreset(base, 0, 0)}
-                            className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100"
-                          >
-                            Semua Pindah Mandiri ({base})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => applyPreset(0, base, 0)}
-                            className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-blue-100"
-                          >
-                            Semua Direlokasi ({base})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => applyPreset(0, 0, base)}
-                            className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100"
-                          >
-                            Semua Penindakan ({base})
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </div>
-
-                  {/* 3 Input Jumlah Respons PKL */}
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3">
-                      <label
-                        htmlFor="educatedPklCount"
-                        className="block text-xs font-extrabold text-emerald-900"
-                      >
-                        Pindah Mandiri
-                      </label>
-                      <input
-                        id="educatedPklCount"
-                        type="number"
-                        min={0}
-                        max={200}
-                        value={educatedPklCount}
-                        onChange={(e) => setEducatedPklCount(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-mono text-sm font-bold text-primary focus:border-primary focus:outline-none"
-                      />
-                      <p className="mt-1 text-[10px] leading-tight text-slate-500">
-                        Mengosongkan tempat sendiri, 0 slot lapak
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
-                      <label
-                        htmlFor="relocatedPklCount"
-                        className="block text-xs font-extrabold text-primary"
-                      >
-                        Direlokasi (Lokbin)
-                      </label>
-                      <input
-                        id="relocatedPklCount"
-                        type="number"
-                        min={0}
-                        max={200}
-                        value={relocatedPklCount}
-                        onChange={(e) => setRelocatedPklCount(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-mono text-sm font-bold text-primary focus:border-primary focus:outline-none"
-                      />
-                      <p className="mt-1 text-[10px] leading-tight text-slate-500">
-                        Bersedia pindah &amp; masuk waterfall kuota
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3">
-                      <label
-                        htmlFor="enforcedPklCount"
-                        className="block text-xs font-extrabold text-amber-900"
-                      >
-                        Menolak / Penindakan
-                      </label>
-                      <input
-                        id="enforcedPklCount"
-                        type="number"
-                        min={0}
-                        max={200}
-                        value={enforcedPklCount}
-                        onChange={(e) => setEnforcedPklCount(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 font-mono text-sm font-bold text-primary focus:border-primary focus:outline-none"
-                      />
-                      <p className="mt-1 text-[10px] leading-tight text-slate-500">
-                        Penindakan lanjutan &amp; pantauan hotspot
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Daftar Lokasi Binaan Terdekat (Horizontal Rail - Tanpa Scroll Vertikal) */}
-                <div className="rounded-2xl border border-primary/20 bg-[#F4F8FE] p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
-                      <h3 className="text-xs font-extrabold text-primary sm:text-sm">
-                        Lokasi Binaan Terdekat
-                      </h3>
-                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-primary/80 shadow-sm">
-                        {candidateSites.length} lokasi
-                      </span>
-                      {responseSummary.relocated > 0 && (
-                        <span
+                        <div
+                          key={item.key}
                           className={cn(
-                            'rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums',
-                            relocationValidation.totalAllocated === responseSummary.relocated
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : 'border-amber-200 bg-amber-50 text-amber-800',
+                            'flex min-w-0 flex-col justify-between rounded-2xl border bg-white p-2.5 shadow-sm xl:p-3',
+                            item.cardBorder,
                           )}
                         >
-                          {relocationValidation.totalAllocated}/{responseSummary.relocated} PKL
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      {responseSummary.relocated > 0 && hasManualSiteSelection && (
-                        <button
-                          type="button"
-                          onClick={handleResetRecommendedSites}
-                          className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-white px-2 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-[#E9F1FD]"
-                        >
-                          <RotateCcw className="h-2.5 w-2.5" />
-                          <span>Reset</span>
-                        </button>
-                      )}
-                      {candidateSites.length > 2 && (
-                        <div className="hidden items-center gap-1 sm:flex">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              sitesRailRef.current?.scrollBy({
-                                left: -260,
-                                behavior: 'smooth',
-                              })
-                            }
-                            aria-label="Geser daftar lokasi ke kiri"
-                            className="flex h-6 w-6 items-center justify-center rounded-full border border-primary/20 bg-white text-primary transition hover:bg-primary hover:text-white"
-                          >
-                            <ChevronLeft className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              sitesRailRef.current?.scrollBy({
-                                left: 260,
-                                behavior: 'smooth',
-                              })
-                            }
-                            aria-label="Geser daftar lokasi ke kanan"
-                            className="flex h-6 w-6 items-center justify-center rounded-full border border-primary/20 bg-white text-primary transition hover:bg-primary hover:text-white"
-                          >
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {candidateSites.length === 0 ? (
-                    <p className="mt-2 rounded-xl border border-dashed border-primary/25 bg-white/80 px-3 py-2.5 text-center text-[11px] text-slate-500">
-                      Belum ada Lokasi Binaan aktif terdaftar di kota ini.
-                    </p>
-                  ) : (
-                    <div
-                      ref={sitesRailRef}
-                      className="patra-blue-scroll mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1.5"
-                    >
-                      {candidateSites.map((site, index) => {
-                        const allocated = siteAllocations[site.id] ?? 0;
-                        const isSelected = allocated > 0;
-                        const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
-                        const siteRoute = buildGoogleMapsRouteUrl(site.lat, site.lng);
-                        const isFull = site.availableCapacity <= 0;
-                        const effectiveBarPct = Math.min(
-                          100,
-                          Math.round(
-                            ((site.occupiedCapacity + site.pendingCapacity) /
-                              Math.max(1, site.maxCapacity)) *
-                              100,
-                          ),
-                        );
-
-                        return (
-                          <div
-                            key={site.id}
-                            className={cn(
-                              'flex w-[228px] shrink-0 snap-start flex-col justify-between rounded-xl border bg-white p-2.5 transition sm:w-[244px]',
-                              isSelected
-                                ? 'border-primary bg-[#EDF4FF]/80 ring-1 ring-primary/35'
-                                : 'border-slate-200/90 hover:border-primary/40',
-                              isFull && !isSelected && 'opacity-75',
-                            )}
-                          >
-                            <div>
-                              {/* Baris atas: Rank, Jarak, Status */}
-                              <div className="flex items-center justify-between gap-1">
-                                <div className="flex items-center gap-1">
-                                  <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-primary">
-                                    #{index + 1}
-                                    {index === 0 ? ' Terdekat' : ''}
-                                  </span>
-                                  <span className="font-mono text-[10px] font-bold text-primary/85">
-                                    ±{site.distanceLabel}
-                                  </span>
-                                </div>
-                                <span
-                                  className={cn(
-                                    'shrink-0 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold leading-none',
-                                    capMeta.badgeClass,
-                                  )}
-                                >
-                                  {capMeta.label}
-                                </span>
-                              </div>
-
-                              {/* Nama & Alamat ringkas */}
-                              <p
-                                title={site.name}
-                                className="mt-1.5 truncate text-xs font-extrabold text-slate-900"
-                              >
-                                {site.name}
-                              </p>
-                              <p
-                                title={site.address}
-                                className="mt-0.5 truncate text-[10px] text-slate-500"
-                              >
-                                {site.address}
-                              </p>
-
-                              {/* Sisa Kuota & Progress Bar */}
-                              <div className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5">
-                                <div className="flex items-center justify-between gap-1 font-mono text-[10px]">
-                                  <span className="font-bold">
-                                    Sisa{' '}
-                                    <span
-                                      className={
-                                        site.effectiveAvailableCapacity <= 0
-                                          ? 'text-red-700'
-                                          : site.capacityStatus === 'NEAR_FULL'
-                                            ? 'text-amber-700'
-                                            : 'text-emerald-700'
-                                      }
-                                    >
-                                      {site.effectiveAvailableCapacity} slot
-                                    </span>
-                                  </span>
-                                  <span className="text-slate-500">
-                                    {site.occupiedCapacity}/{site.maxCapacity}
-                                    {site.pendingCapacity > 0
-                                      ? ` (+${site.pendingCapacity})`
-                                      : ''}
-                                  </span>
-                                </div>
-                                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-200">
-                                  <div
-                                    className={cn(
-                                      'h-full rounded-full transition-all',
-                                      site.effectiveAvailableCapacity <= 0
-                                        ? 'bg-red-500'
-                                        : site.capacityStatus === 'NEAR_FULL'
-                                          ? 'bg-amber-500'
-                                          : 'bg-emerald-500',
-                                    )}
-                                    style={{ width: `${effectiveBarPct}%` }}
-                                  />
-                                </div>
-                              </div>
-
-                              {/* Kategori & Fasilitas 1 baris ringkas */}
-                              {(site.tradeCategories.length > 0 ||
-                                site.facilities.length > 0) && (
-                                <p
-                                  title={[
-                                    site.tradeCategories.length > 0
-                                      ? `Kategori: ${site.tradeCategories.join(', ')}`
-                                      : '',
-                                    site.facilities.length > 0
-                                      ? `Fasilitas: ${site.facilities.join(', ')}`
-                                      : '',
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' | ')}
-                                  className="mt-1.5 truncate text-[10px] text-slate-500"
-                                >
-                                  {site.tradeCategories.slice(0, 2).join(', ')}
-                                  {site.tradeCategories.length > 0 &&
-                                  site.facilities.length > 0
-                                    ? ' • '
-                                    : ''}
-                                  {site.facilities.slice(0, 2).join(', ')}
-                                </p>
+                          <div>
+                            <label
+                              htmlFor={item.id}
+                              className={cn(
+                                'block text-[11.5px] font-extrabold leading-tight xl:text-xs',
+                                item.titleColor,
                               )}
-                            </div>
-
-                            {/* Footer Kartu: Rute & Tombol Aksi / Stepper */}
-                            <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2">
-                              {siteRoute ? (
-                                <a
-                                  href={siteRoute}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary underline underline-offset-2 hover:text-secondary"
-                                >
-                                  <span>Rute</span>
-                                  <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
-                              ) : (
-                                <span />
-                              )}
-
-                              {isFull ? (
-                                <span className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                                  Penuh
-                                </span>
-                              ) : responseSummary.relocated > 0 ? (
-                                allocated === 0 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleQuickSelectSite(site)}
-                                    className="rounded-md border border-primary/35 bg-white px-2.5 py-1 text-[10px] font-bold text-primary transition hover:bg-primary hover:text-white"
-                                  >
-                                    Pilih
-                                  </button>
-                                ) : (
-                                  <div className="inline-flex items-center gap-0.5 rounded-md border border-primary/40 bg-white p-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleAdjustSiteSlot(site, allocated - 1)
-                                      }
-                                      aria-label={`Kurangi slot ${site.name}`}
-                                      className="flex h-5 w-5 items-center justify-center rounded text-primary transition hover:bg-[#E9F1FD]"
-                                    >
-                                      <Minus className="h-3 w-3" />
-                                    </button>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={Math.min(
-                                        site.availableCapacity,
-                                        responseSummary.relocated,
-                                      )}
-                                      value={allocated}
-                                      onChange={(e) =>
-                                        handleAdjustSiteSlot(
-                                          site,
-                                          Number.parseInt(e.target.value, 10) || 0,
-                                        )
-                                      }
-                                      aria-label={`Jumlah PKL untuk ${site.name}`}
-                                      className="w-8 bg-transparent text-center font-mono text-[11px] font-bold text-primary focus:outline-none"
-                                    />
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        allocated >=
-                                          Math.min(
-                                            site.availableCapacity,
-                                            responseSummary.relocated,
-                                          ) ||
-                                        relocationValidation.totalAllocated >=
-                                          responseSummary.relocated
-                                      }
-                                      onClick={() =>
-                                        handleAdjustSiteSlot(site, allocated + 1)
-                                      }
-                                      aria-label={`Tambah slot ${site.name}`}
-                                      className="flex h-5 w-5 items-center justify-center rounded text-primary transition hover:bg-[#E9F1FD] disabled:opacity-40"
-                                    >
-                                      <Plus className="h-3 w-3" />
-                                    </button>
-                                  </div>
-                                )
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickSelectSite(site)}
-                                  className="rounded-md border border-primary/35 bg-white px-2.5 py-1 text-[10px] font-bold text-primary transition hover:bg-primary hover:text-white"
-                                >
-                                  Arahkan
-                                </button>
-                              )}
-                            </div>
+                            >
+                              {item.title}
+                            </label>
+                            <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
+                              {item.subtitle}
+                            </p>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
 
-                  {responseSummary.relocated > 0 && relocationValidation.error && (
-                    <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-red-700">
-                      {relocationValidation.error}
-                    </p>
-                  )}
+                          <div className="mt-2.5 space-y-1.5">
+                            <div
+                              className={cn(
+                                'flex w-full items-center justify-between rounded-lg border bg-white px-1 py-0.5',
+                                item.innerBorder,
+                              )}
+                            >
+                              <button
+                                type="button"
+                                disabled={currentVal <= 0}
+                                onClick={() => handleStepResponseCount(item.key, -1)}
+                                aria-label={`Kurangi jumlah ${item.title}`}
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-primary transition hover:bg-slate-100 disabled:opacity-35"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <input
+                                id={item.id}
+                                type="number"
+                                min={0}
+                                max={200}
+                                value={item.rawValue}
+                                onChange={(e) => {
+                                  setFormError(null);
+                                  item.onChange(e.target.value);
+                                }}
+                                className="min-w-0 flex-1 bg-transparent text-center font-mono text-xs font-bold text-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={currentVal >= 200}
+                                onClick={() => handleStepResponseCount(item.key, 1)}
+                                aria-label={`Tambah jumlah ${item.title}`}
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-primary transition hover:bg-slate-100 disabled:opacity-35"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
 
-                  {responseSummary.relocated > 0 &&
-                    !relocationValidation.error &&
-                    relocationValidation.unaccommodated > 0 && (
-                      <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-800">
-                        {relocationValidation.unaccommodated} PKL belum teralokasi. Geser
-                        ke samping untuk pilih lokasi lain atau lanjutkan koordinasi
-                        Sudin UMKM.
-                      </p>
-                    )}
+                            <button
+                              type="button"
+                              onClick={() => handleSetSingleResponseCategory(item.key)}
+                              title={`Set seluruh PKL ke ${item.title}`}
+                              className={cn(
+                                'w-full rounded-lg border py-1 text-center text-[10px] font-bold transition',
+                                item.innerBorder,
+                                item.maxBtnClass,
+                              )}
+                            >
+                              Maks.
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* Field Education Notes + Total Aktual & Info Relokasi Otomatis */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                {/* Catatan Lapangan + Jumlah Pedagang & Ringkasan Pengajuan */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 xl:gap-4">
                   <div className="flex flex-col sm:col-span-7">
                     <label
                       htmlFor="educationNotes"
-                      className="block text-base font-extrabold text-primary"
+                      className="block text-sm font-extrabold text-primary xl:text-base"
                     >
-                      Field Education Notes
+                      Catatan Lapangan
                     </label>
                     <textarea
                       id="educationNotes"
                       rows={4}
                       value={educationNotes}
                       onChange={(e) => setEducationNotes(e.target.value)}
-                      placeholder="Catat hasil pendekatan persuasif, alasan PKL pindah mandiri/relokasi/menolak..."
-                      className="mt-2 min-h-[100px] w-full flex-1 rounded-2xl border border-primary/50 bg-white px-4 py-2.5 text-xs leading-relaxed text-primary placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+                      placeholder="Uraikan respon pedagang, nama pemilik lapak (jika ada), atau situasi akhir trotoar."
+                      className="mt-1.5 min-h-[98px] w-full flex-1 rounded-2xl border border-primary/55 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-primary placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
                     />
                   </div>
 
-                  <div className="space-y-3 sm:col-span-5">
+                  <div className="flex flex-col justify-between space-y-2 sm:col-span-5">
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className="block text-base font-extrabold text-primary">
-                          Vendor Count
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          Total Otomatis
-                        </span>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 font-mono text-sm font-bold tabular-nums text-primary">
+                      <label
+                        htmlFor="vendorTotalSummary"
+                        className="block text-sm font-extrabold text-primary xl:text-base"
+                      >
+                        Jumlah Pedagang
+                      </label>
+                      <div
+                        id="vendorTotalSummary"
+                        className="mt-1.5 flex items-center justify-between rounded-2xl border border-primary/55 bg-white px-3.5 py-2.5 font-mono text-sm font-bold tabular-nums text-primary"
+                      >
                         <span>{responseSummary.totalActual} PKL</span>
-                        <span className="font-sans text-[10px] font-medium tabular-nums text-slate-500">
-                          ({responseSummary.educated} / {responseSummary.relocated} /{' '}
-                          {responseSummary.enforced})
+                        <span className="font-sans text-[10px] font-medium tabular-nums text-slate-400">
+                          {responseSummary.educated}/{responseSummary.relocated}/
+                          {responseSummary.enforced}
                         </span>
                       </div>
                     </div>
 
-                    <div
-                      className={cn(
-                        'flex min-h-[80px] items-center rounded-xl border px-3.5 py-2.5 text-xs leading-snug',
-                        responseSummary.relocationRequested
-                          ? 'border-blue-200 bg-blue-50 text-primary'
-                          : 'border-slate-200 bg-slate-50 text-slate-600',
-                      )}
-                    >
+                    <div className="space-y-1.5 text-xs leading-snug">
                       {responseSummary.relocationRequested ? (
-                        <div className="space-y-1 font-medium">
-                          <p>
-                            <span className="font-bold">Diteruskan ke Sudin UMKM</span>{' '}
-                            untuk alokasi{' '}
-                            <span className="font-bold">
-                              {responseSummary.relocated} slot Lokasi Binaan
-                            </span>
-                            .
+                        <>
+                          <p className="font-bold text-primary">
+                            Pengajuan {responseSummary.relocated} slot kepada Sudin UMKM
                           </p>
                           {relocationValidation.allocations.length > 0 && (
-                            <p className="text-[10.5px] text-primary/85">
-                              Tujuan:{' '}
+                            <p className="text-[11px] font-medium text-primary/85">
+                              Lokasi:{' '}
                               {relocationValidation.allocations
                                 .map((a) => {
                                   const s = candidateSites.find(
@@ -1487,12 +1328,26 @@ export default function ReportDetailPage() {
                                 .join(', ')}
                             </p>
                           )}
-                        </div>
+                        </>
                       ) : (
-                        <p className="font-medium">
+                        <p className="text-[11px] font-medium text-slate-500">
                           0 PKL direlokasi (tidak memakai slot Lokasi Binaan). Kasus tetap dikirim ke Sudin untuk verifikasi.
                         </p>
                       )}
+
+                      {responseSummary.relocated > 0 && relocationValidation.error && (
+                        <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-red-700">
+                          {relocationValidation.error}
+                        </p>
+                      )}
+
+                      {responseSummary.relocated > 0 &&
+                        !relocationValidation.error &&
+                        relocationValidation.unaccommodated > 0 && (
+                          <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-800">
+                            {relocationValidation.unaccommodated} PKL belum teralokasi. Pilih lokasi di panel kiri atau lanjutkan koordinasi Sudin UMKM.
+                          </p>
+                        )}
                     </div>
                   </div>
                 </div>
@@ -1505,12 +1360,12 @@ export default function ReportDetailPage() {
                   {submitMutation.isPending && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  <span>{isRevisionMode ? 'Resubmit Proof' : 'Submit Form'}</span>
+                  <span>{isRevisionMode ? 'Kirim Ulang Bukti' : 'Kirim Formulir'}</span>
                 </button>
               </form>
             ) : (
               /* READ-ONLY VIEW DETAILS (Sesuai Reports & Actions - View Details.png) */
-              <div className="mx-auto w-full max-w-xl space-y-4">
+              <div className="mx-auto my-auto w-full max-w-2xl space-y-4">
                 <div>
                   <h2 className="text-base font-extrabold text-primary">
                     After Photo Evidence
