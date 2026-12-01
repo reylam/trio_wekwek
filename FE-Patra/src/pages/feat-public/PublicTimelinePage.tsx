@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
+import CitySearchCombobox from '@/components/public/CitySearchCombobox';
 import {
   normalizeCityParam,
   resolvePublicTimelineRow,
@@ -50,7 +51,7 @@ export default function PublicTimelinePage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem-48px)] flex-col justify-center overflow-hidden bg-white px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+    <div className="relative flex min-h-[calc(100vh-4rem-48px)] flex-col justify-center overflow-x-clip bg-white px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
       {/* Latar Ilustrasi Perkotaan, Rumput & Jalan Beraspal (Sesuai Public - Timeline.png) */}
       <svg
         viewBox="0 0 1440 420"
@@ -114,25 +115,17 @@ export default function PublicTimelinePage() {
           </p>
 
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <select
-                aria-label="Filter wilayah timeline publik"
-                value={selectedCity}
-                onChange={(e) => handleCityChange(e.target.value)}
-                className="appearance-none rounded-full border border-slate-200 bg-white py-1.5 pl-3.5 pr-8 text-xs font-semibold text-primary shadow-sm outline-none transition hover:border-primary/40 focus:border-primary focus:ring-2 focus:ring-primary/15"
-              >
-                <option value="all">Semua Wilayah ({cities.length || 17})</option>
-                {cities.map((c) => (
-                  <option key={c.id} value={c.city}>
-                    {c.city}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary/70"
-                aria-hidden="true"
-              />
-            </div>
+            <CitySearchCombobox
+              cities={cities}
+              value={selectedCity}
+              onChange={handleCityChange}
+              isLoading={citiesQuery.isLoading}
+              variant="pill"
+              dropdownAlign="right"
+              placeholder={`Semua Wilayah (${cities.length || 17})`}
+              allLabel={`Semua Wilayah (${cities.length || 17})`}
+              className="w-[215px] sm:w-[245px]"
+            />
 
             <button
               type="button"
