@@ -111,6 +111,13 @@ export default function CctvLivePage() {
       void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: ['cctv'] });
 
+      const aiVerificationNote =
+        res.aiVerification?.status === 'VERIFIED_VALID'
+          ? ` • Gemini Layer 2: Terverifikasi (${Math.round((res.aiVerification.confidence ?? 0) * 100)}%).`
+          : res.aiVerification?.status === 'FALLBACK_UNVERIFIED'
+            ? ` • Gemini Layer 2: Fallback (${res.aiVerification.fallbackReason ?? 'Unverified'}).`
+            : '';
+
       if (res.outcome === 'CREATED') {
         const msg =
           payload.source === 'MANUAL'
@@ -125,7 +132,7 @@ export default function CctvLivePage() {
           variant: 'success',
           title: msg,
           description: res.report?.reportCode
-            ? `Kode laporan: ${res.report.reportCode} (${res.report.detectedCount} PKL).`
+            ? `Kode laporan: ${res.report.reportCode} (${res.report.detectedCount} PKL).${aiVerificationNote}`
             : undefined,
           actionLabel: 'View Report',
           actionTo: res.report?.id ? `/satpol/laporan/${res.report.id}` : '/satpol/laporan',
@@ -139,7 +146,7 @@ export default function CctvLivePage() {
         pushToast({
           variant: 'info',
           title: 'Laporan aktif diperbarui (Incident Merging)',
-          description: `Jumlah puncak PKL aktif menjadi ${res.report?.detectedCount ?? payload.currentActiveViolators}. Bukti sebelumnya tetap tersimpan di AuditLog.`,
+          description: `Jumlah puncak PKL aktif menjadi ${res.report?.detectedCount ?? payload.currentActiveViolators}. Bukti sebelumnya tetap tersimpan di AuditLog.${aiVerificationNote}`,
           actionLabel: 'View Report',
           actionTo: res.report?.id ? `/satpol/laporan/${res.report.id}` : '/satpol/laporan',
         });
@@ -150,6 +157,17 @@ export default function CctvLivePage() {
           description: 'Tidak ada duplikasi laporan baru dibuat.',
           actionLabel: 'View Report',
           actionTo: res.report?.id ? `/satpol/laporan/${res.report.id}` : '/satpol/laporan',
+        });
+      } else if (res.outcome === 'FALSE_POSITIVE_REJECTED') {
+        const objLabel = res.aiVerification?.observedObjectType ?? 'NON_PKL';
+        const confPct =
+          res.aiVerification?.confidence != null
+            ? ` (${Math.round(res.aiVerification.confidence * 100)}%)`
+            : '';
+        pushToast({
+          variant: 'info',
+          title: 'Deteksi disaring sebagai False Positive (Gemini Layer 2)',
+          description: `${res.aiVerification?.reason ?? 'Bukan pelanggaran PKL menetap.'} [${objLabel}${confPct}]`,
         });
       } else if (res.outcome === 'COOLDOWN_SUPPRESSED') {
         pushToast({

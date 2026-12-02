@@ -28,6 +28,10 @@ import {
 } from './geo.service.js';
 import type { StorageServicePort } from './storage.service.js';
 import { createPdfBeritaAcaraService } from './pdfBeritaAcara.service.js';
+import {
+  createGeminiVisionVerifier,
+  type AiVerificationServicePort,
+} from './aiVerification.service.js';
 import { createReportService } from './report.service.js';
 import { createReportController } from '../controller/report.controller.js';
 import { createReportRouter } from '../routes/report.route.js';
@@ -93,7 +97,13 @@ const DINAS_SMG_TOKEN = signAuthToken(
   TEST_JWT_SECRET,
 );
 
-function makeTestHarness(opts: { cooldownSec?: number; nowMs?: number } = {}) {
+function makeTestHarness(
+  opts: {
+    cooldownSec?: number;
+    nowMs?: number;
+    aiVerifier?: AiVerificationServicePort;
+  } = {},
+) {
   let currentTimeMs = opts.nowMs ?? new Date('2026-11-22T10:00:00.000Z').getTime();
   let uploadCounter = 0;
   let reportCounter = 0;
@@ -662,6 +672,8 @@ function makeTestHarness(opts: { cooldownSec?: number; nowMs?: number } = {}) {
   const service = createReportService({
     repo,
     storage,
+    aiVerifier:
+      opts.aiVerifier ?? createGeminiVisionVerifier({ enabled: false, apiKey: '' }),
     cooldownSec: opts.cooldownSec ?? 30,
     now: () => new Date(currentTimeMs),
   });
@@ -2056,6 +2068,196 @@ test('Report detail exposes all active availableRelocationSites sorted by distan
       (l: any) => l.action === 'ACTION_SUBMITTED',
     );
     assert.ok(actionAudit?.metadata?.allocations?.length === 2);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  }
+});
+
+test('Layer 2 Gemini Vision verifies AUTO_AI candidates, rejects false positives before upload, fail-safes on error, and skips MANUAL/NOOP', async () => {
+  let verifyCalls = 0;
+  let nextStatus: 'REJECT' | 'VALID' | 'FALLBACK' = 'REJECT';
+
+  const mockVerifier: AiVerificationServicePort = {
+    async verifyPklSnapshot(input) {
+      verifyCalls += 1;
+      if (nextStatus === 'REJECT') {
+        return {
+          status: 'REJECTED_FALSE_POSITIVE',
+          model: 'gemini-4-hydrogen',
+          isValidPklViolation: false,
+          confidence: 0.91,
+          observedObjectType: 'MOTOR_PARKIR',
+          estimatedPklCount: 0,
+          isOnRestrictedArea: true,
+          reason: 'Hanya motor parkir di bahu jalan, bukan gerobak PKL.',
+          latencyMs: 120,
+        };
+      }
+      if (nextStatus === 'VALID') {
+        return {
+          status: 'VERIFIED_VALID',
+          model: 'gemini-4-hydrogen',
+          isValidPklViolation: true,
+          confidence: 0.94,
+          observedObjectType: 'PKL_GEROBAK',
+          estimatedPklCount: input.yoloDetectedCount,
+          isOnRestrictedArea: true,
+          reason: 'Terlihat gerobak PKL menetap di area trotoar.',
+          latencyMs: 185,
+        };
+      }
+      return {
+        status: 'FALLBACK_UNVERIFIED',
+        model: 'gemini-4-hydrogen',
+        isValidPklViolation: null,
+        confidence: null,
+        observedObjectType: null,
+        estimatedPklCount: null,
+        isOnRestrictedArea: null,
+        reason: 'Timeout API Gemini; laporan diteruskan dengan mode fail-safe.',
+        latencyMs: 8000,
+        fallbackReason: 'TIMEOUT',
+      };
+    },
+  };
+
+  const harness = makeTestHarness({ cooldownSec: 0, aiVerifier: mockVerifier });
+  const { app, reports, auditLogs, uploadedFiles } = harness;
+  const server = app.listen(0);
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    // 1. AUTO_AI false positive -> ditolak tanpa upload Storage & tanpa buat report
+    nextStatus = 'REJECT';
+    const fpRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 1,
+        maxConfidence: 0.72,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(fpRes.status, 200);
+    const fpJson = (await fpRes.json()) as any;
+    assert.equal(fpJson.data.outcome, 'FALSE_POSITIVE_REJECTED');
+    assert.equal(fpJson.data.rejectedAsFalsePositive, true);
+    assert.equal(fpJson.data.aiVerification.status, 'REJECTED_FALSE_POSITIVE');
+    assert.equal(verifyCalls, 1);
+    assert.equal(uploadedFiles.length, 0);
+    assert.equal(reports.length, 0);
+
+    // 2. AUTO_AI valid -> buat report + simpan aiVerification ke AuditLog
+    nextStatus = 'VALID';
+    const validRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 1,
+        maxConfidence: 0.89,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(validRes.status, 201);
+    const validJson = (await validRes.json()) as any;
+    assert.equal(validJson.data.outcome, 'CREATED');
+    assert.equal(validJson.data.aiVerification.status, 'VERIFIED_VALID');
+    assert.equal(verifyCalls, 2);
+    assert.equal(uploadedFiles.length, 1);
+    assert.equal(reports.length, 1);
+    assert.equal((auditLogs[0]!.metadata as any)?.aiVerification?.status, 'VERIFIED_VALID');
+    assert.match(auditLogs[0]!.note ?? '', /Layer 2 Gemini: Terverifikasi 94%/);
+
+    // 3. MERGED_NOOP (jumlah sama) -> tidak memanggil Gemini lagi
+    const noopRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 1,
+        maxConfidence: 0.9,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(noopRes.status, 200);
+    assert.equal(((await noopRes.json()) as any).data.outcome, 'MERGED_NOOP');
+    assert.equal(verifyCalls, 2);
+    assert.equal(uploadedFiles.length, 1);
+
+    // 4. Eskalasi AUTO_AI yang ditolak Layer 2 -> tidak upload dan detectedCount tidak berubah
+    nextStatus = 'REJECT';
+    const escFpRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 2,
+        maxConfidence: 0.85,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(escFpRes.status, 200);
+    assert.equal(((await escFpRes.json()) as any).data.outcome, 'FALSE_POSITIVE_REJECTED');
+    assert.equal(verifyCalls, 3);
+    assert.equal(uploadedFiles.length, 1);
+    assert.equal(reports[0]!.detectedCount, 1);
+
+    // 5. Fallback / timeout Gemini pada kamera lain -> fail-safe tetap buat laporan & catat fallback
+    nextStatus = 'FALLBACK';
+    const fbRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-outside',
+        source: 'AUTO_AI',
+        currentActiveViolators: 2,
+        maxConfidence: 0.82,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(fbRes.status, 201);
+    const fbJson = (await fbRes.json()) as any;
+    assert.equal(fbJson.data.aiVerification.status, 'FALLBACK_UNVERIFIED');
+    assert.equal(verifyCalls, 4);
+    assert.equal(reports.length, 2);
+    const fbAudit = auditLogs[auditLogs.length - 1]!;
+    assert.equal((fbAudit.metadata as any)?.aiVerification?.fallbackReason, 'TIMEOUT');
+    assert.match(fbAudit.note ?? '', /Fallback\/Unverified \(TIMEOUT\)/);
+
+    // 6. MANUAL capture melewati Layer 2 Gemini sama sekali
+    const manualRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-smg-1',
+        source: 'MANUAL',
+        currentActiveViolators: 1,
+        maxConfidence: 0.99,
+        isSimulationMode: false,
+      }),
+    });
+    // Wilayah berbeda -> test Semarang via token Semarang
+    assert.equal(manualRes.status, 403);
+
+    const manualSmgRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_SMG_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-smg-1',
+        source: 'MANUAL',
+        currentActiveViolators: 1,
+        maxConfidence: 0.99,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(manualSmgRes.status, 201);
+    assert.equal(verifyCalls, 4);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }

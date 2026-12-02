@@ -29,6 +29,23 @@ export function isOriginAllowed(
   return false;
 }
 
+const parsedTimeoutMs = Number.parseInt(
+  process.env.GEMINI_VERIFICATION_TIMEOUT_MS || '8000',
+  10,
+);
+const geminiVerificationTimeoutMs = Number.isFinite(parsedTimeoutMs)
+  ? Math.min(25000, Math.max(1000, parsedTimeoutMs))
+  : 8000;
+
+const parsedMinConfidence = Number.parseFloat(
+  process.env.GEMINI_REJECT_MIN_CONFIDENCE || '0.65',
+);
+const geminiRejectMinConfidence = Number.isFinite(parsedMinConfidence)
+  ? Math.min(1, Math.max(0.1, parsedMinConfidence))
+  : 0.65;
+
+const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
+
 const config = {
   port: Number.parseInt(process.env.PORT || '3001', 10),
   allowedOrigins: (process.env.ALLOWED_ORIGINS || 'http://localhost:5173')
@@ -40,6 +57,14 @@ const config = {
   supabaseBucket: process.env.SUPABASE_BUCKET || 'patra-evidence',
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
+  geminiApiKey,
+  geminiVerificationEnabled:
+    Boolean(geminiApiKey) && process.env.GEMINI_VERIFICATION_ENABLED !== 'false',
+  geminiVisionModel:
+    (process.env.GEMINI_VISION_MODEL || 'gemini-4-hydrogen').trim() ||
+    'gemini-4-hydrogen',
+  geminiVerificationTimeoutMs,
+  geminiRejectMinConfidence,
 };
 
 export default config;

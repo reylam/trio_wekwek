@@ -720,6 +720,32 @@ Dikirim sebagai `multipart/form-data`:
   `"outcome": "MERGED_NOOP", "merged": true, "escalated": false` (tidak mengunggah file ke Storage & tidak menulis `AuditLog`).
 - **Response Skenario 4 (`200 OK` | Dalam Masa _Cooldown_ Pasca Penindakan):**
   `"outcome": "COOLDOWN_SUPPRESSED", "suppressedByCooldown": true, "cooldownRemainingSec": 21`.
+- **Response Skenario 5 (`200 OK` | Disaring sebagai _False Positive_ oleh Layer 2 Gemini Vision — khusus `AUTO_AI`):**
+  Dipanggil pada kandidat baru atau eskalasi `AUTO_AI` sebelum upload Storage & penyimpanan DB. Jika Gemini mengembalikan `isValidPklViolation: false` dengan `confidence >= GEMINI_REJECT_MIN_CONFIDENCE` (default `0.65`), snapshot ditolak tanpa membuat tiket/menambah `AuditLog`. Bila API timeout/error/tidak yakin (*fail-safe*), laporan tetap diteruskan dengan `aiVerification.status = "FALLBACK_UNVERIFIED"` dan dicatat pada `AuditLog.metadata.aiVerification`:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "outcome": "FALSE_POSITIVE_REJECTED",
+    "merged": false,
+    "escalated": false,
+    "suppressedByCooldown": false,
+    "rejectedAsFalsePositive": true,
+    "aiVerification": {
+      "status": "REJECTED_FALSE_POSITIVE",
+      "model": "gemini-4-hydrogen",
+      "isValidPklViolation": false,
+      "confidence": 0.91,
+      "observedObjectType": "MOTOR_PARKIR",
+      "estimatedPklCount": 0,
+      "isOnRestrictedArea": true,
+      "reason": "Objek pada trotoar hanyalah sepeda motor terparkir, bukan PKL.",
+      "latencyMs": 742
+    }
+  }
+}
+```
 - **Error `403 Forbidden` (Kamera di Luar Kota atau Luar Kecamatan Tim):**
 
 ```json

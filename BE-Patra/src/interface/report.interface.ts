@@ -16,7 +16,38 @@ export type AutoDetectOutcome =
   | 'CREATED'
   | 'MERGED_ESCALATED'
   | 'MERGED_NOOP'
-  | 'COOLDOWN_SUPPRESSED';
+  | 'COOLDOWN_SUPPRESSED'
+  | 'FALSE_POSITIVE_REJECTED';
+
+export type AiVerificationStatus =
+  | 'VERIFIED_VALID'
+  | 'REJECTED_FALSE_POSITIVE'
+  | 'FALLBACK_UNVERIFIED'
+  | 'SKIPPED';
+
+export type AiObservedObjectType =
+  | 'PKL_GEROBAK'
+  | 'PKL_TENDA_LAPAK'
+  | 'MOTOR_PARKIR'
+  | 'GEROBAK_SAMPAH'
+  | 'KENDARAAN_MELINTAS'
+  | 'PEJALAN_KAKI'
+  | 'BANGUNAN_TOKO'
+  | 'TIDAK_JELAS'
+  | 'LAINNYA';
+
+export interface AiVerificationSummaryDto {
+  status: AiVerificationStatus;
+  model: string | null;
+  isValidPklViolation: boolean | null;
+  confidence: number | null;
+  observedObjectType: AiObservedObjectType | null;
+  estimatedPklCount: number | null;
+  isOnRestrictedArea: boolean | null;
+  reason: string;
+  latencyMs: number;
+  fallbackReason?: string;
+}
 
 export const autoDetectPayloadSchema = z.object({
   cameraId: z.string().trim().min(1, 'cameraId wajib diisi.'),
@@ -240,7 +271,9 @@ export interface AutoDetectResponseData {
   merged: boolean;
   escalated: boolean;
   suppressedByCooldown: boolean;
+  rejectedAsFalsePositive?: boolean;
   cooldownRemainingSec?: number;
+  aiVerification?: AiVerificationSummaryDto;
   report?: {
     id: string;
     reportCode: string;

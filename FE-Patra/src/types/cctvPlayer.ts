@@ -87,7 +87,8 @@ export interface CctvPlayerWithAIProps {
       | 'CREATED'
       | 'MERGED_ESCALATED'
       | 'MERGED_NOOP'
-      | 'COOLDOWN_SUPPRESSED';
+      | 'COOLDOWN_SUPPRESSED'
+      | 'FALSE_POSITIVE_REJECTED';
     reportId?: string;
     reportCode?: string;
   }>;

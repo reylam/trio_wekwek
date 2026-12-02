@@ -32,6 +32,9 @@ const PublicAboutPage = lazyWithRetry(
 const PublicTimelinePage = lazyWithRetry(
   () => import('@/pages/feat-public/PublicTimelinePage'),
 );
+const PortalEntryPage = lazyWithRetry(
+  () => import('@/pages/feat-login/PortalEntryPage'),
+);
 const LoginPage = lazyWithRetry(() => import('@/pages/feat-login/LoginPage'));
 
 const SatpolLayout = lazyWithRetry(() => import('@/components/layout/SatpolLayout'));
@@ -139,7 +142,23 @@ export default function App() {
                       path="/login"
                       element={
                         <GuestOnly>
-                          <LoginPage />
+                          <PortalEntryPage />
+                        </GuestOnly>
+                      }
+                    />
+                    <Route
+                      path="/login/satpol"
+                      element={
+                        <GuestOnly>
+                          <LoginPage portalRole="SATPOL_PP" />
+                        </GuestOnly>
+                      }
+                    />
+                    <Route
+                      path="/login/sudin"
+                      element={
+                        <GuestOnly>
+                          <LoginPage portalRole="DINAS_UMKM" />
                         </GuestOnly>
                       }
                     />
