@@ -5,7 +5,7 @@ import polisiReportWaveUrl from '@/assets/images/Polisi Report.png';
 import { cn } from '@/lib/utils';
 
 /**
- * Ilustrasi petugas Satpol PP memegang HT untuk kartu ringkasan Reports & Actions.
+ * Ilustrasi petugas Satpol PP memegang HT untuk kartu ringkasan Laporan & Tindakan.
  * Memakai crop torso-atas agar proporsional di atas header tabel seperti mockup.
  */
 export function SatpolRadioOfficerSvg({ className }: { className?: string }) {

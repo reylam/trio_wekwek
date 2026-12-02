@@ -26,7 +26,7 @@ export interface TourDefinition {
 export const WALKTHROUGH_TOURS: Record<TourId, TourDefinition> = {
   public: {
     id: 'public',
-    label: 'Tur Portal Publik',
+    label: 'Panduan Portal Publik',
     steps: [
       {
         id: 'pub-nav',
@@ -110,7 +110,7 @@ export const WALKTHROUGH_TOURS: Record<TourId, TourDefinition> = {
 
   satpol: {
     id: 'satpol',
-    label: 'Tur Portal Satpol PP',
+    label: 'Panduan Portal Satpol PP',
     steps: [
       {
         id: 'sp-nav',
@@ -181,7 +181,7 @@ export const WALKTHROUGH_TOURS: Record<TourId, TourDefinition> = {
 
   'satpol-live': {
     id: 'satpol-live',
-    label: 'Tur Inspeksi CCTV AI',
+    label: 'Panduan Inspeksi CCTV AI',
     steps: [
       {
         id: 'sl-player',
@@ -218,7 +218,7 @@ export const WALKTHROUGH_TOURS: Record<TourId, TourDefinition> = {
 
   dinas: {
     id: 'dinas',
-    label: 'Tur Portal Dinas UMKM',
+    label: 'Panduan Portal Dinas UMKM',
     steps: [
       {
         id: 'dn-nav',

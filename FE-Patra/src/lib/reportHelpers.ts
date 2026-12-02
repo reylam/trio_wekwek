@@ -93,7 +93,7 @@ export function formatCompactMinutes(minutes: number): string {
 export type DurationTone = 'overdue' | 'due_soon' | 'on_track' | 'resolved';
 
 /**
- * Menghasilkan label durasi/SLA untuk kolom Duration di Reports & Actions.
+ * Menghasilkan label durasi/SLA untuk kolom Duration di Laporan & Tindakan.
  */
 export function computeDurationDisplay(
   report: Pick<ViolationReportDto, 'status' | 'createdAt' | 'actionSubmittedAt'>,

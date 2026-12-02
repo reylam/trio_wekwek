@@ -900,6 +900,71 @@ export const EXTRA_PUBLIC_RELOCATION_SITES: SeedRelocationSiteDef[] =
     occupiedCapacity: 10,
   }));
 
+// Lokasi binaan Kalimantan. Setiap lokasi diverifikasi lewat berita/sumber resmi pemda dan
+// koordinatnya dicek ke geocoder OpenStreetMap (selisih dengan CCTV kota < 3 km).
+// Kapasitas hanya memakai angka dari sumber bila ada (Baiman 68 lapak awal/41 aktif,
+// Tabalong 44 kios permanen); selebihnya nilai perkiraan demo 30/10.
+export const KALIMANTAN_RELOCATION_SITES: SeedRelocationSiteDef[] = [
+  {
+    regionCode: 'samarinda',
+    name: 'Teras Samarinda (Zona UMKM Tepian Mahakam)',
+    address: 'Jl. Gajah Mada, Kelurahan Jawa, Kecamatan Samarinda Ulu, Kota Samarinda',
+    lat: -0.50147,
+    lng: 117.13684,
+    tradeCategories: ['Kuliner', 'Minuman', 'Kerajinan'],
+    facilities: ['Area Teduh'],
+    maxCapacity: 30,
+    occupiedCapacity: 10,
+  },
+  {
+    regionCode: 'banjarmasin',
+    name: 'Wisata Kuliner Baiman',
+    address:
+      'Jl. Lingkar Dalam Selatan, Pekapuran Raya, Kecamatan Banjarmasin Timur, Kota Banjarmasin',
+    lat: -3.33587,
+    lng: 114.60769,
+    tradeCategories: ['Kuliner', 'Minuman'],
+    facilities: ['Parkir'],
+    maxCapacity: 68,
+    occupiedCapacity: 41,
+  },
+  {
+    regionCode: 'paser',
+    name: 'Taman Promosi Putri Petung (Eks MTQ)',
+    address: 'Jl. Basuki Rahmat, Tanah Grogot, Kabupaten Paser',
+    lat: -1.91442,
+    lng: 116.19861,
+    tradeCategories: ['Kuliner', 'Minuman', 'Jajanan'],
+    facilities: ['Area Teduh'],
+    maxCapacity: 30,
+    occupiedCapacity: 10,
+  },
+  {
+    regionCode: 'balangan',
+    name: 'Area Dalam Pasar Paringin (Relokasi PKL)',
+    address:
+      'Jl. Jenderal Achmad Yani, Haur Batu, Paringin, Kabupaten Balangan',
+    lat: -2.3352,
+    lng: 115.46029,
+    tradeCategories: ['Kuliner', 'Sembako', 'Jajanan'],
+    facilities: ['Area Teduh'],
+    maxCapacity: 30,
+    occupiedCapacity: 10,
+  },
+  {
+    regionCode: 'tabalong',
+    name: 'Pusat Kuliner Tanjung Bersinar Mabuun',
+    address:
+      'Kawasan Mabuun (samping Mal Pelayanan Publik, Jl. H. Obar Sobari), Kecamatan Murung Pudak, Kabupaten Tabalong',
+    lat: -2.1728,
+    lng: 115.4179,
+    tradeCategories: ['Kuliner', 'Minuman', 'Jajanan'],
+    facilities: ['Area Teduh', 'Parkir'],
+    maxCapacity: 44,
+    occupiedCapacity: 10,
+  },
+];
+
 // Placeholder bukti visual publik aman (diganti otomatis saat upload foto aktual di demo)
 const DEMO_BEFORE_IMG = 'https://placehold.co/800x450/0B132B/FFFFFF?text=CCTV+Before+Snapshot';
 const DEMO_AFTER_IMG = 'https://placehold.co/800x450/043FA5/FFFFFF?text=Satpol+PP+After+Evidence';

@@ -307,7 +307,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-8 lg:py-7">
-      {isSatpol ? <SatpolTopHeader title="Profile" /> : <DinasTopHeader title="Profile" />}
+      {isSatpol ? <SatpolTopHeader title="Profil" /> : <DinasTopHeader title="Profil" />}
 
       <div className="mt-2 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Card: Officer Identity & Region Details */}
@@ -557,9 +557,9 @@ export default function ProfilePage() {
                     rep.status === 'VALIDATED'
                       ? 'Resolved'
                       : rep.status === 'PENDING_VALIDATION'
-                        ? 'Pending Review'
+                        ? 'Menunggu Validasi'
                         : rep.status === 'NEEDS_REVISION'
-                          ? 'Needs Revision'
+                          ? 'Perlu Revisi'
                           : 'Detected';
 
                   return (
@@ -597,7 +597,7 @@ export default function ProfilePage() {
                         }
                         className="shrink-0 self-end rounded-md bg-[#C8DDF6] px-4 py-1.5 text-xs font-semibold text-[#002870] transition hover:bg-primary hover:text-white sm:self-center"
                       >
-                        View Report
+                        Lihat Laporan
                       </button>
                     </div>
                   );

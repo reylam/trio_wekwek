@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -88,7 +88,7 @@ export function DinasTopHeader({
       </div>
 
       <div className="relative flex shrink-0 items-center gap-2 sm:gap-3">
-        <WalkthroughTriggerButton tourId="dinas" label="Panduan Tur" />
+        <WalkthroughTriggerButton tourId="dinas" label="Panduan" />
 
         <button
           type="button"
@@ -196,6 +196,7 @@ export default function DinasLayout() {
   const { user, logout } = useAuth();
   const { startTour } = useWalkthrough();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [modalType, setModalType] = useState<'profile' | 'help' | null>(null);
 
@@ -287,7 +288,7 @@ export default function DinasLayout() {
                     isActive ? 'text-primary' : 'text-slate-400',
                   )}
                 />
-                <span>Profile</span>
+                <span>Profil</span>
                 {isActive && (
                   <span className="absolute bottom-1 right-0 top-1 w-1 rounded-l-full bg-primary" />
                 )}
@@ -303,7 +304,7 @@ export default function DinasLayout() {
             className="flex w-full items-center gap-3.5 px-6 py-3 text-sm font-medium text-slate-400 transition hover:bg-slate-50 hover:text-slate-700"
           >
             <HelpCircle className="h-5 w-5" />
-            <span>Get Help</span>
+            <span>Bantuan</span>
           </button>
         </div>
       </div>
@@ -312,7 +313,7 @@ export default function DinasLayout() {
         <div className="mb-3 rounded-xl bg-canvas px-3 py-2.5 text-[11px] text-slate-500">
           <div className="flex items-center gap-1.5 font-semibold text-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Region-Locked Access</span>
+            <span>Akses Terkunci Wilayah</span>
           </div>
           <p className="mt-0.5 truncate">{user?.region.umkmAgencyName}</p>
         </div>
@@ -323,7 +324,7 @@ export default function DinasLayout() {
           className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-red-50 hover:text-red-600"
         >
           <LogOut className="h-5 w-5" />
-          <span>Logout</span>
+          <span>Keluar</span>
         </button>
       </div>
     </div>
@@ -368,7 +369,10 @@ export default function DinasLayout() {
         </div>
       )}
 
-      <main className="min-h-screen min-w-0 flex-1 pt-14 lg:pl-64 lg:pt-0">
+      <main
+        key={location.pathname}
+        className="animate-patra-page min-h-screen min-w-0 flex-1 pt-14 lg:pl-64 lg:pt-0"
+      >
         <Outlet />
       </main>
 
@@ -442,7 +446,7 @@ export default function DinasLayout() {
                   }}
                   className="rounded-xl border border-primary/25 bg-[#EEF4FD] px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary/15"
                 >
-                  Mulai Tur Interaktif
+                  Mulai Panduan
                 </button>
               )}
               <button

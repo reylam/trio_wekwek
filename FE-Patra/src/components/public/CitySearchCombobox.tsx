@@ -1,5 +1,7 @@
 import {
+  Fragment,
   useEffect,
+  useLayoutEffect,
   useId,
   useMemo,
   useRef,
@@ -7,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Globe2, Loader2, MapPin, Search, X } from 'lucide-react';
 import { partitionCitySuggestions } from '@/lib/publicHelpers';
 import { cn } from '@/lib/utils';
@@ -22,6 +25,10 @@ interface CitySearchComboboxProps {
   className?: string;
   variant?: 'hero' | 'pill';
   dropdownAlign?: 'left' | 'right';
+  /** Render panel lewat portal (fixed) agar tidak terpotong container overflow-hidden */
+  inlineDropdown?: boolean;
+  /** Dipanggil setiap panel dibuka/ditutup (mis. untuk menutup panel lain) */
+  onOpenChange?: (open: boolean) => void;
 }
 
 function formatCityLabel(city: PublicCityItem): string {
@@ -58,12 +65,22 @@ export default function CitySearchCombobox({
   className,
   variant = 'hero',
   dropdownAlign = 'left',
+  inlineDropdown = false,
+  onOpenChange,
 }: CitySearchComboboxProps) {
   const isPill = variant === 'pill';
   const inputId = useId();
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [portalPos, setPortalPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
 
   const selectedCityObj = useMemo(
     () => cities.find((c) => c.city === value) ?? null,
@@ -97,7 +114,12 @@ export default function CitySearchCombobox({
     if (!isOpen) return;
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
-      if (containerRef.current && target && !containerRef.current.contains(target)) {
+      if (
+        containerRef.current &&
+        target &&
+        !containerRef.current.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
         setIsOpen(false);
       }
     };
@@ -109,11 +131,50 @@ export default function CitySearchCombobox({
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    onOpenChange?.(isOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // Posisi panel portal: ikut input, tinggi dibatasi sisa layar (flip ke atas bila sempit)
+  useLayoutEffect(() => {
+    if (!inlineDropdown || !isOpen) return;
+    const update = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const margin = 12;
+      const below = window.innerHeight - r.bottom - margin - 8;
+      const above = r.top - margin - 8;
+      if (below >= 160 || below >= above) {
+        setPortalPos({ top: r.bottom + 8, left: r.left, width: r.width, maxHeight: Math.min(288, below) });
+      } else {
+        setPortalPos({ bottom: window.innerHeight - r.top + 8, left: r.left, width: r.width, maxHeight: Math.min(288, above) });
+      }
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [inlineDropdown, isOpen]);
+
   const effectiveQuery = isSearching ? inputValue : '';
-  const { hasQuery, suggestions, others } = useMemo(
+  const { hasQuery, suggestions, others: unsortedOthers } = useMemo(
     () => partitionCitySuggestions(cities, effectiveQuery),
     [cities, effectiveQuery],
   );
+  // Kelompokkan per provinsi (A-Z), lalu kota (A-Z, abaikan awalan Kota/Kabupaten)
+  const others = useMemo(() => {
+    const base = (name: string) => name.replace(/^(kota|kabupaten)\s+/i, '');
+    return [...unsortedOthers].sort(
+      (a, b) =>
+        a.province.localeCompare(b.province, 'id') ||
+        base(a.city).localeCompare(base(b.city), 'id'),
+    );
+  }, [unsortedOthers]);
 
   // Urutan datar opsi untuk navigasi keyboard (ArrowDown / ArrowUp / Enter)
   const navigableOptions = useMemo(() => {
@@ -231,6 +292,9 @@ export default function CitySearchCombobox({
   // Hitung indeks datar tiap item agar sinkron dengan activeIndex keyboard
   const suggestionStartIdx = 1;
   const othersStartIdx = 1 + suggestions.length;
+
+  const wrapPanel = (node: ReactNode) =>
+    inlineDropdown ? createPortal(node, document.body) : node;
 
   return (
     <div ref={containerRef} className={cn('relative', className)}>
@@ -354,14 +418,32 @@ export default function CitySearchCombobox({
       </div>
 
       {/* Dropdown Panel: Selalu membuka ke bawah (top-full) tanpa pernah terbalik ke atas */}
-      {isOpen && (
+      {isOpen && (!inlineDropdown || portalPos) && wrapPanel(
         <div
+          ref={panelRef}
+          style={
+            inlineDropdown && portalPos
+              ? {
+                  position: 'fixed',
+                  top: portalPos.top,
+                  bottom: portalPos.bottom,
+                  left: portalPos.left,
+                  width: portalPos.width,
+                  maxHeight: portalPos.maxHeight,
+                }
+              : undefined
+          }
           id={listboxId}
           role="listbox"
           aria-label="Daftar Provinsi dan Kabupaten atau Kota"
           className={cn(
-            'patra-blue-scroll absolute top-full z-50 mt-2 max-h-72 w-full min-w-[265px] overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_18px_42px_-12px_rgba(4,30,84,0.35)] sm:min-w-full',
-            dropdownAlign === 'right'
+            'animate-patra-pop patra-blue-scroll z-[100] max-h-72',
+            inlineDropdown ? '' : 'absolute top-full mt-2 w-full min-w-[265px]',
+            'overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_18px_42px_-12px_rgba(4,30,84,0.35)]',
+            !inlineDropdown && 'sm:min-w-full',
+            inlineDropdown
+              ? ''
+              : dropdownAlign === 'right'
               ? 'left-0 sm:left-auto sm:right-0 sm:min-w-[280px]'
               : 'left-0',
           )}
@@ -455,9 +537,15 @@ export default function CitySearchCombobox({
               {others.map((city, idx) => {
                 const flatIdx = othersStartIdx + idx;
                 const isSelected = value === city.city;
+                const showProvince = idx === 0 || others[idx - 1]!.province !== city.province;
                 return (
+                  <Fragment key={city.id}>
+                    {showProvince && (
+                      <p className="px-2.5 pb-0.5 pt-2 text-[10.5px] font-extrabold text-primary/80">
+                        {city.province}
+                      </p>
+                    )}
                   <button
-                    key={city.id}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
@@ -473,13 +561,10 @@ export default function CitySearchCombobox({
                     )}
                   >
                     <span className="flex min-w-0 items-start gap-2">
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       <span className="min-w-0">
                         <span className="block truncate text-xs font-semibold leading-tight">
                           {city.city}
-                        </span>
-                        <span className="block truncate text-[10.5px] text-slate-500">
-                          {city.province}
                         </span>
                       </span>
                     </span>
@@ -487,6 +572,7 @@ export default function CitySearchCombobox({
                       <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                     )}
                   </button>
+                  </Fragment>
                 );
               })}
             </div>
@@ -497,7 +583,7 @@ export default function CitySearchCombobox({
               Daftar wilayah belum tersedia.
             </p>
           )}
-        </div>
+        </div>,
       )}
     </div>
   );

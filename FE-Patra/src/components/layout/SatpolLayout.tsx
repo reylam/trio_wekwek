@@ -23,9 +23,9 @@ import { cn } from '@/lib/utils';
 
 // LOCKED DECISION: Satpol PP hanya memiliki 3 Menu Inti
 const SATPOL_NAV_ITEMS = [
-  { to: '/satpol/cctv', label: 'CCTV Monitoring', icon: Video },
-  { to: '/satpol/peta', label: 'Regional Map', icon: MapIcon },
-  { to: '/satpol/laporan', label: 'Reports & Actions', icon: BarChart3 },
+  { to: '/satpol/cctv', label: 'Pemantauan CCTV', icon: Video },
+  { to: '/satpol/peta', label: 'Peta Wilayah', icon: MapIcon },
+  { to: '/satpol/laporan', label: 'Laporan & Tindakan', icon: BarChart3 },
 ];
 
 function SatpolNotificationBell() {
@@ -200,7 +200,7 @@ export function SatpolTopHeader({
       <div className="relative hidden shrink-0 items-center gap-2 sm:gap-3 lg:flex">
         <WalkthroughTriggerButton
           tourId={isLiveCctvDetail ? 'satpol-live' : 'satpol'}
-          label={isLiveCctvDetail ? 'Tur Kamera AI' : 'Panduan Tur'}
+          label={isLiveCctvDetail ? 'Panduan Kamera AI' : 'Panduan'}
         />
 
         <SatpolNotificationBell />
@@ -238,7 +238,7 @@ export default function SatpolLayout() {
   const mobileTitle = isProfilePage
     ? 'Profile'
     : isReportsList
-      ? 'Reports & Actions'
+      ? 'Laporan & Tindakan'
       : `${user?.region.city ?? ''}, ${user?.region.province ?? ''}`;
 
   const handleLogout = async () => {
@@ -309,7 +309,7 @@ export default function SatpolLayout() {
                     isActive ? 'text-primary' : 'text-slate-400',
                   )}
                 />
-                <span>Profile</span>
+                <span>Profil</span>
                 {isActive && (
                   <span className="absolute bottom-1 right-0 top-1 w-1 rounded-l-full bg-primary" />
                 )}
@@ -336,7 +336,7 @@ export default function SatpolLayout() {
                     isActive ? 'text-primary' : 'text-slate-400',
                   )}
                 />
-                <span>Get Help</span>
+                <span>Bantuan</span>
                 {isActive && (
                   <span className="absolute bottom-1 right-0 top-1 w-1 rounded-l-full bg-primary" />
                 )}
@@ -350,7 +350,7 @@ export default function SatpolLayout() {
         <div className="mb-3 rounded-xl bg-canvas px-3 py-2.5 text-[11px] text-slate-500">
           <div className="flex items-center gap-1.5 font-semibold text-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>{user?.team ? 'District-Locked Patrol' : 'Region-Locked Access'}</span>
+            <span>{user?.team ? 'District-Locked Patrol' : 'Akses Terkunci Wilayah'}</span>
           </div>
           <p className="mt-0.5 truncate">{user?.region.satpolAgencyName}</p>
           {user?.team && (
@@ -366,7 +366,7 @@ export default function SatpolLayout() {
           className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-red-50 hover:text-red-600"
         >
           <LogOut className="h-5 w-5" />
-          <span>Logout</span>
+          <span>Keluar</span>
         </button>
       </div>
     </div>
@@ -379,7 +379,7 @@ export default function SatpolLayout() {
         {sidebarContent}
       </aside>
 
-      {/* Unified Mobile Topbar:|Matches CCTV Monitoring, Regional Map, & Reports Mobile Mockups */}
+      {/* Unified Mobile Topbar:|Matches Pemantauan CCTV, Peta Wilayah, & Reports Mobile Mockups */}
       {!isLiveCctvDetail && (
         <div
           className={cn(
@@ -411,7 +411,7 @@ export default function SatpolLayout() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <WalkthroughTriggerButton tourId="satpol" label="Panduan Tur" />
+            <WalkthroughTriggerButton tourId="satpol" label="Panduan" />
 
             <SatpolNotificationBell />
 
@@ -451,8 +451,9 @@ export default function SatpolLayout() {
 
       {/* Main Content (isolated stacking context so Leaflet panes stay below navbar & drawer) */}
       <main
+        key={location.pathname}
         className={cn(
-          'relative z-0 isolate min-w-0 flex-1 lg:pl-64 lg:pt-0',
+          'animate-patra-page relative z-0 isolate min-w-0 flex-1 lg:pl-64 lg:pt-0',
           isMapPage
             ? 'h-screen overflow-hidden pt-0'
             : isLiveCctvDetail

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,6 +11,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/Toast';
+import CitySearchCombobox from '@/components/public/CitySearchCombobox';
 import { PatraMark } from '@/components/ui/PatraLogo';
 import {
   filterDemoAccountsByRole,
@@ -18,7 +20,7 @@ import {
 } from '@/lib/authRouting';
 import { cn } from '@/lib/utils';
 import { EXTRA_PUBLIC_CITY_ACCOUNTS } from '@/services/offlineMock';
-import type { UserRole } from '@/types';
+import type { PublicCityItem, UserRole } from '@/types';
 import loginBgUrl from '@/assets/images/Login BG.png';
 import polisiLoginUrl from '@/assets/images/Polisi Login.png';
 import polisiLoginMobileUrl from '@/assets/images/Polisi Login Mobile.png';
@@ -70,6 +72,7 @@ export default function LoginPage({
   portalRole?: UserRole;
 }) {
   const { login, demoLogin } = useAuth();
+  const { pushToast } = useToast();
   const navigate = useNavigate();
   const isSudin = portalRole === 'DINAS_UMKM';
   const roleDemoAccounts = filterDemoAccountsByRole(DEMO_ACCOUNTS, portalRole);
@@ -81,26 +84,25 @@ export default function LoginPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDemoKey, setActiveDemoKey] = useState<string | null>(null);
   const [infoNote, setInfoNote] = useState<string | null>(null);
-  const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
-  const cityDropdownRef = useRef<HTMLDivElement | null>(null);
+  const extraCities: PublicCityItem[] = EXTRA_PUBLIC_CITY_ACCOUNTS.map((i) => ({
+    id: i.demoKey,
+    code: i.demoKey.replace(/^satpol-/, ''),
+    city: i.city,
+    province: i.province,
+    centerLat: 0,
+    centerLng: 0,
+    defaultZoom: 0,
+  }));
+  const isExtraActive = EXTRA_PUBLIC_CITY_ACCOUNTS.some((i) => i.demoKey === activeDemoKey);
 
-  useEffect(() => {
-    if (!cityDropdownOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (cityDropdownRef.current && !cityDropdownRef.current.contains(e.target as Node)) {
-        setCityDropdownOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCityDropdownOpen(false);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [cityDropdownOpen]);
+  const notifyLoginSuccess = (fullName?: string | null) => {
+    pushToast({
+      variant: 'success',
+      title: 'Login Berhasil',
+      description: fullName ? `Selamat datang, ${fullName}.` : 'Selamat datang di PATRA.',
+      durationMs: 3200,
+    });
+  };
 
   const redirectByRole = (role: UserRole) => {
     navigate(resolvePostLoginPath(role), { replace: true });
@@ -119,6 +121,7 @@ export default function LoginPage({
     setIsSubmitting(true);
     try {
       const user = await login(email.trim(), password);
+      notifyLoginSuccess(user.fullName);
       redirectByRole(user.role);
     } catch (err) {
       setErrorMsg(
@@ -136,6 +139,7 @@ export default function LoginPage({
 
     try {
       const user = await demoLogin(demoKey);
+      notifyLoginSuccess(user.fullName);
       redirectByRole(user.role);
     } catch (err) {
       setErrorMsg(
@@ -205,7 +209,7 @@ export default function LoginPage({
                 <span>Ganti Peran</span>
               </Link>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                {isSudin ? 'Indonesian' : 'Bahasa Indonesia (WIB)'}
+                {'Bahasa Indonesia (WIB)'}
                 <ChevronDown className="h-3.5 w-3.5" />
               </span>
             </div>
@@ -316,7 +320,7 @@ export default function LoginPage({
               <span>Ganti Peran</span>
             </Link>
             <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-3 py-1 text-[11px] text-primary/80">
-              {isSudin ? 'Indonesian' : 'Bahasa Indonesia (WIB)'}
+              {'Bahasa Indonesia (WIB)'}
               <ChevronDown className="h-3.5 w-3.5" />
             </span>
           </div>
@@ -325,7 +329,7 @@ export default function LoginPage({
           <div className="mx-auto w-full max-w-sm md:my-3">
             <div className="hidden md:block">
               <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-[28px]">
-                {isSudin ? 'Selamat Datang!' : 'Welcome Back!'}
+                {'Selamat Datang Kembali!'}
               </h1>
               <p className="mt-1 text-xs text-slate-500">
                 {isSudin
@@ -364,7 +368,7 @@ export default function LoginPage({
 
               <div className="relative">
                 <label htmlFor="password" className="sr-only">
-                  {isSudin ? 'Kata Sandi' : 'Password'}
+                  {'Kata Sandi'}
                 </label>
                 <input
                   id="password"
@@ -372,7 +376,7 @@ export default function LoginPage({
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isSudin ? 'Kata Sandi' : 'Password'}
+                  placeholder={'Kata Sandi'}
                   className="w-full rounded-full border border-slate-200/80 bg-white py-3 pl-5 pr-12 text-sm text-slate-800 shadow-[0_6px_20px_-6px_rgba(4,63,165,0.16)] placeholder:text-slate-400 focus:border-primary focus:outline-none md:rounded-none md:border-0 md:border-b md:border-accent md:bg-transparent md:py-2 md:pl-0 md:pr-10 md:shadow-none"
                 />
                 <button
@@ -395,7 +399,7 @@ export default function LoginPage({
                   }
                   className="text-xs font-medium text-secondary underline underline-offset-2 hover:text-primary"
                 >
-                  {isSudin ? 'Lupa Kata Sandi?' : 'Forgot Password?'}
+                  {'Lupa Kata Sandi?'}
                 </button>
 
                 <button
@@ -408,10 +412,8 @@ export default function LoginPage({
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Masuk...</span>
                     </>
-                  ) : isSudin ? (
-                    'Masuk'
                   ) : (
-                    'Log In'
+                    'Masuk'
                   )}
                 </button>
               </div>
@@ -463,74 +465,28 @@ export default function LoginPage({
               </div>
 
               {!isSudin && (
-                <div ref={cityDropdownRef} className="mt-2.5 border-t border-accent/40 pt-2.5">
+                <div className="mt-2.5 border-t border-accent/40 pt-2.5">
                   <label
-                    htmlFor="extra-city-select"
                     className="block text-[9.5px] font-semibold uppercase tracking-wide text-slate-500"
                   >
-                    Atau jelajahi Satpol PP kota publik lainnya (874 CCTV, 20 Kota)
+                    Atau jelajahi Satpol PP kota publik lainnya (1.098 CCTV, 27 Kota)
                   </label>
-                  <div className="relative mt-1">
-                    <button
-                      id="extra-city-select"
-                      type="button"
-                      disabled={isSubmitting || Boolean(activeDemoKey)}
-                      aria-expanded={cityDropdownOpen}
-                      aria-haspopup="listbox"
-                      onClick={() => setCityDropdownOpen((prev) => !prev)}
-                      className="flex w-full items-center justify-between rounded-lg border border-accent/60 bg-white py-1.5 pl-2.5 pr-2.5 text-left text-[11px] font-medium text-primary transition hover:border-primary/70 focus:border-primary focus:outline-none disabled:opacity-60"
-                    >
-                      <span className="truncate">
-                        {activeDemoKey &&
-                        EXTRA_PUBLIC_CITY_ACCOUNTS.some((i) => i.demoKey === activeDemoKey)
-                          ? `Masuk ke ${EXTRA_PUBLIC_CITY_ACCOUNTS.find((i) => i.demoKey === activeDemoKey)?.city}...`
-                          : 'Pilih kota publik lainnya...'}
-                      </span>
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 shrink-0 text-primary/70 transition-transform duration-200 ${
-                          cityDropdownOpen ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    {cityDropdownOpen && (
-                      <div
-                        role="listbox"
-                        aria-label="Daftar kota publik PATRA"
-                        className="patra-blue-scroll absolute inset-x-0 bottom-full z-50 mb-1.5 max-h-48 w-full overflow-y-auto overscroll-contain rounded-xl border border-accent/80 bg-white py-1 shadow-[0_-12px_32px_-8px_rgba(4,63,165,0.28)]"
-                      >
-                        {EXTRA_PUBLIC_CITY_ACCOUNTS.map((item) => {
-                          const isItemLoading = activeDemoKey === item.demoKey;
-                          return (
-                            <button
-                              key={item.demoKey}
-                              type="button"
-                              role="option"
-                              aria-selected={false}
-                              disabled={isSubmitting || Boolean(activeDemoKey)}
-                              onClick={() => {
-                                setCityDropdownOpen(false);
-                                void handleDemoLogin(item.demoKey);
-                              }}
-                              className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[11px] text-primary transition hover:bg-[#E9F1FD] disabled:opacity-60"
-                            >
-                              <span className="min-w-0 truncate">
-                                <span className="font-semibold">{item.city}</span>
-                                <span className="text-slate-500">, {item.province}</span>
-                              </span>
-                              <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9.5px] font-bold text-primary">
-                                {isItemLoading ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  `${item.cameraCount} CCTV`
-                                )}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                  <div className="mt-1">
+                    <CitySearchCombobox
+                      cities={extraCities}
+                      value="all"
+                      isLoading={Boolean(activeDemoKey) && isExtraActive}
+                      placeholder="Cari atau pilih kota publik lainnya..."
+                      allLabel="Semua kota publik"
+                      variant="hero"
+                      inlineDropdown
+                      onChange={(city) => {
+                        const target = EXTRA_PUBLIC_CITY_ACCOUNTS.find((i) => i.city === city);
+                        if (target && !isSubmitting && !activeDemoKey) {
+                          void handleDemoLogin(target.demoKey);
+                        }
+                      }}
+                    />
                   </div>
                 </div>
               )}
@@ -539,7 +495,7 @@ export default function LoginPage({
 
           {/* Footer support link */}
           <p className="mt-4 text-center text-[11px] text-slate-400 md:mt-2">
-            {isSudin ? 'Mengalami Kendala Masuk?' : 'Having trouble signing in?'}{' '}
+            {'Mengalami Kendala Masuk?'}{' '}
             <button
               type="button"
               onClick={() =>
@@ -551,7 +507,7 @@ export default function LoginPage({
               }
               className="font-semibold text-secondary underline underline-offset-2 hover:text-primary"
             >
-              {isSudin ? 'Hubungi Bantuan.' : 'Get Support.'}
+              {'Hubungi Bantuan.'}
             </button>
           </p>
         </div>

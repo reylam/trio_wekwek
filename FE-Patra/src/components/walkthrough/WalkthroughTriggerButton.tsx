@@ -12,7 +12,7 @@ interface WalkthroughTriggerButtonProps {
 
 export default function WalkthroughTriggerButton({
   tourId,
-  label = 'Panduan Tur',
+  label = 'Panduan',
   className,
   compactOnMobile = true,
 }: WalkthroughTriggerButtonProps) {

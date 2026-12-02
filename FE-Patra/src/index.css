@@ -143,3 +143,140 @@ html {
 .animate-patra-glow {
   animation: patraSoftGlow 2.4s ease-in-out infinite;
 }
+
+/* Motion ringan: hanya opacity/transform, aman untuk perangkat low-end */
+@keyframes patraPageIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes patraPopIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes patraToastIn {
+  from { opacity: 0; transform: translateX(24px) scale(0.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes patraDrawerIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes patraCheckPop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+/* fill-mode backwards agar tidak menahan transform (aman untuk elemen fixed di dalamnya) */
+.animate-patra-page { animation: patraPageIn 0.28s ease-out backwards; }
+.animate-patra-pop { animation: patraPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards; transform-origin: top center; }
+.animate-patra-toast { animation: patraToastIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-patra-drawer { animation: patraDrawerIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-patra-check { animation: patraCheckPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards; }
+
+/* Interaksi tombol & kartu yang halus */
+button:not(:disabled):active { transform: scale(0.985); }
+.patra-lift { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.patra-lift:hover { transform: translateY(-2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-patra-page,
+  .animate-patra-pop,
+  .animate-patra-toast,
+  .animate-patra-drawer,
+  .animate-patra-check { animation: none; }
+  button:not(:disabled):active { transform: none; }
+  .patra-lift:hover { transform: none; }
+}
+
+/* Animasi masuk saat scroll (komponen Reveal): opacity + transform saja */
+.patra-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+@media (min-width: 768px) {
+  .patra-reveal-left { transform: translateX(-36px); }
+  .patra-reveal-right { transform: translateX(36px); }
+}
+.patra-reveal[data-in='true'] {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Node lingkaran timeline ber-pop saat barisnya muncul */
+@keyframes patraNodePop {
+  0% { transform: scale(0.5); }
+  65% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.patra-reveal[data-in='true'] .patra-node {
+  animation: patraNodePop 0.5s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--reveal-delay, 0ms) + 0.12s) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patra-reveal,
+  .patra-reveal[data-in='true'] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .patra-reveal[data-in='true'] .patra-node { animation: none; }
+}
+
+/* Animasi gambar/ilustrasi: naik halus sambil fade (sekali jalan) */
+@keyframes patraRise {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes patraFadeOnly {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* Ilustrasi hero: geser dari kanan + fade saat halaman dimuat (tanpa gerak vertikal agar
+   bagian bawah tidak keluar dari batas awan) */
+@keyframes patraSlideInRight {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.animate-patra-rise { animation: patraSlideInRight 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards; }
+/* Ilustrasi di dalam <Reveal>: jalan setelah pembungkusnya terlihat */
+.patra-reveal[data-in='true'] .patra-rise { animation: patraRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards; }
+.patra-reveal[data-in='true'] .patra-fade { animation: patraFadeOnly 0.7s ease-out backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-patra-rise,
+  .patra-reveal[data-in='true'] .patra-rise,
+  .patra-reveal[data-in='true'] .patra-fade { animation: none; }
+}
+
+/* Teks hero: naik tipis + fade, bergantian lewat --enter-delay (fill backwards agar tidak menahan transform) */
+@keyframes patraTextIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-patra-text { animation: patraTextIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0ms) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-patra-text { animation: none; }
+}
+
+/* Latar hero: zoom-out pelan + fade saat dimuat (sekali jalan, hanya transform/opacity) */
+@keyframes patraBgSettle {
+  from { opacity: 0.55; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-patra-bg { animation: patraBgSettle 1.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes patraOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-patra-overlay { animation: patraOverlayIn 1.2s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-patra-bg,
+  .animate-patra-overlay { animation: none; }
+}

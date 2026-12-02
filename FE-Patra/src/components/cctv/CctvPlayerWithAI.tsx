@@ -1034,7 +1034,7 @@ export default function CctvPlayerWithAI({
           </div>
         </div>
 
-        {/* Integrated Mobile Bottom Toggle Bar (matching CCTV Monitoring (Satpol PP) Inspect - Mobile.png) */}
+        {/* Integrated Mobile Bottom Toggle Bar (matching Pemantauan CCTV (Satpol PP) Inspect - Mobile.png) */}
         <div className="flex items-center justify-between gap-2 bg-[#9EC1EB] px-3 py-2.5 text-primary md:hidden">
           <button
             type="button"

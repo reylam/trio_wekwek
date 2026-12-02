@@ -1598,6 +1598,26 @@ def fetch_serang_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
     return cameras, excluded_tol
 
 
+def fetch_kalimantan_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+    """Load curated public non-toll Kalimantan ATCS cameras (Samarinda, Banjarmasin, Paser, Balangan,
+    Tabalong, Tanah Bumbu, Sintang) from kalimantan_public_cameras.json.
+
+    Daftar disusun dari portal pemda masing-masing dan hanya memuat stream yang menjawab HTTP 200
+    #EXTM3U tanpa header khusus. Verifikasi live ulang dilakukan di export_patra_catalogs.
+    """
+    path = Path(__file__).with_name("kalimantan_public_cameras.json")
+    items = json.loads(path.read_text(encoding="utf-8"))
+    cameras = [
+        PublicCamera(
+            **{k: v for k, v in item.items() if k in PublicCamera.__dataclass_fields__}
+        )
+        for item in items
+        if not is_toll_camera(item.get("name", ""), item.get("stream_url", ""))
+    ]
+    logger.info("Kalimantan: loaded %d curated cameras", len(cameras))
+    return cameras, 0
+
+
 def fetch_live_env_indonesia_cameras(timeout: int = 25) -> tuple[list[PublicCamera], int]:
     """Fetch curated open Indonesian municipal HLS streams from Live-Environment-Streams GeoJSON."""
     resp = requests.get(LIVE_ENV_GEOJSON_URL, timeout=timeout, headers={"User-Agent": USER_AGENT})
@@ -1708,6 +1728,7 @@ def aggregate_indonesia_cameras(
         ("Kota Bogor (BSW Diskominfo)", fetch_bogor_cameras),
         ("Kabupaten Garut (Diskominfo Jabar)", fetch_garut_cameras),
         ("Kota Serang (Diskominfo Banten)", fetch_serang_cameras),
+        ("Kalimantan (Samarinda, Banjarmasin, Paser, dll)", fetch_kalimantan_cameras),
         ("Indonesia Multi-Kota (ATCS Publik)", fetch_live_env_indonesia_cameras),
     ]
 

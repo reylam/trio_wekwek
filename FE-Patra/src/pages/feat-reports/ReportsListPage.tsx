@@ -36,28 +36,28 @@ const KPI_CARDS: Array<{
 }> = [
   {
     status: 'NEED_ACTION',
-    label: 'Active Violations',
+    label: 'Pelanggaran Aktif',
     countClass: 'text-[#C80000]',
     labelClass: 'text-[#C80000]',
     barClass: 'bg-[#C80000]',
   },
   {
     status: 'PENDING_VALIDATION',
-    label: 'Pending Review',
+    label: 'Menunggu Validasi',
     countClass: 'text-[#EAB308]',
     labelClass: 'text-[#CA8A04]',
     barClass: 'bg-[#EAB308]',
   },
   {
     status: 'NEEDS_REVISION',
-    label: 'Needs Revision',
+    label: 'Perlu Revisi',
     countClass: 'text-[#F97316]',
     labelClass: 'text-[#EA580C]',
     barClass: 'bg-[#F97316]',
   },
   {
     status: 'VALIDATED',
-    label: 'Resolved',
+    label: 'Selesai',
     countClass: 'text-[#16A34A]',
     labelClass: 'text-[#16A34A]',
     barClass: 'bg-[#16A34A]',
@@ -69,24 +69,24 @@ const STATUS_BADGE_MAP: Record<
   { label: string; className: string; actionLabel: string }
 > = {
   NEED_ACTION: {
-    label: 'Active Violation',
+    label: 'Pelanggaran Aktif',
     className: 'border-red-300 bg-red-50 text-red-600',
-    actionLabel: 'Follow Up',
+    actionLabel: 'Tindak Lanjuti',
   },
   PENDING_VALIDATION: {
-    label: 'Pending Review',
+    label: 'Menunggu Validasi',
     className: 'border-yellow-300 bg-yellow-50 text-yellow-700',
-    actionLabel: 'View Details',
+    actionLabel: 'Lihat Detail',
   },
   NEEDS_REVISION: {
-    label: 'Needs Revision',
+    label: 'Perlu Revisi',
     className: 'border-orange-300 bg-orange-50 text-orange-600',
-    actionLabel: 'Revise Proof',
+    actionLabel: 'Revisi Bukti',
   },
   VALIDATED: {
-    label: 'Resolved',
+    label: 'Selesai',
     className: 'border-emerald-300 bg-emerald-50 text-emerald-700',
-    actionLabel: 'View Details',
+    actionLabel: 'Lihat Detail',
   },
 };
 
@@ -175,7 +175,7 @@ export default function ReportsListPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-7">
-      <SatpolTopHeader title="Reports & Actions" />
+      <SatpolTopHeader title="Laporan & Tindakan" />
 
       {/* Summary KPI Card + Ilustrasi Petugas (Mobile 2x2 + Petugas, Desktop 4x1 + Petugas) */}
       <section className="relative mb-6 mt-5 sm:mt-6">
@@ -426,7 +426,7 @@ export default function ReportsListPage() {
             </table>
           </div>
 
-          {/* Indikator Scroll Horizontal Biru di Mobile (Sesuai Reports & Actions - Mobile.png) */}
+          {/* Indikator Scroll Horizontal Biru di Mobile (Sesuai Laporan & Tindakan - Mobile.png) */}
           {scrollState.canScroll && (
             <div className="mt-2.5 px-1 md:hidden" aria-hidden="true">
               <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">

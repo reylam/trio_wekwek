@@ -121,8 +121,8 @@ export default function CctvLivePage() {
       if (res.outcome === 'CREATED') {
         const msg =
           payload.source === 'MANUAL'
-            ? 'Report saved to Reports & Actions!'
-            : 'Auto-capture tersimpan ke Reports & Actions!';
+            ? 'Report saved to Laporan & Tindakan!'
+            : 'Auto-capture tersimpan ke Laporan & Tindakan!';
         setSavedReportBanner({
           reportId: res.report?.id,
           reportCode: res.report?.reportCode,
@@ -134,7 +134,7 @@ export default function CctvLivePage() {
           description: res.report?.reportCode
             ? `Kode laporan: ${res.report.reportCode} (${res.report.detectedCount} PKL).${aiVerificationNote}`
             : undefined,
-          actionLabel: 'View Report',
+          actionLabel: 'Lihat Laporan',
           actionTo: res.report?.id ? `/satpol/laporan/${res.report.id}` : '/satpol/laporan',
         });
       } else if (res.outcome === 'MERGED_ESCALATED') {
@@ -147,7 +147,7 @@ export default function CctvLivePage() {
           variant: 'info',
           title: 'Laporan aktif diperbarui (Incident Merging)',
           description: `Jumlah puncak PKL aktif menjadi ${res.report?.detectedCount ?? payload.currentActiveViolators}. Bukti sebelumnya tetap tersimpan di AuditLog.${aiVerificationNote}`,
-          actionLabel: 'View Report',
+          actionLabel: 'Lihat Laporan',
           actionTo: res.report?.id ? `/satpol/laporan/${res.report.id}` : '/satpol/laporan',
         });
       } else if (res.outcome === 'MERGED_NOOP') {
@@ -155,7 +155,7 @@ export default function CctvLivePage() {
           variant: 'info',
           title: 'Laporan aktif sudah tercatat untuk kamera ini',
           description: 'Tidak ada duplikasi laporan baru dibuat.',
-          actionLabel: 'View Report',
+          actionLabel: 'Lihat Laporan',
           actionTo: res.report?.id ? `/satpol/laporan/${res.report.id}` : '/satpol/laporan',
         });
       } else if (res.outcome === 'FALSE_POSITIVE_REJECTED') {
@@ -267,13 +267,13 @@ export default function CctvLivePage() {
       </div>
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 pb-44 pt-4 sm:px-8 sm:py-6 md:pb-8">
-        {/* Mobile Dedicated Detail Header (matches CCTV Monitoring (Satpol PP) Inspect - Mobile.png) */}
+        {/* Mobile Dedicated Detail Header (matches Pemantauan CCTV (Satpol PP) Inspect - Mobile.png) */}
         <div className="flex items-center justify-between gap-2.5 pb-4 lg:hidden">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <button
             type="button"
             onClick={() => navigate(backToCamerasPath)}
-            aria-label="Back to Cameras"
+            aria-label="Kembali ke Kamera"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DCE8F8] text-primary transition hover:bg-primary hover:text-white"
           >
             <ArrowLeft className="h-5 w-5" />
@@ -288,7 +288,7 @@ export default function CctvLivePage() {
           </div>
         </div>
 
-        <WalkthroughTriggerButton tourId="satpol-live" label="Tur Kamera AI" />
+        <WalkthroughTriggerButton tourId="satpol-live" label="Panduan Kamera AI" />
       </div>
 
       {/* Desktop Top Header */}
@@ -302,7 +302,7 @@ export default function CctvLivePage() {
                 className="inline-flex items-center gap-2 rounded-full bg-[#DCE8F8] px-4 py-2 text-xs font-bold text-primary transition duration-200 hover:-translate-x-0.5 hover:bg-primary hover:text-white"
               >
                 <ArrowLeft className="h-4 w-4" />
-                <span>Back to Cameras</span>
+                <span>Kembali ke Kamera</span>
               </button>
               {camera && (
                 <div className="min-w-0">
@@ -373,7 +373,7 @@ export default function CctvLivePage() {
                 }
                 className="text-xs font-bold text-secondary underline underline-offset-2 hover:text-primary"
               >
-                View Report →
+                Lihat Laporan →
               </Link>
             </div>
           )}
@@ -466,7 +466,7 @@ export default function CctvLivePage() {
                 </Link>
               </div>
 
-              {/* Mobile Horizontal Carousel (matching CCTV Monitoring (Satpol PP) Inspect - Mobile.png) */}
+              {/* Mobile Horizontal Carousel (matching Pemantauan CCTV (Satpol PP) Inspect - Mobile.png) */}
               <div className="md:hidden">
                 <div
                   ref={relatedScrollRef}
@@ -476,7 +476,7 @@ export default function CctvLivePage() {
                   {recommendedCameras.map(({ cam }, idx) => {
                     const isHighlighted = idx === 0 || cam.hasActiveReport;
                     const badgeText = cam.hasActiveReport
-                      ? 'Active Violation'
+                      ? 'Pelanggaran Aktif'
                       : cam.district || cam.city;
                     return (
                       <article
@@ -565,7 +565,7 @@ export default function CctvLivePage() {
                       <CameraThumbnail camera={cam} />
                       {cam.hasActiveReport && (
                         <span className="absolute bottom-0 right-0 rounded-tl-xl bg-[#B91C1C] px-2.5 py-1 text-[10px] font-bold text-white shadow">
-                          Active Violation
+                          Pelanggaran Aktif
                         </span>
                       )}
                     </div>

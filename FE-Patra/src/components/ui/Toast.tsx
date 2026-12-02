@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             className={cn(
-              'pointer-events-auto flex items-start gap-3 rounded-2xl border bg-white p-4 shadow-[0_14px_34px_-10px_rgba(4,63,165,0.28)] transition-all',
+              'animate-patra-toast pointer-events-auto flex items-start gap-3 rounded-2xl border bg-white p-4 shadow-[0_14px_34px_-10px_rgba(4,63,165,0.28)]',
               toast.variant === 'success' && 'border-primary/25',
               toast.variant === 'error' && 'border-red-200',
               toast.variant === 'warning' && 'border-amber-200',
@@ -82,7 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <div className="mt-0.5 shrink-0">
               {toast.variant === 'success' && (
-                <CheckCircle2 className="h-5 w-5 text-primary" />
+                <CheckCircle2 className="animate-patra-check h-5 w-5 text-primary" />
               )}
               {toast.variant === 'error' && (
                 <AlertCircle className="h-5 w-5 text-red-600" />

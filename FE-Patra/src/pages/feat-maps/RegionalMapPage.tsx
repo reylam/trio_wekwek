@@ -85,7 +85,7 @@ export default function RegionalMapPage() {
   const draftLayerRef = useRef<L.LayerGroup | null>(null);
   const cameraMarkersRef = useRef<Map<string, L.Marker>>(new Map());
 
-  // Layer toggles (matching Regional Map.png variants)
+  // Layer toggles (matching Peta Wilayah.png variants)
   const [showCameras, setShowCameras] = useState(true);
   const [showZones, setShowZones] = useState(true);
   const [showViolations, setShowViolations] = useState(true);
@@ -95,7 +95,7 @@ export default function RegionalMapPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
-  // Manage Restricted Zone mode (matching Regional Map - Manage Restricted Zone.png)
+  // Kelola Zona Terlarang mode (matching Peta Wilayah - Kelola Zona Terlarang.png)
   const [editMode, setEditMode] = useState(false);
   const [draftPoints, setDraftPoints] = useState<GeoLngLat[]>([]);
   const [zoneName, setZoneName] = useState('');
@@ -257,7 +257,7 @@ export default function RegionalMapPage() {
     container.style.cursor = editMode && !editingZoneId ? 'crosshair' : '';
   }, [editMode, editingZoneId]);
 
-  // 2. Render Restricted Zones layer (GeoJSON [lng, lat] -> Leaflet [lat, lng])
+  // 2. Render Zona Terlarangs layer (GeoJSON [lng, lat] -> Leaflet [lat, lng])
   useEffect(() => {
     const layer = zonesLayerRef.current;
     if (!layer) return;
@@ -277,7 +277,7 @@ export default function RegionalMapPage() {
 
       polygon.bindPopup(
         `<div style="padding:12px 14px;min-width:210px;">
-          <div style="font-size:11px;font-weight:700;color:#B91C1C;text-transform:uppercase;letter-spacing:.03em;">Restricted Zone</div>
+          <div style="font-size:11px;font-weight:700;color:#B91C1C;text-transform:uppercase;letter-spacing:.03em;">Zona Terlarang</div>
           <div style="margin-top:3px;font-size:14px;font-weight:700;color:#0B132B;">${escapeHtml(zone.name)}</div>
           ${
             zone.description
@@ -290,7 +290,7 @@ export default function RegionalMapPage() {
     }
   }, [zones, showZones, editMode]);
 
-  // 3. Render CCTV Camera Pins layer (hidden in Manage Restricted Zone mode like mockup)
+  // 3. Render CCTV Camera Pins layer (hidden in Kelola Zona Terlarang mode like mockup)
   useEffect(() => {
     const layer = camerasLayerRef.current;
     if (!layer) return;
@@ -342,7 +342,7 @@ export default function RegionalMapPage() {
     }
   }, [searchParams, cameras]);
 
-  // 4. Render Active Violations Pins layer (NEED_ACTION & NEEDS_REVISION)
+  // 4. Render Pelanggaran Aktif Pins layer (NEED_ACTION & NEEDS_REVISION)
   useEffect(() => {
     const layer = violationsLayerRef.current;
     if (!layer) return;
@@ -378,7 +378,7 @@ export default function RegionalMapPage() {
     }
   }, [activeReports, showViolations, editMode, navigate]);
 
-  // 5. Render Draft Polygon while drawing in Manage Restricted Zone mode
+  // 5. Render Draft Polygon while drawing in Kelola Zona Terlarang mode
   useEffect(() => {
     const layer = draftLayerRef.current;
     if (!layer) return;
@@ -439,7 +439,7 @@ export default function RegionalMapPage() {
           id: `z-${z.id}`,
           type: 'ZONE',
           title: z.name,
-          subtitle: 'Restricted Zone',
+          subtitle: 'Zona Terlarang',
           lat,
           lng,
         });
@@ -530,7 +530,7 @@ export default function RegionalMapPage() {
       {/* Interactive Leaflet Map Container */}
       <div ref={mapContainerRef} className="h-full w-full z-0" />
 
-      {/* Top Floating Controls:|Matches Regional Map.png & Regional Map - Mobile.png */}
+      {/* Top Floating Controls:|Matches Peta Wilayah.png & Peta Wilayah - Mobile.png */}
       {!editMode ? (
         <div className="pointer-events-none absolute inset-x-0 top-[74px] z-[400] flex justify-center px-3 lg:top-5 lg:px-4">
           <div
@@ -546,7 +546,7 @@ export default function RegionalMapPage() {
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search street or location..."
+                placeholder="Cari jalan atau lokasi..."
                 className="w-full rounded-xl bg-white py-2.5 pl-10 pr-8 text-xs font-medium text-slate-800 shadow-md placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/30 md:shadow-sm"
               />
               {searchQuery && (
@@ -587,10 +587,10 @@ export default function RegionalMapPage() {
             {/* 3 Layer Toggle Checkbox Pills |1 horizontal row on mobile) */}
             <div className="grid w-full grid-cols-3 gap-1.5 md:flex md:w-auto md:items-center md:gap-2">
               {[
-                { label: 'CCTV Cameras', checked: showCameras, toggle: () => setShowCameras((v) => !v) },
-                { label: 'Restricted Zone', checked: showZones, toggle: () => setShowZones((v) => !v) },
+                { label: 'Kamera CCTV', checked: showCameras, toggle: () => setShowCameras((v) => !v) },
+                { label: 'Zona Terlarang', checked: showZones, toggle: () => setShowZones((v) => !v) },
                 {
-                  label: 'Active Violations',
+                  label: 'Pelanggaran Aktif',
                   checked: showViolations,
                   toggle: () => setShowViolations((v) => !v),
                 },
@@ -614,7 +614,7 @@ export default function RegionalMapPage() {
               ))}
             </div>
 
-            {/* + Manage Restricted Zone Button (Desktop Top Bar) */}
+            {/* + Kelola Zona Terlarang Button (Desktop Top Bar) */}
             <button
               type="button"
               onClick={() => {
@@ -624,12 +624,12 @@ export default function RegionalMapPage() {
               className="hidden items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 md:inline-flex"
             >
               <Plus className="h-4 w-4" />
-              <span>Manage Restricted Zone</span>
+              <span>Kelola Zona Terlarang</span>
             </button>
           </div>
         </div>
       ) : (
-        /* Manage Restricted Zone Edit Mode:|Matches Regional Map - Manage Restricted Zone.png */
+        /* Kelola Zona Terlarang Edit Mode:|Matches Peta Wilayah - Kelola Zona Terlarang.png */
         <>
           <div className="pointer-events-none absolute inset-x-0 top-[74px] z-[400] flex justify-center px-4 lg:top-5">
             <div className="pointer-events-auto flex items-center gap-3">
@@ -647,7 +647,7 @@ export default function RegionalMapPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-primary/90 disabled:opacity-60"
               >
                 {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>Save Changes</span>
+                <span>Simpan Perubahan</span>
               </button>
             </div>
           </div>
@@ -728,7 +728,7 @@ export default function RegionalMapPage() {
                   </div>
                   <p className="mt-1.5 leading-relaxed">
                     Klik titik-titik sudut area terlarang langsung di atas peta, lalu klik{' '}
-                    <strong>Save Changes</strong>.
+                    <strong>Simpan Perubahan</strong>.
                   </p>
                 </div>
               )}
@@ -773,12 +773,12 @@ export default function RegionalMapPage() {
         </>
       )}
 
-      {/* Bottom-Left Map Legend Toggle ('i' Cobalt Blue square matching mockup) */}
+      {/* Bottom-Left Legenda Peta Toggle ('i' Cobalt Blue square matching mockup) */}
       <div className="absolute bottom-5 left-3.5 z-[400] lg:bottom-6 lg:left-6">
         {showLegend && (
           <div className="mb-3 w-64 rounded-2xl border border-accent/60 bg-white/95 p-4 shadow-xl backdrop-blur-md">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="text-xs font-bold text-primary">Map Legend</span>
+              <span className="text-xs font-bold text-primary">Legenda Peta</span>
               <button
                 type="button"
                 onClick={() => setShowLegend(false)}
@@ -813,13 +813,13 @@ export default function RegionalMapPage() {
           onClick={() => setShowLegend((v) => !v)}
           className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white shadow-lg transition hover:bg-primary/90"
           aria-label="Tampilkan legenda peta"
-          title="Map Legend"
+          title="Legenda Peta"
         >
           <Info className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Bottom-Center Mobile '+ Manage Restricted Zone' CTA (matching Regional Map - Mobile.png) */}
+      {/* Bottom-Center Mobile '+ Kelola Zona Terlarang' CTA (matching Peta Wilayah - Mobile.png) */}
       {!editMode && (
         <div className="absolute bottom-5 left-1/2 z-[400] -translate-x-1/2 md:hidden">
           <button
@@ -831,12 +831,12 @@ export default function RegionalMapPage() {
             className="inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-lg transition hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
-            <span>Manage Restricted Zone</span>
+            <span>Kelola Zona Terlarang</span>
           </button>
         </div>
       )}
 
-      {/* Bottom-Right Custom Cobalt Blue Zoom Controls (matching Regional Map.png & Mobile) */}
+      {/* Bottom-Right Custom Cobalt Blue Zoom Controls (matching Peta Wilayah.png & Mobile) */}
       <div className="absolute bottom-5 right-3.5 z-[400] flex flex-col gap-2 lg:bottom-6 lg:right-6">
         <button
           type="button"

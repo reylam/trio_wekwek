@@ -240,7 +240,7 @@ export default function CctvListPage() {
     <div className="mx-auto max-w-7xl px-4 pb-6 pt-3 sm:px-8 lg:py-7">
       <SatpolTopHeader />
 
-      {/* Toolbar Region-Locked Per Kota/Kabupaten (matching CCTV Monitoring (Satpol PP) - Mobile.png & Desktop) */}
+      {/* Toolbar Region-Locked Per Kota/Kabupaten (matching Pemantauan CCTV (Satpol PP) - Mobile.png & Desktop) */}
       <div
         data-tour="satpol-cctv-toolbar"
         className="mb-5 flex flex-col gap-2.5 rounded-2xl lg:mb-6 lg:flex-row lg:items-center lg:justify-between"
@@ -274,7 +274,7 @@ export default function CctvListPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Search..."
+                placeholder="Cari..."
                 aria-label="Cari kamera CCTV"
                 className="h-10 w-full rounded-full border border-primary/40 bg-[#EEF4FD] pl-10 pr-8 text-sm text-primary placeholder:text-primary/50 transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15"
               />
@@ -433,7 +433,7 @@ export default function CctvListPage() {
 
                 {camera.hasActiveReport && (
                   <span className="absolute bottom-0 right-0 rounded-tl-xl bg-[#B91C1C] px-3 py-1 text-[11px] font-bold text-white shadow">
-                    Active Violation
+                    Pelanggaran Aktif
                   </span>
                 )}
               </div>
@@ -446,7 +446,7 @@ export default function CctvListPage() {
                   </h2>
                   <p className="mt-0.5 truncate text-xs text-primary/70">
                     {camera.facilityCategory ??
-                      (camera.roiPolygon ? 'Sidewalk Restricted Zone' : 'Public Corridor')}
+                      (camera.roiPolygon ? 'Sidewalk Zona Terlarang' : 'Public Corridor')}
                     {camera.district ? ` • ${camera.district}` : ''}
                   </p>
                 </div>

@@ -11,10 +11,12 @@ import {
   SEED_PATROL_TEAMS,
   SEED_REGIONS,
   SEED_RELOCATION_SITES,
+  KALIMANTAN_RELOCATION_SITES,
   SEED_REPORTS,
   SEED_USERS,
   SEED_ZONES,
 } from '../src/config/seedData.js';
+import { CCTV_DERIVED_ZONES } from '../src/config/cctvZones.generated.js';
 
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'PatraDemo2026!';
 
@@ -262,6 +264,83 @@ const EXTRA_PUBLIC_REGIONS = [
     centerLng: 115.2167,
     defaultZoom: 11,
   },
+  {
+    code: 'samarinda',
+    city: 'Kota Samarinda',
+    province: 'Kalimantan Timur',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kota Samarinda',
+    umkmAgencyName: 'Dinas Koperasi UKM Perindustrian dan Perdagangan Kota Samarinda',
+    centerLat: -0.49489,
+    centerLng: 117.14636,
+    defaultZoom: 13,
+  },
+  {
+    code: 'banjarmasin',
+    city: 'Kota Banjarmasin',
+    province: 'Kalimantan Selatan',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kota Banjarmasin',
+    umkmAgencyName: 'Dinas Koperasi dan UMKM Kota Banjarmasin',
+    centerLat: -3.32137,
+    centerLng: 114.59444,
+    defaultZoom: 13,
+  },
+  {
+    code: 'paser',
+    city: 'Kabupaten Paser',
+    province: 'Kalimantan Timur',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kabupaten Paser',
+    umkmAgencyName: 'Dinas Koperasi UKM Perindustrian dan Perdagangan Kabupaten Paser',
+    centerLat: -1.90789,
+    centerLng: 116.19433,
+    defaultZoom: 12,
+  },
+  {
+    code: 'balangan',
+    city: 'Kabupaten Balangan',
+    province: 'Kalimantan Selatan',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kabupaten Balangan',
+    umkmAgencyName: 'Dinas Koperasi UKM Perindustrian dan Perdagangan Kabupaten Balangan',
+    centerLat: -2.34002,
+    centerLng: 115.46124,
+    defaultZoom: 12,
+  },
+  {
+    code: 'tabalong',
+    city: 'Kabupaten Tabalong',
+    province: 'Kalimantan Selatan',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kabupaten Tabalong',
+    umkmAgencyName: 'Dinas Koperasi dan UKM Kabupaten Tabalong',
+    centerLat: -2.16607,
+    centerLng: 115.39818,
+    defaultZoom: 12,
+  },
+  {
+    code: 'tanah-bumbu',
+    city: 'Kabupaten Tanah Bumbu',
+    province: 'Kalimantan Selatan',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kabupaten Tanah Bumbu',
+    umkmAgencyName: 'Dinas Koperasi dan UKM Kabupaten Tanah Bumbu',
+    centerLat: -3.4369,
+    centerLng: 115.99347,
+    defaultZoom: 12,
+  },
+  {
+    code: 'sintang',
+    city: 'Kabupaten Sintang',
+    province: 'Kalimantan Barat',
+    island: 'Kalimantan',
+    satpolAgencyName: 'Satpol PP Kabupaten Sintang',
+    umkmAgencyName: 'Dinas Koperasi UKM Perindustrian dan Perdagangan Kabupaten Sintang',
+    centerLat: 0.06336,
+    centerLng: 111.49504,
+    defaultZoom: 12,
+  },
 ] as const;
 
 function loadExternalCctvSnapshot() {
@@ -472,7 +551,8 @@ async function main() {
 
   // 4. Upsert RestrictedZone (idempoten berdasarkan regionId + name)
   const zoneByKey = new Map<string, string>();
-  for (const z of SEED_ZONES) {
+  const allZones = [...SEED_ZONES, ...CCTV_DERIVED_ZONES];
+  for (const z of allZones) {
     const region = regionByCode.get(z.regionCode);
     if (!region) continue;
     const existing = await prisma.restrictedZone.findFirst({
@@ -501,8 +581,29 @@ async function main() {
     zoneByKey.set(`${z.regionCode}::${z.name}`, row.id);
   }
 
+  // Nonaktifkan zona hasil generate lama ("Zona Merah ...") yang tidak ada lagi di daftar saat ini
+  const activeDerivedKeys = new Set(CCTV_DERIVED_ZONES.map((z) => `${z.regionCode}::${z.name}`));
+  const staleDerived = await prisma.restrictedZone.findMany({
+    where: { name: { startsWith: 'Zona Merah ' }, isActive: true },
+    select: { id: true, name: true, region: { select: { code: true } } },
+  });
+  const staleIds = staleDerived
+    .filter((z) => !activeDerivedKeys.has(`${z.region.code}::${z.name}`))
+    .map((z) => z.id);
+  if (staleIds.length > 0) {
+    await prisma.restrictedZone.updateMany({
+      where: { id: { in: staleIds } },
+      data: { isActive: false },
+    });
+    console.log(`[seed] Menonaktifkan ${staleIds.length} zona merah lama.`);
+  }
+
   // 5. Upsert RelocationSite (idempoten berdasarkan regionId + name, dengan kapasitas)
-  const allRelocationSites = [...SEED_RELOCATION_SITES, ...EXTRA_PUBLIC_RELOCATION_SITES];
+  const allRelocationSites = [
+    ...SEED_RELOCATION_SITES,
+    ...EXTRA_PUBLIC_RELOCATION_SITES,
+    ...KALIMANTAN_RELOCATION_SITES,
+  ];
   const siteByKey = new Map<string, string>();
   for (const s of allRelocationSites) {
     const region = regionByCode.get(s.regionCode);
@@ -662,7 +763,7 @@ async function main() {
   }
 
   console.log(
-    `[seed] Selesai! Regions=${allRegions.length}, DemoUsers=${allDemoUsers.length}, CamerasSynced=${syncedCameras}, Zones=${SEED_ZONES.length}, RelocationSites=${allRelocationSites.length}, NewReports=${createdReports}.`,
+    `[seed] Selesai! Regions=${allRegions.length}, DemoUsers=${allDemoUsers.length}, CamerasSynced=${syncedCameras}, Zones=${allZones.length}, RelocationSites=${allRelocationSites.length}, NewReports=${createdReports}.`,
   );
 }
 

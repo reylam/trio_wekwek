@@ -106,6 +106,13 @@ export default function PublicLayout() {
               ))}
             </nav>
 
+            <WalkthroughTriggerButton
+              tourId="public"
+              label="Panduan"
+              compactOnMobile={false}
+              className="hidden md:inline-flex"
+            />
+
             <div data-tour="public-demo-panel" className="shrink-0">
               {user ? (
                 <Link
@@ -177,7 +184,7 @@ export default function PublicLayout() {
               <div className="mt-2 border-t border-slate-100 pt-2.5">
                 <WalkthroughTriggerButton
                   tourId="public"
-                  label="Panduan Tur Interaktif"
+                  label="Panduan"
                   className="w-full justify-center rounded-lg border-slate-200 shadow-none"
                 />
               </div>
@@ -187,7 +194,7 @@ export default function PublicLayout() {
       </header>
 
       {/* Active Public Page */}
-      <div className="flex-1">
+      <div key={location.pathname} className="animate-patra-page flex-1">
         <Outlet />
       </div>
 

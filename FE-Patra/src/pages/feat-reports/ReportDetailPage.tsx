@@ -531,14 +531,14 @@ export default function ReportDetailPage() {
                 onClick={() => navigate('/satpol/laporan')}
                 className="inline-flex w-full max-w-xs items-center justify-center rounded-full bg-gradient-to-r from-[#043FA5] via-[#2B68C9] to-[#043FA5] px-6 py-2.5 text-xs font-bold text-white shadow-md transition hover:opacity-95"
               >
-                Back to Reports &amp; Actions
+                Back to Laporan &amp; Tindakan
               </button>
               <button
                 type="button"
                 onClick={() => setSubmissionView('form')}
                 className="text-xs font-semibold text-primary hover:underline"
               >
-                View Report Details
+                Lihat Laporan Details
               </button>
             </div>
           </div>
@@ -567,7 +567,7 @@ export default function ReportDetailPage() {
           className="inline-flex items-center gap-2 rounded-full bg-[#C7DDF7] px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Reports and Actions</span>
+          <span>Kembali ke Laporan & Tindakan</span>
         </button>
 
         <div className="mx-auto mt-10 flex max-w-4xl items-end justify-center">
@@ -643,7 +643,7 @@ export default function ReportDetailPage() {
           className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#DCE8F8] px-4 py-2 text-xs font-bold text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Reports &amp; Actions</span>
+          <span>Back to Laporan &amp; Tindakan</span>
         </button>
         <div className="rounded-3xl border border-red-200 bg-white p-8 text-center text-sm text-red-700 shadow-sm">
           {reportQuery.error instanceof Error
@@ -677,7 +677,7 @@ export default function ReportDetailPage() {
                 type="button"
                 onClick={() => navigate('/satpol/laporan')}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C7DDF7] text-primary transition hover:bg-primary hover:text-white xl:h-9 xl:w-9"
-                aria-label="Kembali ke Reports & Actions"
+                aria-label="Kembali ke Laporan & Tindakan"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -1051,7 +1051,7 @@ export default function ReportDetailPage() {
           </div>
         </section>
 
-        {/* RIGHT PANEL (Putih: Form Follow-Up / Revise Form / Read-Only View Details - Scroll Kanan Warna Biru) */}
+        {/* RIGHT PANEL (Putih: Form Follow-Up / Revise Form / Read-Only Lihat Detail - Scroll Kanan Warna Biru) */}
         <section className="patra-blue-scroll flex flex-col bg-white lg:col-span-6 lg:h-full lg:overflow-y-auto">
           {/* Revision Banner Penuh di Atas Kanan (Sesuai Revised Form.png) */}
           {isRevisionMode && (
@@ -1364,7 +1364,7 @@ export default function ReportDetailPage() {
                 </button>
               </form>
             ) : (
-              /* READ-ONLY VIEW DETAILS (Sesuai Reports & Actions - View Details.png) */
+              /* READ-ONLY VIEW DETAILS (Sesuai Laporan & Tindakan - Lihat Detail.png) */
               <div className="mx-auto my-auto w-full max-w-2xl space-y-4">
                 <div>
                   <h2 className="text-base font-extrabold text-primary">

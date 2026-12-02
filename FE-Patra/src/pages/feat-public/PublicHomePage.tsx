@@ -5,6 +5,7 @@ import publicFooterCharactersUrl from '@/assets/images/Public Footer.png';
 import publicFooterSceneryUrl from '@/assets/images/Public Footer 2.png';
 import publicHeaderBgUrl from '@/assets/images/Public Header.png';
 import CitySearchCombobox from '@/components/public/CitySearchCombobox';
+import Reveal from '@/components/ui/Reveal';
 import { SatpolRadioOfficerSvg } from '@/components/reports/SatpolIllustrations';
 import { formatKpiSla } from '@/lib/dinasHelpers';
 import { publicApi } from '@/services/publicApi';
@@ -121,17 +122,19 @@ export default function PublicHomePage() {
             alt=""
             aria-hidden="true"
             decoding="async"
-            className="h-full w-full select-none object-cover object-center"
+            className="animate-patra-bg h-full w-full select-none object-cover object-center"
           />
 
           {/* Lapisan gradien biru PATRA agar tipografi putih terbaca kontras */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#043FA5]/90 via-[#0C4AB2]/75 to-[#1559C4]/40" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#043FA5]/35 via-transparent to-[#043FA5]/40" />
+          <div className="animate-patra-overlay absolute inset-0 bg-gradient-to-r from-[#043FA5]/90 via-[#0C4AB2]/75 to-[#1559C4]/40" />
+          <div className="animate-patra-overlay absolute inset-0 bg-gradient-to-b from-[#043FA5]/35 via-transparent to-[#043FA5]/40" />
         </div>
 
         <div className="relative mx-auto max-w-7xl px-4 pt-9 pb-28 sm:px-6 sm:pt-12 sm:pb-32 md:pt-14 md:pb-32 lg:px-10 lg:pb-36">
           <div className="relative z-30 max-w-xl md:max-w-[58%] lg:max-w-[54%]">
-            <h1 className="text-[26px] font-extrabold leading-[1.13] tracking-[-0.02em] text-white drop-shadow-sm sm:text-[36px] lg:text-[42px] xl:text-[46px]">
+            <h1
+              style={{ ['--enter-delay' as string]: '60ms' }}
+              className="animate-patra-text text-[26px] font-extrabold leading-[1.13] tracking-[-0.02em] text-white drop-shadow-sm sm:text-[36px] lg:text-[42px] xl:text-[46px]">
               Mewujudkan Indonesia
               <br />
               Transparan dan Teratur
@@ -141,7 +144,9 @@ export default function PublicHomePage() {
               Ruang Publik
             </h1>
 
-            <p className="mt-3.5 max-w-[500px] text-xs leading-relaxed text-white/90 sm:mt-4 sm:text-[13.5px] lg:text-sm">
+            <p
+              style={{ ['--enter-delay' as string]: '200ms' }}
+              className="animate-patra-text mt-3.5 max-w-[500px] text-xs leading-relaxed text-white/90 sm:mt-4 sm:text-[13.5px] lg:text-sm">
               PATRA (Pantauan Transparan Ruang Publik) dirancang untuk
               menjembatani ketertiban trotoar dan pemberdayaan ekonomi mikro
               secara terukur, terverifikasi lintas instansi, dan menghormati
@@ -151,7 +156,8 @@ export default function PublicHomePage() {
             {/* City / Province Searchable Combobox Dropdown (selalu membuka ke bawah) */}
             <div
               data-tour="public-city-filter"
-              className="relative mt-8 w-[68%] min-w-[220px] max-w-[270px] sm:w-[320px] sm:max-w-none md:w-[350px]"
+              style={{ ['--enter-delay' as string]: '340ms' }}
+              className="animate-patra-text relative mt-8 w-[68%] min-w-[220px] max-w-[270px] sm:w-[320px] sm:max-w-none md:w-[350px]"
             >
               <CitySearchCombobox
                 cities={cities}
@@ -165,7 +171,7 @@ export default function PublicHomePage() {
           </div>
 
           {/* Ilustrasi Petugas Satpol PP di Kanan Hero (Tuck di belakang awan bawah) */}
-          <SatpolRadioOfficerSvg className="pointer-events-none absolute bottom-3 right-0 z-10 h-[168px] w-[135px] sm:bottom-1 sm:right-4 sm:h-[290px] sm:w-[235px] md:bottom-0 md:right-4 md:h-[365px] md:w-[295px] lg:right-8 lg:h-[420px] lg:w-[335px] xl:right-10 xl:h-[450px] xl:w-[360px]" />
+          <SatpolRadioOfficerSvg className="animate-patra-rise pointer-events-none absolute bottom-3 right-0 z-10 h-[168px] w-[135px] sm:bottom-1 sm:right-4 sm:h-[290px] sm:w-[235px] md:bottom-0 md:right-4 md:h-[365px] md:w-[295px] lg:right-8 lg:h-[420px] lg:w-[335px] xl:right-10 xl:h-[450px] xl:w-[360px]" />
         </div>
 
         {/* Pembatas Awan Putih Halus di Bawah Hero */}
@@ -223,13 +229,13 @@ export default function PublicHomePage() {
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:mt-5 lg:grid-cols-4 lg:gap-5">
-            {kpiCards.map((card) => (
+            {kpiCards.map((card, cardIndex) => (
+              <Reveal key={card.key} delay={cardIndex * 90} className="h-full">
               <div
-                key={card.key}
                 style={{
                   backgroundImage: `radial-gradient(circle at 86% 14%, ${card.glowColor}, transparent 68%)`,
                 }}
-                className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-[0_6px_22px_-10px_rgba(15,23,42,0.14)] sm:p-5"
+                className="patra-lift flex h-full flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-[0_6px_22px_-10px_rgba(15,23,42,0.14)] hover:shadow-[0_14px_30px_-12px_rgba(15,23,42,0.22)] sm:p-5"
               >
                 <div>
                   <h3
@@ -254,6 +260,7 @@ export default function PublicHomePage() {
                   {card.value}
                 </p>
               </div>
+              </Reveal>
             ))}
           </div>
         )}
@@ -281,8 +288,12 @@ export default function PublicHomePage() {
               {TIMELINE_STEPS.map((step, index) => {
                 const isRightDesktop = step.desktopSide === 'right';
                 return (
-                  <div
+                  <Reveal
                     key={step.id}
+                    from={isRightDesktop ? 'right' : 'left'}
+                    delay={index * 60}
+                  >
+                  <div
                     className={cn(
                       'relative grid grid-cols-[56px_1fr] items-center gap-3.5 sm:grid-cols-[64px_1fr] sm:gap-5 md:grid-cols-[1fr_92px_1fr] md:gap-6',
                       index < TIMELINE_STEPS.length - 1
@@ -296,13 +307,13 @@ export default function PublicHomePage() {
                         'relative z-10 flex justify-center md:col-start-2 md:row-start-1',
                       )}
                     >
-                      <span className="h-11 w-11 rounded-full border-[4px] border-[#043FA5] bg-[#649EEB] shadow-[0_6px_16px_-4px_rgba(4,63,165,0.45)] sm:h-12 sm:w-12 md:h-14 md:w-14 md:border-[5px]" />
+                      <span className="patra-node h-11 w-11 rounded-full border-[4px] border-[#043FA5] bg-[#649EEB] shadow-[0_6px_16px_-4px_rgba(4,63,165,0.45)] sm:h-12 sm:w-12 md:h-14 md:w-14 md:border-[5px]" />
                     </div>
 
                     {/* Kartu Dialog Speech-Bubble */}
                     <div
                       className={cn(
-                        'relative z-10 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_12px_28px_-14px_rgba(4,63,165,0.22)] sm:p-5 md:row-start-1 md:p-6',
+                        'patra-lift relative z-10 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_12px_28px_-14px_rgba(4,63,165,0.22)] hover:shadow-[0_18px_34px_-14px_rgba(4,63,165,0.32)] sm:p-5 md:row-start-1 md:p-6',
                         isRightDesktop ? 'md:col-start-3' : 'md:col-start-1',
                       )}
                     >
@@ -325,6 +336,7 @@ export default function PublicHomePage() {
                       </p>
                     </div>
                   </div>
+                  </Reveal>
                 );
               })}
             </div>
@@ -332,7 +344,7 @@ export default function PublicHomePage() {
         </div>
 
         {/* Ilustrasi Footer Taman, Pejalan Kaki, PKL & Satpol PP Menyatu di Atas Jalan */}
-        <div className="relative z-10 -mt-6 w-full overflow-hidden sm:-mt-8 md:-mt-10">
+        <Reveal className="relative z-10 -mt-6 w-full overflow-hidden sm:-mt-8 md:-mt-10">
           <div className="relative mx-auto w-full max-w-[1600px]">
             <img
               src={publicFooterSceneryUrl}
@@ -340,7 +352,7 @@ export default function PublicHomePage() {
               aria-hidden="true"
               decoding="async"
               draggable={false}
-              className="pointer-events-none block h-[175px] w-full select-none object-cover object-bottom sm:h-[235px] md:h-auto md:aspect-[3790/1328]"
+              className="patra-fade pointer-events-none block h-[175px] w-full select-none object-cover object-bottom sm:h-[235px] md:h-auto md:aspect-[3790/1328]"
             />
 
             <img
@@ -348,10 +360,10 @@ export default function PublicHomePage() {
               alt="Ilustrasi suasana taman kota tertib bersama masyarakat, pedagang binaan, dan petugas Satpol PP"
               decoding="async"
               draggable={false}
-              className="pointer-events-none absolute -left-[2%] bottom-[31%] z-10 w-[104%] max-w-none select-none object-contain md:inset-x-0 md:mx-auto md:w-[92%] md:max-w-[1440px]"
+              className="patra-rise pointer-events-none absolute -left-[2%] bottom-[31%] z-10 w-[104%] max-w-none select-none object-contain md:inset-x-0 md:mx-auto md:w-[92%] md:max-w-[1440px]"
             />
           </div>
-        </div>
+        </Reveal>
       </section>
     </div>
   );

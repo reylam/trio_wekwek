@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import L from 'leaflet';
 import {
   AlertCircle,
-  ChevronDown,
   ExternalLink,
   List,
   Loader2,
@@ -14,6 +13,8 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
+import CitySearchCombobox from '@/components/public/CitySearchCombobox';
+import StyledSelect from '@/components/public/StyledSelect';
 import { escapeHtml } from '@/lib/dinasHelpers';
 import {
   CAPACITY_STATUS_META,
@@ -32,6 +33,14 @@ const COMMON_FACILITIES = [
   'Parkir',
   'Area Teduh',
 ] as const;
+
+// Kotak merah kecil penanda zona terlarang (ukuran piksel tetap di semua level zoom)
+const ZONE_BOX_ICON = L.divIcon({
+  className: 'patra-map-pin',
+  html: '<div style="width:12px;height:12px;background:#DC2626;border:2px solid #fff;border-radius:3px;box-shadow:0 1px 4px rgba(15,23,42,0.4);"></div>',
+  iconSize: [12, 12],
+  iconAnchor: [6, 6],
+});
 
 function createGreenZonePin(selected = false): L.DivIcon {
   const size = selected ? 34 : 28;
@@ -341,13 +350,19 @@ export default function PublicGreenZonesPage() {
           fillOpacity: 0.16,
         }).addTo(zonesLayer);
 
-        polygon.bindPopup(
-          `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:200px;padding:10px 12px;">
+        const zonePopupHtml = `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:200px;padding:10px 12px;">
             <p style="margin:0;font-size:10px;font-weight:700;letter-spacing:0.05em;color:#DC2626;">ZONA TERLARANG TROTOAR</p>
             <p style="margin:4px 0 0;font-size:13px;font-weight:700;color:#0F172A;">${escapeHtml(zone.name)}</p>
             <p style="margin:3px 0 0;font-size:11px;color:#475569;line-height:1.35;">Area pengawasan tertib ruang publik tanpa lapak permanen di bahu jalan/trotoar.</p>
-          </div>`,
-        );
+          </div>`;
+        polygon.bindPopup(zonePopupHtml);
+
+        // Poligon kecil tidak terlihat saat zoom jauh: tambahkan kotak merah berukuran piksel tetap
+        const centerLat = latLngs.reduce((sum, pt) => sum + pt[0], 0) / latLngs.length;
+        const centerLng = latLngs.reduce((sum, pt) => sum + pt[1], 0) / latLngs.length;
+        L.marker([centerLat, centerLng], { icon: ZONE_BOX_ICON, keyboard: false })
+          .bindPopup(zonePopupHtml)
+          .addTo(zonesLayer);
 
         for (const pt of latLngs) bounds.push(pt);
       }
@@ -609,29 +624,27 @@ export default function PublicGreenZonesPage() {
 
       {/* Kontrol Bawah Kiri Minimal: Pemilih Kota & Toggle Direktori Lokasi Binaan */}
       <div className="pointer-events-none absolute bottom-4 left-3 z-[400] flex max-w-[calc(100vw-5.5rem)] flex-wrap items-center gap-2 sm:left-4">
-        <div className="pointer-events-auto relative">
-          <select
-            aria-label="Filter wilayah kota"
+        <div className="pointer-events-auto w-[240px] sm:w-[300px]">
+          <CitySearchCombobox
+            cities={cities}
             value={selectedCity}
-            onChange={(e) => handleCityChange(e.target.value)}
-            className="appearance-none rounded-full border border-white/85 bg-white/90 py-2 pl-3.5 pr-8 text-[11px] font-semibold text-primary shadow-md backdrop-blur-md outline-none transition hover:bg-white focus:ring-2 focus:ring-primary/25 sm:text-xs"
-          >
-            <option value="all">Semua Wilayah ({cities.length || 17})</option>
-            {cities.map((c) => (
-              <option key={c.id} value={c.city}>
-                {c.city}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary/70"
-            aria-hidden="true"
+            onChange={handleCityChange}
+            isLoading={citiesQuery.isLoading}
+            inlineDropdown
+            onOpenChange={(open) => {
+              if (open) setDrawerOpen(false);
+            }}
+            placeholder="Pilih atau ketik Provinsi & Kota..."
+            allLabel="Semua Provinsi & Kabupaten/Kota"
           />
         </div>
 
         <button
           type="button"
-          onClick={() => setDrawerOpen((v) => !v)}
+          onClick={() => {
+            // Panel pilih kota (portal) ditutup otomatis lewat klik-luar; drawer hanya toggle
+            setDrawerOpen((v) => !v);
+          }}
           className={cn(
             'pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-semibold shadow-md backdrop-blur-md transition sm:text-xs',
             drawerOpen
@@ -657,7 +670,7 @@ export default function PublicGreenZonesPage() {
 
       {/* Floating Direktori Drawer (Opsional saat user klik Direktori) */}
       {drawerOpen && (
-        <aside className="absolute bottom-16 left-3 right-3 z-[410] flex max-h-[58vh] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-2xl backdrop-blur-md sm:bottom-16 sm:left-4 sm:right-auto sm:w-[370px] sm:max-h-[calc(100vh-12rem)]">
+        <aside className="animate-patra-drawer absolute bottom-16 left-3 right-3 z-[410] flex max-h-[58vh] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-2xl backdrop-blur-md sm:bottom-16 sm:left-4 sm:right-auto sm:w-[370px] sm:max-h-[calc(100vh-12rem)]">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div>
               <h1 className="text-xs font-extrabold text-primary sm:text-sm">
@@ -688,22 +701,22 @@ export default function PublicGreenZonesPage() {
           {/* Filter Kategori & Fasilitas ringkas */}
           <div className="space-y-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <select
-                aria-label="Filter fasilitas lokasi"
+              <StyledSelect
+                ariaLabel="Filter fasilitas lokasi"
                 value={selectedFacility}
-                onChange={(e) => {
-                  setSelectedFacility(e.target.value);
+                onChange={(next) => {
+                  setSelectedFacility(next);
                   setFocusedSiteId(null);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 outline-none focus:border-primary"
-              >
-                <option value="all">Semua Fasilitas</option>
-                {COMMON_FACILITIES.map((fac) => (
-                  <option key={fac} value={fac}>
-                    Fasilitas: {fac}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Fasilitas' },
+                  ...COMMON_FACILITIES.map((fac) => ({
+                    value: fac,
+                    label: `Fasilitas: ${fac}`,
+                  })),
+                ]}
+                className="w-full"
+              />
             </div>
 
             {availableCategories.length > 0 && (
