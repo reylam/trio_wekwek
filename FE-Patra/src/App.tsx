@@ -12,6 +12,7 @@ import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/Toast';
 import { WalkthroughProvider } from '@/components/walkthrough/WalkthroughContext';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
+import { resolveRoleLoginPath } from '@/lib/authRouting';
 import type { UserRole } from '@/types';
 
 const WalkthroughOverlay = lazyWithRetry(
@@ -93,7 +94,7 @@ function RequireRole({
 }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return <FullPageLoader />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={resolveRoleLoginPath(role)} replace />;
   if (user.role !== role) {
     return (
       <Navigate

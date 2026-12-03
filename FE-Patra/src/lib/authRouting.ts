@@ -28,6 +28,15 @@ export function resolvePostLoginPath(role: UserRole): string {
 }
 
 /**
+ * Mengembalikan rute halaman login spesifik sesuai peran saat keluar atau sesi berakhir.
+ */
+export function resolveRoleLoginPath(role: UserRole | string | null | undefined): string {
+  if (role === 'SATPOL_PP') return '/login/satpol';
+  if (role === 'DINAS_UMKM') return '/login/sudin';
+  return '/login';
+}
+
+/**
  * Menyaring daftar akun demo agar hanya menampilkan akun yang sesuai dengan portal peran aktif.
  */
 export function filterDemoAccountsByRole<T extends { role: UserRole }>(

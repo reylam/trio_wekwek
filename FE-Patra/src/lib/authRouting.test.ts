@@ -5,6 +5,7 @@ import {
   resolvePortalLoginPath,
   resolvePortalRole,
   resolvePostLoginPath,
+  resolveRoleLoginPath,
 } from './authRouting';
 
 test('resolvePortalLoginPath and resolvePostLoginPath map Satpol PP and Sudin flows cleanly', () => {
@@ -16,6 +17,18 @@ test('resolvePortalLoginPath and resolvePostLoginPath map Satpol PP and Sudin fl
 
   assert.equal(resolvePortalRole('satpol'), 'SATPOL_PP');
   assert.equal(resolvePortalRole('SUDIN'), 'DINAS_UMKM');
+});
+
+test('resolveRoleLoginPath directs Satpol PP and Sudin logout directly to role-specific login pages', () => {
+  assert.equal(resolveRoleLoginPath('SATPOL_PP'), '/login/satpol');
+  assert.equal(resolveRoleLoginPath('DINAS_UMKM'), '/login/sudin');
+});
+
+test('resolveRoleLoginPath falls back to /login for missing or unknown roles', () => {
+  assert.equal(resolveRoleLoginPath(undefined), '/login');
+  assert.equal(resolveRoleLoginPath(null), '/login');
+  assert.equal(resolveRoleLoginPath(''), '/login');
+  assert.equal(resolveRoleLoginPath('PUBLIC_GUEST'), '/login');
 });
 
 test('filterDemoAccountsByRole isolates Satpol PP and Sudin demo accounts without leaking cross-role items', () => {

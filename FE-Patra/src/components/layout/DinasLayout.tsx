@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
+import { resolveRoleLoginPath } from '@/lib/authRouting';
 import { dinasReportApi } from '@/services/dinasApi';
 import { PatraWordmark } from '@/components/ui/PatraLogo';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
@@ -215,7 +216,7 @@ export default function DinasLayout() {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login', { replace: true });
+    navigate(resolveRoleLoginPath('DINAS_UMKM'), { replace: true });
   };
 
   const sidebarContent = (
