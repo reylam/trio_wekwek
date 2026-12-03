@@ -10,12 +10,8 @@
 // - Selalu memanggil tensor.dispose() agar 0 memory leak saat inferensi 1 FPS
 
 import * as ort from 'onnxruntime-web/webgpu';
-import mjsSimdUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
-import wasmSimdUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
-import wasmJsepUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url';
-import mjsJsepUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url';
-import wasmAsyncUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import mjsAsyncUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
+import wasmAsyncUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import type { NormalizedPolygon } from '@/types';
 import { getRoiBounds, type RawDetection } from './roiAndTracker';
 import {
@@ -26,18 +22,23 @@ import {
 } from './yoloModelCache';
 import { applyNms, clamp01, parseYoloOutput } from './yoloPostprocess';
 
-// Map seluruh varian asset WASM/MJS lewat Vite ?url (pola teruji dari Civision)
-// agar dev server & production build tidak pernah mengembalikan index.html untuk .wasm
+function resolveRuntimeAssetUrl(rawUrl: string): string {
+  if (typeof window === 'undefined' || !window.location?.href) return rawUrl;
+  try {
+    return new URL(rawUrl, window.location.href).href;
+  } catch {
+    return rawUrl;
+  }
+}
+
+// Map asset WASM/MJS lewat Vite ?url dan resolusi URL absolut agar Vite dev & production
+// build (serta Web Worker proxy) tidak pernah menerima fallback index.html.
 ort.env.wasm.wasmPaths = {
-  'ort-wasm-simd-threaded.mjs': mjsSimdUrl,
-  'ort-wasm-simd-threaded.wasm': wasmSimdUrl,
-  'ort-wasm-simd-threaded.jsep.wasm': wasmJsepUrl,
-  'ort-wasm-simd-threaded.jsep.mjs': mjsJsepUrl,
-  'ort-wasm-simd-threaded.asyncify.wasm': wasmAsyncUrl,
-  'ort-wasm-simd-threaded.asyncify.mjs': mjsAsyncUrl,
-} as unknown as typeof ort.env.wasm.wasmPaths;
+  mjs: resolveRuntimeAssetUrl(mjsAsyncUrl),
+  wasm: resolveRuntimeAssetUrl(wasmAsyncUrl),
+};
 ort.env.wasm.numThreads = 1;
-ort.env.wasm.proxy = false;
+ort.env.wasm.proxy = typeof Worker !== 'undefined';
 
 type GpuNavigator = Navigator & { gpu?: { requestAdapter(): Promise<unknown> } };
 
@@ -130,7 +131,11 @@ function getLetterboxCanvas(
 
 function getInputBuffer(width: number, height: number): Float32Array {
   const size = 3 * width * height;
-  if (!inputBuffer || inputBuffer.length !== size) {
+  if (ort.env.wasm.proxy) {
+    // Saat proxy worker aktif, ArrayBuffer ditransfer (detached) oleh postMessage
+    return new Float32Array(size);
+  }
+  if (!inputBuffer || inputBuffer.length !== size || inputBuffer.buffer.byteLength === 0) {
     inputBuffer = new Float32Array(size);
   }
   return inputBuffer;
@@ -191,7 +196,8 @@ async function createSessionInternal(): Promise<LoadedSession> {
   let lastError: unknown = null;
   for (const backend of backendsToTry) {
     try {
-      const session = await ort.InferenceSession.create(bytes, {
+      const modelBytes = backendsToTry.length > 1 ? bytes.slice() : bytes;
+      const session = await ort.InferenceSession.create(modelBytes, {
         executionProviders: [backend],
         graphOptimizationLevel: 'all',
       });

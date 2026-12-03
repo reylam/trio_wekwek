@@ -19,6 +19,11 @@ import {
 } from 'lucide-react';
 import { compressCanvasToJpegBlob } from '@/lib/imageCompress';
 import {
+  computeInferenceDelayMs,
+  computeStreamAttemptTimeoutMs,
+  decideBufferStallRecovery,
+} from '@/lib/cctvPlaybackHelpers';
+import {
   extractHlsErrorHttpStatus,
   isFatalHttpStatus,
   markCameraUnavailable,
@@ -112,6 +117,7 @@ export default function CctvPlayerWithAI({
   const tracksRef = useRef<TrackedObjectOverlay[]>([]);
   const streamStatusRef = useRef<CctvStreamStatus>(streamStatus);
   const corsRestrictedRef = useRef(corsRestricted);
+  const aiBackendRef = useRef<YoloBackend | null>(aiBackend);
   const inferenceInFlightRef = useRef(false);
   const autoCaptureInFlightRef = useRef(false);
   const onViolationCapturedRef = useRef(onViolationCaptured);
@@ -150,6 +156,10 @@ export default function CctvPlayerWithAI({
   }, [corsRestricted]);
 
   useEffect(() => {
+    aiBackendRef.current = aiBackend;
+  }, [aiBackend]);
+
+  useEffect(() => {
     onViolationCapturedRef.current = onViolationCaptured;
     onTelemetryChangeRef.current = onTelemetryChange;
   }, [onViolationCaptured, onTelemetryChange]);
@@ -161,6 +171,7 @@ export default function CctvPlayerWithAI({
     ensureYoloSession()
       .then((loaded) => {
         if (!active) return;
+        aiBackendRef.current = loaded.backend;
         setAiBackend(loaded.backend);
         setModelStatus('ready');
       })
@@ -231,6 +242,11 @@ export default function CctvPlayerWithAI({
       cleanup();
 
       let settled = false;
+      let stallRecoveryCount = 0;
+      let lastStallRecoveryAt = 0;
+      let mediaRecoveryCount = 0;
+      const attemptTimeoutMs = computeStreamAttemptTimeoutMs(withCors, hlsTimeoutMs);
+
       video.muted = true;
       video.playsInline = true;
       if (withCors) {
@@ -246,15 +262,23 @@ export default function CctvPlayerWithAI({
         } else {
           markOffline('Stream CCTV tidak merespons (timeout). Server Pemda mungkin sedang offline.');
         }
-      }, hlsTimeoutMs);
+      }, attemptTimeoutMs);
 
       if (Hls.isSupported() && camera.streamType === 'hls') {
         hls = new Hls({
           enableWorker: true,
-          lowLatencyMode: true,
-          manifestLoadingTimeOut: hlsTimeoutMs,
-          manifestLoadingMaxRetry: 0,
-          fragLoadingTimeOut: hlsTimeoutMs,
+          lowLatencyMode: false,
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60,
+          backBufferLength: 30,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 10,
+          maxBufferHole: 0.5,
+          manifestLoadingTimeOut: attemptTimeoutMs,
+          manifestLoadingMaxRetry: withCors ? 0 : 1,
+          levelLoadingTimeOut: attemptTimeoutMs,
+          fragLoadingTimeOut: Math.max(attemptTimeoutMs, 10_000),
+          fragLoadingMaxRetry: 2,
         });
 
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -279,7 +303,47 @@ export default function CctvPlayerWithAI({
             markOffline(`Stream CCTV tidak tersedia (HTTP ${httpStatus}/offline).`);
             return;
           }
-          if (!data.fatal) return;
+
+          if (!data.fatal) {
+            if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
+              const decision = decideBufferStallRecovery({
+                nowMs: Date.now(),
+                lastRecoveryAtMs: lastStallRecoveryAt,
+                recoveryCount: stallRecoveryCount,
+              });
+              stallRecoveryCount = decision.nextRecoveryCount;
+              lastStallRecoveryAt = decision.nextLastRecoveryAtMs;
+
+              if (decision.action === 'nudge') {
+                const nowTime = video.currentTime;
+                for (let i = 0; i < video.buffered.length; i++) {
+                  const start = video.buffered.start(i);
+                  const end = video.buffered.end(i);
+                  if (nowTime < start && end - start > 0.1) {
+                    video.currentTime = start + 0.05;
+                    break;
+                  }
+                  if (nowTime >= start && nowTime < end - 0.25) {
+                    video.currentTime = Math.min(end - 0.1, nowTime + 0.15);
+                    break;
+                  }
+                }
+                video.play().catch(() => undefined);
+              } else if (decision.action === 'recover_media') {
+                hls?.recoverMediaError();
+                video.play().catch(() => undefined);
+              }
+            }
+            return;
+          }
+
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryCount < 2) {
+            mediaRecoveryCount += 1;
+            hls?.recoverMediaError();
+            video.play().catch(() => undefined);
+            return;
+          }
+
           if (withCors) {
             settled = true;
             connectStream(false);
@@ -529,12 +593,14 @@ export default function CctvPlayerWithAI({
     return compressCanvasToJpegBlob(temp);
   }, []);
 
-  // 3. Loop Inferensi 1 FPS nyata via ONNX Runtime Web (/models/best.onnx)
+  // 3. Loop Inferensi adaptif (webgpu 1 FPS / wasm adaptif via Web Worker) via ONNX Runtime Web
   useEffect(() => {
     const tracker = getCameraTracker(camera.id);
+    let active = true;
+    let timerId: number | null = null;
 
-    const runStep = async () => {
-      if (inferenceInFlightRef.current) return;
+    const runStep = async (): Promise<number | null> => {
+      if (inferenceInFlightRef.current) return null;
       inferenceInFlightRef.current = true;
 
       try {
@@ -543,7 +609,7 @@ export default function CctvPlayerWithAI({
           drawOverlay([]);
           const idleTelemetry: CctvLiveTelemetry = {
             streamStatus: streamStatusRef.current,
-            aiBackend,
+            aiBackend: aiBackendRef.current,
             inferenceMs: null,
             inRoiCount: 0,
             maxDwellSeconds: 0,
@@ -552,12 +618,12 @@ export default function CctvPlayerWithAI({
           };
           setTelemetry(idleTelemetry);
           onTelemetryChangeRef.current?.(idleTelemetry);
-          return;
+          return null;
         }
 
         let detections: RawDetection[] = [];
         let elapsedMs: number | null = null;
-        let usedBackend: YoloBackend | null = aiBackend;
+        let usedBackend: YoloBackend | null = aiBackendRef.current;
 
         const videoEl = videoRef.current;
         const canRunOnRealVideo =
@@ -571,7 +637,7 @@ export default function CctvPlayerWithAI({
 
         if (canRunOnRealVideo && videoEl) {
           try {
-            // conf rendah (0.25) hanya untuk memperpanjang track yang sudah ada; track baru tetap
+            // conf rendah (0.2) hanya untuk memperpanjang track yang sudah ada; track baru tetap
             // butuh >= TRACKER_BIRTH_CONF (hysteresis di CameraTracker). ROI-crop memperbesar PKL kecil.
             const out = await runYoloInference(videoEl, {
               confThresh: INFERENCE_CONF_THRESH,
@@ -581,7 +647,10 @@ export default function CctvPlayerWithAI({
               roiCrop: ROI_CROP_INFERENCE,
             });
             usedBackend = out.backend;
-            setAiBackend(out.backend);
+            if (aiBackendRef.current !== out.backend) {
+              aiBackendRef.current = out.backend;
+              setAiBackend(out.backend);
+            }
             setModelStatus('ready');
 
             if (out.tainted) {
@@ -597,6 +666,8 @@ export default function CctvPlayerWithAI({
             elapsedMs = null;
           }
         }
+
+        if (!active) return elapsedMs;
 
         const step = tracker.update(detections, activeRoiRef.current, {
           violationThresholdSec,
@@ -642,21 +713,41 @@ export default function CctvPlayerWithAI({
             autoCaptureInFlightRef.current = false;
           }
         }
+
+        return elapsedMs;
       } finally {
         inferenceInFlightRef.current = false;
       }
     };
 
-    const intervalId = window.setInterval(() => {
-      void runStep();
+    const tick = async () => {
+      if (!active) return;
+      const lastElapsedMs = await runStep();
+      if (!active) return;
+      const isActive =
+        aiEnabledRef.current && streamStatusRef.current === 'LIVE_HLS';
+      const nextDelay = computeInferenceDelayMs(
+        aiBackendRef.current,
+        lastElapsedMs,
+        isActive,
+      );
+      timerId = window.setTimeout(() => {
+        void tick();
+      }, nextDelay);
+    };
+
+    timerId = window.setTimeout(() => {
+      void tick();
     }, 1000);
 
     return () => {
-      window.clearInterval(intervalId);
+      active = false;
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
     };
   }, [
     camera.id,
-    aiBackend,
     violationThresholdSec,
     occlusionGraceSec,
     drawOverlay,
