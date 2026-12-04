@@ -1,5 +1,5 @@
 {
-  "version": "8688107c4e57",
+  "version": "d58196f796a0",
   "input": {
     "height": 544,
     "width": 960
@@ -14,5 +14,5 @@
     "PKL"
   ],
   "letterbox_pad_value": 114,
-  "source_weights": "best.pt"
+  "source_weights": "last.pt"
 }
