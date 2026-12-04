@@ -1406,9 +1406,9 @@ test('POST /api/reports/:id/validate, /relocation, and GET /:id/pdf enforce RBAC
     const pdfBuf = Buffer.from(await pdfAttachment.arrayBuffer());
     const pdfText = pdfBuf.toString('latin1');
     assert.ok(pdfText.startsWith('%PDF-'));
-    // Pastikan tepat 1 halaman A4
+    // Pastikan tepat 2 halaman A4
     const pageObjects = pdfText.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? [];
-    assert.equal(pageObjects.length, 1);
+    assert.equal(pageObjects.length, 2);
 
     const pdfInline = await fetch(`${baseUrl}/api/reports/${repWithRelocId}/pdf?inline=1`, {
       headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
@@ -1858,7 +1858,7 @@ test('Waterfall relocation, pendingCapacity collision avoidance, race 409 CAPACI
     assert.equal(splitPdfRes.status, 200);
     const splitPdfText = Buffer.from(await splitPdfRes.arrayBuffer()).toString('latin1');
     const pageObjects = splitPdfText.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? [];
-    assert.equal(pageObjects.length, 1);
+    assert.equal(pageObjects.length, 2);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }

@@ -19,18 +19,19 @@ import ReportRepository, {
 import { formatDistanceLabel, haversineDistanceMeters } from './geo.service.js';
 
 // ---------------------------------------------------------------------------
-// Konstanta desain (Design System PATRA)
+// Konstanta desain (mengacu docs/pages/Report PDF.png)
 // ---------------------------------------------------------------------------
-const COBALT = '#043FA5';
-const HORIZON = '#73A6E9';
+const COBALT = '#1040A0';
+const TABLE_LABEL_BG = '#5C85C6';
+const LOGO_DOT = '#7FA3D8';
+const LINK_BLUE = '#2563EB';
 const CANVAS = '#F4F7FC';
-const INK = '#0B132B';
 const MUTED = '#5B6478';
 const BORDER = '#D5DEEE';
 
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
-const M = 36; // margin kiri/kanan/atas
+const M = 56; // margin kiri/kanan sesuai gaya Report PDF.png
 const CONTENT_W = PAGE_W - M * 2;
 
 export const PDF_IMAGE_TIMEOUT_MS = 6000;
@@ -39,6 +40,20 @@ const MAX_AUDIT_ROWS = 6;
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_FULL_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
 
 const ACTION_TYPE_LABEL: Record<EnforcementActionType, string> = {
   EDUCATION_WARNING: 'Pindah Mandiri (Pasca Edukasi)',
@@ -55,7 +70,7 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   REVISION_SUBMITTED: 'Revisi Dikirim',
   REPORT_VALIDATED: 'Laporan Divalidasi',
   RELOCATION_ASSIGNED: 'Relokasi Ditetapkan',
-  RELOCATION_OVERRIDDEN: 'Alokasi Relokasi Disesuaikan Sudin',
+  RELOCATION_OVERRIDDEN: 'Alokasi Relokasi Diubah',
 };
 
 // ---------------------------------------------------------------------------
@@ -69,6 +84,18 @@ export function formatWib(date: Date | null | undefined): string {
   return `${pad2(d.getUTCDate())} ${MONTHS_ID[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad2(
     d.getUTCHours(),
   )}:${pad2(d.getUTCMinutes())} WIB`;
+}
+
+function formatWibDateOnly(date: Date | null | undefined): string {
+  if (!date) return '-';
+  const d = new Date(date.getTime() + WIB_OFFSET_MS);
+  return `${d.getUTCDate()} ${MONTHS_FULL_ID[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+function formatWibTimeOnly(date: Date | null | undefined): string {
+  if (!date) return '-';
+  const d = new Date(date.getTime() + WIB_OFFSET_MS);
+  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())} WIB`;
 }
 
 export function formatSlaDuration(from: Date, to: Date | null): string {
@@ -127,6 +154,7 @@ export interface BeritaAcaraContext {
   zoneName: string | null;
   source: 'AUTO_AI' | 'MANUAL';
   isSimulationMode: boolean;
+  maxConfidence: number;
   detectedCount: number;
   actualPklCount: number | null;
   educatedPklCount: number;
@@ -182,6 +210,7 @@ export function buildBeritaAcaraContext(
     zoneName: record.zoneName ?? null,
     source: record.source,
     isSimulationMode: record.isSimulationMode,
+    maxConfidence: record.maxConfidence ?? 0,
     detectedCount: record.detectedCount,
     actualPklCount: record.actualPklCount,
     educatedPklCount: record.educatedPklCount ?? 0,
@@ -259,7 +288,7 @@ function boxText(doc: Doc, text: string, box: TextBox) {
   doc
     .font(box.bold ? 'Helvetica-Bold' : 'Helvetica')
     .fontSize(box.size ?? 9)
-    .fillColor(box.color ?? INK)
+    .fillColor(box.color ?? COBALT)
     .text(sanitize(text), box.x, box.y, {
       width: box.w,
       height: box.h,
@@ -279,10 +308,10 @@ function sanitize(text: string): string {
 }
 
 function sectionTitle(doc: Doc, label: string, y: number) {
-  doc.rect(M, y + 1, 3, 11).fill(COBALT);
-  boxText(doc, label, { x: M + 8, y, w: CONTENT_W - 8, h: 13, size: 9.5, bold: true, color: COBALT });
+  boxText(doc, label, { x: M, y, w: CONTENT_W, h: 14, size: 11, bold: true, color: COBALT });
 }
 
+/** Logo PATRA vektor (identik dengan ikon di docs/pages/Report PDF.png & favicon.png). */
 function drawLogo(doc: Doc, x: number, y: number, size: number) {
   const logoPath = resolveLogoPath();
   if (logoPath) {
@@ -293,18 +322,75 @@ function drawLogo(doc: Doc, x: number, y: number, size: number) {
       // jatuh ke logo vektor
     }
   }
-  doc.roundedRect(x, y, size, size, 10).fill('#FFFFFF');
-  doc.roundedRect(x + 6, y + 6, size - 12, size - 12, 7).fill(COBALT);
-  boxText(doc, 'P', {
-    x,
-    y: y + size / 2 - 11,
-    w: size,
-    h: 24,
-    size: 20,
-    bold: true,
-    color: '#FFFFFF',
-    align: 'center',
+  const s = size / 44;
+  doc.save();
+  // Batang kiri berbentuk J melengkung
+  doc
+    .lineCap('round')
+    .lineJoin('round')
+    .lineWidth(8.5 * s)
+    .strokeColor(COBALT)
+    .moveTo(x + 15 * s, y + 6 * s)
+    .lineTo(x + 15 * s, y + 32 * s)
+    .quadraticCurveTo(x + 15 * s, y + 39 * s, x + 7.5 * s, y + 39 * s)
+    .stroke();
+  // Siku kanan atas
+  doc
+    .lineCap('round')
+    .lineJoin('round')
+    .lineWidth(8.5 * s)
+    .strokeColor(COBALT)
+    .moveTo(x + 25.5 * s, y + 6 * s)
+    .lineTo(x + 36.5 * s, y + 6 * s)
+    .lineTo(x + 36.5 * s, y + 19.5 * s)
+    .stroke();
+  // Titik biru muda di tengah-kanan
+  doc.circle(x + 26.5 * s, y + 23.5 * s, 4.4 * s).fill(LOGO_DOT);
+  doc.restore();
+}
+
+/** Tabel 2 kolom bergaya Report PDF.png (kolom kiri #5C85C6 teks putih, kanan putih teks biru). */
+function drawKeyValueTable(
+  doc: Doc,
+  y: number,
+  rows: Array<{ label: string; value: string; boldValue?: boolean }>,
+  rowH = 21,
+  labelW = 152,
+): number {
+  const valW = CONTENT_W - labelW;
+  rows.forEach((row, i) => {
+    const ry = y + i * rowH;
+    doc.rect(M, ry, labelW, rowH).fill(TABLE_LABEL_BG);
+    doc.rect(M + labelW, ry, valW, rowH).fill('#FFFFFF');
+    boxText(doc, row.label, {
+      x: M + 12,
+      y: ry + (rowH - 9.5) / 2,
+      w: labelW - 20,
+      h: 11,
+      size: 9,
+      color: '#FFFFFF',
+    });
+    boxText(doc, row.value, {
+      x: M + labelW + 14,
+      y: ry + (rowH - 9.5) / 2,
+      w: valW - 22,
+      h: 11,
+      size: 9,
+      bold: Boolean(row.boldValue),
+      color: COBALT,
+    });
   });
+
+  const totalH = rows.length * rowH;
+  doc.save().lineWidth(0.75).strokeColor(COBALT);
+  doc.rect(M, y, CONTENT_W, totalH).stroke();
+  doc.moveTo(M + labelW, y).lineTo(M + labelW, y + totalH).stroke();
+  for (let i = 1; i < rows.length; i++) {
+    const ly = y + i * rowH;
+    doc.moveTo(M, ly).lineTo(M + CONTENT_W, ly).stroke();
+  }
+  doc.restore();
+  return y + totalH;
 }
 
 function drawImageBox(
@@ -314,15 +400,14 @@ function drawImageBox(
   y: number,
   w: number,
   h: number,
-  fallbackUrl: string | null,
 ) {
-  doc.roundedRect(x, y, w, h, 6).fillAndStroke(CANVAS, BORDER);
-  const fitW = 235;
-  const fitH = 140;
+  doc.rect(x, y, w, h).fill(CANVAS);
   if (asset.buffer) {
     try {
-      doc.image(asset.buffer, x + (w - fitW) / 2, y + (h - fitH) / 2, {
-        fit: [fitW, fitH],
+      // object-fit: contain (100% foto utuh tidak terpotong & tidak gepeng, dipusatkan di bingkai seragam)
+      const pad = 4;
+      doc.image(asset.buffer, x + pad, y + pad, {
+        fit: [w - pad * 2, h - pad * 2],
         align: 'center',
         valign: 'center',
       });
@@ -331,43 +416,51 @@ function drawImageBox(
       asset = { buffer: null, error: 'Format gambar tidak didukung' };
     }
   }
-  boxText(doc, 'Gambar tidak dapat dimuat', {
-    x: x + 10,
-    y: y + h / 2 - 22,
-    w: w - 20,
-    h: 12,
-    size: 9,
-    bold: true,
+  boxText(doc, 'Gambar tidak tersedia', {
+    x: x + 6,
+    y: y + h / 2 - 6,
+    w: w - 12,
+    h: 11,
+    size: 8,
     color: MUTED,
     align: 'center',
   });
-  boxText(doc, `(${asset.error ?? 'tidak tersedia'})`, {
-    x: x + 10,
-    y: y + h / 2 - 8,
-    w: w - 20,
-    h: 10,
-    size: 7.5,
-    color: MUTED,
-    align: 'center',
-  });
-  if (fallbackUrl) {
-    doc
-      .font('Helvetica')
-      .fontSize(6.5)
-      .fillColor(COBALT)
-      .text(sanitize(`Tautan bukti: ${fallbackUrl}`), x + 10, y + h / 2 + 6, {
-        width: w - 20,
-        height: 18,
-        ellipsis: true,
-        align: 'center',
-        link: /^https?:\/\//i.test(fallbackUrl) ? fallbackUrl : undefined,
-      });
-  }
+}
+
+function drawLinkButton(doc: Doc, label: string, url: string | null, x: number, y: number, w: number) {
+  const h = 22;
+  const valid = Boolean(url && /^https?:\/\//i.test(url));
+  doc.save();
+  doc
+    .roundedRect(x, y, w, h, 4)
+    .lineWidth(0.75)
+    .fillAndStroke(valid ? '#EEF4FF' : CANVAS, valid ? COBALT : BORDER);
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(8.2)
+    .fillColor(valid ? COBALT : MUTED)
+    .text(valid ? label : 'Tautan foto tidak tersedia', x + 8, y + 6.5, {
+      width: w - 16,
+      height: 11,
+      align: 'center',
+      ellipsis: true,
+      link: valid ? url! : undefined,
+    });
+  doc.restore();
+}
+
+function drawPageFooter(doc: Doc, ctx: BeritaAcaraContext, pageNum: number, totalPages: number) {
+  boxText(
+    doc,
+    `PATRA | ${ctx.reportCode}  •  Dicetak: ${formatWib(ctx.printedAt)}  •  Halaman ${pageNum} dari ${totalPages}`,
+    { x: M, y: PAGE_H - 32, w: CONTENT_W, h: 10, size: 7.5, color: MUTED, align: 'center' },
+  );
 }
 
 /**
- * Menggambar Berita Acara ke stream tujuan dan resolve setelah dokumen selesai ditulis.
- * Dokumen DIJAMIN 1 halaman: tidak ada `addPage()` dan seluruh teks dibatasi tinggi kotaknya.
+ * Menggambar Laporan Pelanggaran PKL lengkap (2 halaman A4) dengan gaya Report PDF.png:
+ * - Halaman 1: Header + I. Identitas, II. Data Pelanggaran, III. Status Verifikasi & Penindakan, IV. Arahan Relokasi & Edukasi
+ * - Halaman 2: V. Bukti Visual (Before & After + tombol tautan), VI. Jejak Audit, VII. Kolom Tanda Tangan Satpol PP & Suku Dinas
  */
 export function renderBeritaAcaraPdf(
   ctx: BeritaAcaraContext,
@@ -380,9 +473,9 @@ export function renderBeritaAcaraPdf(
       margins: { top: M, bottom: 12, left: M, right: M },
       autoFirstPage: true,
       info: {
-        Title: `Berita Acara ${ctx.reportCode}`,
+        Title: `Laporan Pelanggaran PKL ${ctx.reportCode}`,
         Author: 'PATRA - Pantauan Transparan Ruang Publik',
-        Subject: 'Berita Acara Penertiban & Arahan Relokasi PKL',
+        Subject: 'Laporan Pelanggaran PKL & Berita Acara Penertiban',
       },
     });
 
@@ -391,205 +484,339 @@ export function renderBeritaAcaraPdf(
     doc.on('error', reject);
     doc.pipe(out);
 
-    // ---------------- HEADER ----------------
-    doc.rect(0, 0, PAGE_W, 98).fill(COBALT);
-    doc.rect(0, 98, PAGE_W, 3).fill(HORIZON);
-    drawLogo(doc, M, 22, 54);
-    boxText(doc, 'BERITA ACARA PENERTIBAN & ARAHAN RELOKASI PKL', {
-      x: 102, y: 22, w: 360, h: 18, size: 13, bold: true, color: '#FFFFFF',
-    });
-    boxText(doc, `${ctx.satpolAgencyName}  |  ${ctx.umkmAgencyName}`, {
-      x: 102, y: 42, w: 360, h: 12, size: 8.5, color: '#FFFFFF',
-    });
-    boxText(doc, `No. Laporan: ${ctx.reportCode}   \u2022   Dicetak: ${formatWib(ctx.printedAt)}`, {
-      x: 102, y: 57, w: 360, h: 12, size: 8.5, color: '#FFFFFF',
-    });
-    boxText(doc, `PATRA \u2014 Pantauan Transparan Ruang Publik  \u2022  ${ctx.city}`, {
-      x: 102, y: 72, w: 360, h: 11, size: 7.5, color: '#DCE7FA',
-    });
-    doc.roundedRect(PAGE_W - M - 82, 30, 82, 22, 11).fill('#FFFFFF');
-    boxText(doc, 'TERVALIDASI', {
-      x: PAGE_W - M - 82, y: 36.5, w: 82, h: 11, size: 8.5, bold: true, color: COBALT, align: 'center',
-    });
+    // =========================================================================
+    // HALAMAN 1: HEADER & DATA LENGKAP LAPORAN
+    // =========================================================================
+    boxText(doc, 'Laporan', { x: M, y: 46, w: 380, h: 32, size: 27, bold: true, color: COBALT });
+    boxText(doc, 'Pelanggaran PKL', { x: M, y: 78, w: 380, h: 32, size: 27, bold: true, color: COBALT });
+    drawLogo(doc, PAGE_W - M - 44, 50, 44);
 
-    // ---------------- BLOK 1: RINGKASAN & SLA ----------------
-    let y = 114;
-    sectionTitle(doc, '1. RINGKASAN KEJADIAN & SLA', y);
-    y += 18;
-    const colW = (CONTENT_W - 12) / 2;
-    const rowH = 23;
-    const leftRows: Array<[string, string]> = [
-      ['Lokasi / Kamera CCTV', ctx.cameraName],
-      ['Alamat Ruas Jalan', ctx.address],
-      ['Koordinat', `${ctx.lat.toFixed(6)}, ${ctx.lng.toFixed(6)}`],
-      ['Zona Terlarang', ctx.zoneName ?? 'Di luar poligon zona terdaftar'],
-      [
-        'Sumber Deteksi',
-        `${ctx.source === 'AUTO_AI' ? 'Auto-Capture AI (1 FPS)' : 'Tangkapan Manual Petugas'}${
-          ctx.isSimulationMode ? ' \u2022 Mode Simulasi' : ''
-        }`,
-      ],
-      ['Jenis Tindakan', ctx.actionType ? ACTION_TYPE_LABEL[ctx.actionType] : '-'],
-    ];
-    const rightRows: Array<[string, string]> = [
-      ['Waktu Deteksi', formatWib(ctx.createdAt)],
-      ['Waktu Tindak Satpol PP', formatWib(ctx.actionSubmittedAt)],
-      ['Durasi SLA Respon', formatSlaDuration(ctx.createdAt, ctx.actionSubmittedAt)],
-      ['Waktu Validasi Dinas', formatWib(ctx.validatedAt)],
-      [
-        'Jumlah PKL (AI / Aktual)',
-        ctx.actualPklCount === null
-          ? `${ctx.detectedCount} / -`
-          : `${ctx.detectedCount} / ${ctx.actualPklCount} (Mandiri ${ctx.educatedPklCount}, Relokasi ${ctx.relocatedPklCount}, Tindak ${ctx.enforcedPklCount})`,
-      ],
-      ['Status Laporan', 'TERVALIDASI (VALIDATED)'],
-    ];
-    doc.roundedRect(M, y - 4, CONTENT_W, rowH * leftRows.length + 6, 6).fillAndStroke('#FFFFFF', BORDER);
-    leftRows.forEach(([label, value], i) => {
-      const ry = y + i * rowH;
-      boxText(doc, label, { x: M + 10, y: ry, w: colW - 14, h: 9, size: 6.8, color: MUTED });
-      boxText(doc, value, { x: M + 10, y: ry + 9, w: colW - 14, h: 11, size: 8.8, bold: true });
-    });
-    rightRows.forEach(([label, value], i) => {
-      const ry = y + i * rowH;
-      const rx = M + colW + 12;
-      boxText(doc, label, { x: rx, y: ry, w: colW - 10, h: 9, size: 6.8, color: MUTED });
-      boxText(doc, value, { x: rx, y: ry + 9, w: colW - 10, h: 11, size: 8.8, bold: true });
-    });
+    boxText(doc, `Dari: ${ctx.satpolAgencyName}`, { x: M, y: 122, w: CONTENT_W, h: 14, size: 10.5, color: COBALT });
+    boxText(doc, `Kepada: ${ctx.umkmAgencyName}`, { x: M, y: 138, w: CONTENT_W, h: 14, size: 10.5, color: COBALT });
 
-    // ---------------- BLOK 2: BEFORE vs AFTER ----------------
-    y = 132 + rowH * leftRows.length + 14; // ~284
-    sectionTitle(doc, '2. PERBANDINGAN BUKTI VISUAL (BEFORE vs AFTER)', y);
-    y += 18;
-    const imgW = (CONTENT_W - 12) / 2;
-    const imgH = 156;
-    drawImageBox(doc, images.before, M, y, imgW, imgH, ctx.beforeImageUrl);
-    drawImageBox(doc, images.after, M + imgW + 12, y, imgW, imgH, ctx.afterImageUrl);
-    boxText(doc, `BEFORE \u2014 Deteksi CCTV \u2022 ${formatWib(ctx.createdAt)}`, {
-      x: M, y: y + imgH + 4, w: imgW, h: 11, size: 7.5, bold: true, color: INK, align: 'center',
-    });
-    boxText(doc, `AFTER \u2014 Penindakan Satpol PP \u2022 ${formatWib(ctx.actionSubmittedAt)}`, {
-      x: M + imgW + 12, y: y + imgH + 4, w: imgW, h: 11, size: 7.5, bold: true, color: INK, align: 'center',
-    });
-
-    // ---------------- BLOK 3: ARAHAN LOKASI BINAAN ----------------
-    y = y + imgH + 22; // ~480
-    sectionTitle(doc, '3. ARAHAN LOKASI BINAAN & CATATAN EDUKASI', y);
-    y += 18;
-    const relocH = 86;
-    doc.roundedRect(M, y, CONTENT_W, relocH, 6).fillAndStroke(CANVAS, BORDER);
-    const leftW = 300;
-    if (ctx.relocationSite) {
-      const s = ctx.relocationSite;
-      boxText(doc, s.name, { x: M + 10, y: y + 8, w: leftW - 10, h: 12, size: 9.5, bold: true, color: COBALT });
-      if (ctx.relocationAllocations.length > 1) {
-        const splitSummary = `Split Relokasi: ${ctx.relocationAllocations
-          .map((a) => `${a.relocationSiteName} (${a.allocatedCount} PKL)`)
-          .join(', ')}`;
-        boxText(doc, splitSummary, { x: M + 10, y: y + 21, w: leftW - 10, h: 21, size: 7.4, bold: true });
-        boxText(doc, s.address, { x: M + 10, y: y + 43, w: leftW - 10, h: 11, size: 7.3 });
-        boxText(doc, `Jarak utama: ${formatDistanceLabel(s.distanceMeters)}  |  Kategori: ${s.tradeCategories.join(', ') || '-'}`, {
-          x: M + 10, y: y + 55, w: leftW - 10, h: 10, size: 7.2, color: MUTED,
-        });
-        boxText(doc, `Fasilitas: ${s.facilities.join(', ') || '-'}`, {
-          x: M + 10, y: y + 67, w: leftW - 10, h: 10, size: 7.2,
-        });
-      } else {
-        boxText(doc, s.address, { x: M + 10, y: y + 22, w: leftW - 10, h: 20, size: 7.8 });
-        boxText(doc, `Jarak dari titik pelanggaran: ${formatDistanceLabel(s.distanceMeters)}`, {
-          x: M + 10, y: y + 43, w: leftW - 10, h: 10, size: 7.5, color: MUTED,
-        });
-        boxText(doc, `Kategori: ${s.tradeCategories.join(', ') || '-'}`, {
-          x: M + 10, y: y + 55, w: leftW - 10, h: 10, size: 7.5,
-        });
-        boxText(doc, `Fasilitas: ${s.facilities.join(', ') || '-'}`, {
-          x: M + 10, y: y + 67, w: leftW - 10, h: 10, size: 7.5,
-        });
-      }
-    } else {
-      boxText(
-        doc,
-        ctx.relocationRequested
-          ? 'Relokasi diajukan Satpol PP, namun Lokasi Binaan belum ditetapkan oleh Dinas.'
-          : 'Tidak ada pengajuan relokasi pada laporan ini.',
-        { x: M + 10, y: y + 10, w: leftW - 10, h: 30, size: 8.5, bold: true, color: MUTED },
-      );
-    }
     doc
-      .moveTo(M + leftW + 6, y + 10)
-      .lineTo(M + leftW + 6, y + relocH - 10)
-      .lineWidth(0.6)
-      .strokeColor(BORDER)
+      .moveTo(M, 160)
+      .lineTo(PAGE_W - M, 160)
+      .lineWidth(1.1)
+      .strokeColor(COBALT)
       .stroke();
-    boxText(doc, 'Catatan Edukasi Petugas', {
-      x: M + leftW + 16, y: y + 8, w: CONTENT_W - leftW - 26, h: 10, size: 6.8, color: MUTED,
+
+    // ---------------- I. IDENTITAS LAPORAN ----------------
+    let y = 178;
+    sectionTitle(doc, 'I. Identitas Laporan', y);
+    y = drawKeyValueTable(
+      doc,
+      y + 18,
+      [
+        { label: 'ID Pelanggaran', value: ctx.reportCode },
+        { label: 'Wilayah / Kota', value: ctx.city },
+        { label: 'Tanggal', value: formatWibDateOnly(ctx.createdAt) },
+        { label: 'Waktu', value: formatWibTimeOnly(ctx.createdAt) },
+      ],
+      23,
+      154,
+    );
+
+    // ---------------- II. DATA PELANGGARAN ----------------
+    y += 16;
+    sectionTitle(doc, 'II. Data Pelanggaran', y);
+    const sourceLabel = `${ctx.source === 'AUTO_AI' ? 'Auto-Capture AI (1 FPS)' : 'Tangkapan Manual Petugas'}${
+      ctx.isSimulationMode ? ' • Mode Simulasi' : ''
+    }`;
+    y = drawKeyValueTable(
+      doc,
+      y + 18,
+      [
+        { label: 'Lokasi (Alamat)', value: ctx.address },
+        { label: 'Kamera CCTV', value: ctx.cameraName },
+        { label: 'Zona Terlarang', value: ctx.zoneName ?? 'Di luar poligon zona terdaftar' },
+        { label: 'Koordinat', value: `${ctx.lat.toFixed(6)}, ${ctx.lng.toFixed(6)}` },
+        { label: 'Sumber Deteksi', value: sourceLabel },
+      ],
+      23,
+      154,
+    );
+
+    // ---------------- III. STATUS VERIFIKASI & PENINDAKAN ----------------
+    y += 16;
+    sectionTitle(doc, 'III. Status Verifikasi & Penindakan', y);
+    const aiConfidenceLabel =
+      ctx.source === 'AUTO_AI' ? `${(ctx.maxConfidence * 100).toFixed(1)}%` : 'Tangkapan Manual';
+    const responseBreakdown = `Pindah Mandiri: ${ctx.educatedPklCount}  |  Direlokasi: ${ctx.relocatedPklCount}  |  Penindakan: ${ctx.enforcedPklCount}`;
+    y = drawKeyValueTable(
+      doc,
+      y + 18,
+      [
+        { label: 'Status', value: 'Tervalidasi (VALIDATED)', boldValue: true },
+        { label: 'Keyakinan AI', value: aiConfidenceLabel },
+        {
+          label: 'Waktu Tindak & SLA',
+          value: `${formatWib(ctx.actionSubmittedAt)}  (SLA: ${formatSlaDuration(ctx.createdAt, ctx.actionSubmittedAt)})`,
+        },
+        { label: 'Waktu Validasi', value: formatWib(ctx.validatedAt) },
+        {
+          label: 'Jumlah PKL (AI / Aktual)',
+          value: `${ctx.detectedCount} (AI) / ${ctx.actualPklCount ?? '-'} Aktual`,
+        },
+        { label: 'Rincian Respons PKL', value: responseBreakdown },
+        { label: 'Jenis Tindakan', value: ctx.actionType ? ACTION_TYPE_LABEL[ctx.actionType] : '-' },
+      ],
+      23,
+      154,
+    );
+
+    // ---------------- IV. ARAHAN RELOKASI & CATATAN EDUKASI ----------------
+    y += 16;
+    sectionTitle(doc, 'IV. Arahan Relokasi & Catatan Edukasi', y);
+    let relocationValue = ctx.relocationRequested
+      ? 'Relokasi diajukan, menunggu penetapan Lokasi Binaan'
+      : 'Tidak ada pengajuan relokasi pada laporan ini';
+    let relocationAddress = '-';
+    if (ctx.relocationAllocations.length > 1) {
+      relocationValue = ctx.relocationAllocations
+        .map((a) => `${a.relocationSiteName} (${a.allocatedCount} PKL)`)
+        .join(', ');
+      relocationAddress = ctx.relocationSite
+        ? `${ctx.relocationSite.address} (${formatDistanceLabel(ctx.relocationSite.distanceMeters)})`
+        : '-';
+    } else if (ctx.relocationSite) {
+      relocationValue = `${ctx.relocationSite.name} (${formatDistanceLabel(ctx.relocationSite.distanceMeters)})`;
+      relocationAddress = `${ctx.relocationSite.address}${
+        ctx.relocationSite.facilities.length ? `  |  Fasilitas: ${ctx.relocationSite.facilities.join(', ')}` : ''
+      }`;
+    }
+    const relocRows = [
+      { label: 'Lokasi Binaan', value: relocationValue },
+      ...(ctx.relocationSite ? [{ label: 'Alamat & Fasilitas', value: relocationAddress }] : []),
+      { label: 'Catatan Edukasi', value: ctx.educationNotes?.trim() || '-' },
+    ];
+    drawKeyValueTable(doc, y + 18, relocRows, 23, 154);
+
+    drawPageFooter(doc, ctx, 1, 2);
+
+    // =========================================================================
+    // HALAMAN 2: BUKTI VISUAL, JEJAK AUDIT & PENGESAHAN TANDA TANGAN
+    // =========================================================================
+    doc.addPage({ size: 'A4', margins: { top: M, bottom: 12, left: M, right: M } });
+
+    boxText(doc, `Laporan Pelanggaran PKL  •  ${ctx.reportCode}`, {
+      x: M,
+      y: 44,
+      w: CONTENT_W - 60,
+      h: 13,
+      size: 9.5,
+      bold: true,
+      color: COBALT,
     });
-    boxText(doc, ctx.educationNotes?.trim() || '-', {
-      x: M + leftW + 16, y: y + 19, w: CONTENT_W - leftW - 26, h: relocH - 26, size: 7.8,
+    drawLogo(doc, PAGE_W - M - 24, 38, 24);
+    doc
+      .moveTo(M, 66)
+      .lineTo(PAGE_W - M, 66)
+      .lineWidth(1.0)
+      .strokeColor(COBALT)
+      .stroke();
+
+    // ---------------- V. BUKTI VISUAL (BEFORE & AFTER) ----------------
+    let y2 = 84;
+    sectionTitle(doc, 'V. Bukti Visual (Before & After)', y2);
+    y2 += 20;
+
+    const gap = 19;
+    const imgW = (CONTENT_W - gap) / 2;
+    const imgH = 148;
+    const leftX = M;
+    const rightX = M + imgW + gap;
+
+    // Label Before & After di atas masing-masing foto
+    boxText(doc, 'BEFORE (Deteksi CCTV)', {
+      x: leftX,
+      y: y2,
+      w: imgW,
+      h: 12,
+      size: 9,
+      bold: true,
+      color: COBALT,
+    });
+    boxText(doc, formatWib(ctx.createdAt), {
+      x: leftX,
+      y: y2 + 12,
+      w: imgW,
+      h: 10,
+      size: 7.5,
+      color: MUTED,
     });
 
-    // ---------------- BLOK 4: JEJAK AUDIT ----------------
-    y = y + relocH + 12; // ~596
-    sectionTitle(doc, `4. JEJAK AUDIT PERMANEN (AuditLog \u2022 maks. ${MAX_AUDIT_ROWS} entri terbaru)`, y);
-    y += 17;
-    const cols = [
-      { label: 'Waktu (WIB)', w: 104 },
-      { label: 'Aksi', w: 104 },
-      { label: 'Pelaku / Instansi', w: 120 },
-      { label: 'Keterangan', w: CONTENT_W - 328 },
+    boxText(doc, 'AFTER (Penindakan Satpol PP)', {
+      x: rightX,
+      y: y2,
+      w: imgW,
+      h: 12,
+      size: 9,
+      bold: true,
+      color: COBALT,
+    });
+    boxText(doc, formatWib(ctx.actionSubmittedAt), {
+      x: rightX,
+      y: y2 + 12,
+      w: imgW,
+      h: 10,
+      size: 7.5,
+      color: MUTED,
+    });
+
+    const photoY = y2 + 26;
+    drawImageBox(doc, images.before, leftX, photoY, imgW, imgH);
+    drawImageBox(doc, images.after, rightX, photoY, imgW, imgH);
+    // Border tipis biru kobalt agar kedua foto tampak seragam & rapi
+    doc.save().lineWidth(0.75).strokeColor(COBALT);
+    doc.rect(leftX, photoY, imgW, imgH).stroke();
+    doc.rect(rightX, photoY, imgW, imgH).stroke();
+    doc.restore();
+
+    const btnY = photoY + imgH + 7;
+    drawLinkButton(doc, 'Buka Foto Before (Resolusi Asli) ->', ctx.beforeImageUrl, leftX, btnY, imgW);
+    drawLinkButton(doc, 'Buka Foto After (Resolusi Asli) ->', ctx.afterImageUrl, rightX, btnY, imgW);
+
+    // ---------------- VI. JEJAK AUDIT (AUDITLOG) ----------------
+    y2 = btnY + 42;
+    sectionTitle(doc, `VI. Jejak Audit (maks. ${MAX_AUDIT_ROWS} entri terbaru)`, y2);
+    y2 += 18;
+
+    const auditCols = [
+      { label: 'Waktu (WIB)', w: 100 },
+      { label: 'Aksi', w: 96 },
+      { label: 'Pelaku', w: 118 },
+      { label: 'Keterangan', w: CONTENT_W - 314 },
     ];
-    const headH = 15;
-    const auditRowH = 17;
-    doc.rect(M, y, CONTENT_W, headH).fill(COBALT);
+    const headH = 21;
+    const rowH = 21;
+    doc.rect(M, y2, CONTENT_W, headH).fill(TABLE_LABEL_BG);
     let cx = M;
-    for (const col of cols) {
-      boxText(doc, col.label, { x: cx + 6, y: y + 4, w: col.w - 10, h: 9, size: 7, bold: true, color: '#FFFFFF' });
+    for (const col of auditCols) {
+      boxText(doc, col.label, {
+        x: cx + 7,
+        y: y2 + 6,
+        w: col.w - 12,
+        h: 10,
+        size: 8,
+        bold: true,
+        color: '#FFFFFF',
+      });
       cx += col.w;
     }
-    y += headH;
-    const rows = [...ctx.auditLogs]
+
+    const auditRows = [...ctx.auditLogs]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .slice(-MAX_AUDIT_ROWS);
-    if (rows.length === 0) {
-      boxText(doc, 'Belum ada jejak audit.', { x: M + 6, y: y + 5, w: CONTENT_W - 12, h: 10, size: 7.5, color: MUTED });
-    }
-    rows.forEach((log, i) => {
-      const ry = y + i * auditRowH;
-      doc.rect(M, ry, CONTENT_W, auditRowH).fill(i % 2 === 0 ? '#FFFFFF' : CANVAS);
-      const cells = [
-        formatWib(log.createdAt),
-        AUDIT_ACTION_LABEL[log.action] ?? log.action,
-        `${log.actorName} (${log.actorRole})`,
-        log.note ?? '-',
-      ];
-      let x = M;
-      cells.forEach((cell, ci) => {
-        boxText(doc, cell, { x: x + 6, y: ry + 4.5, w: cols[ci]!.w - 10, h: 9, size: 6.9 });
-        x += cols[ci]!.w;
+    const bodyStartY = y2 + headH;
+    if (auditRows.length === 0) {
+      doc.rect(M, bodyStartY, CONTENT_W, rowH).fill('#FFFFFF');
+      boxText(doc, 'Belum ada entri jejak audit.', {
+        x: M + 8,
+        y: bodyStartY + 6,
+        w: CONTENT_W - 16,
+        h: 10,
+        size: 8,
+        color: MUTED,
       });
-    });
-    const tableBottom = y + Math.max(rows.length, 1) * auditRowH;
-    doc.rect(M, y - headH, CONTENT_W, tableBottom - (y - headH)).lineWidth(0.6).strokeColor(BORDER).stroke();
-
-    // ---------------- TANDA TANGAN & FOOTER ----------------
-    const sigY = 744;
-    const sigW = 200;
-    const sigs: Array<[string, string, string, number]> = [
-      ['Ditindak oleh,', ctx.actionByUserName ?? '-', ctx.satpolAgencyName, M],
-      ['Divalidasi oleh,', ctx.validatedByUserName ?? '-', ctx.umkmAgencyName, PAGE_W - M - sigW],
-    ];
-    for (const [title, name, agency, sx] of sigs) {
-      boxText(doc, title, { x: sx, y: sigY, w: sigW, h: 10, size: 7.5, color: MUTED, align: 'center' });
-      doc.moveTo(sx + 20, sigY + 40).lineTo(sx + sigW - 20, sigY + 40).lineWidth(0.6).strokeColor(INK).stroke();
-      boxText(doc, name, { x: sx, y: sigY + 43, w: sigW, h: 11, size: 8.3, bold: true, align: 'center' });
-      boxText(doc, agency, { x: sx, y: sigY + 55, w: sigW, h: 9, size: 6.8, color: MUTED, align: 'center' });
+    } else {
+      auditRows.forEach((log, i) => {
+        const ry = bodyStartY + i * rowH;
+        doc.rect(M, ry, CONTENT_W, rowH).fill('#FFFFFF');
+        const cells = [
+          formatWib(log.createdAt),
+          AUDIT_ACTION_LABEL[log.action] ?? log.action,
+          log.actorName,
+          log.note ?? '-',
+        ];
+        let x = M;
+        cells.forEach((cell, ci) => {
+          boxText(doc, cell, {
+            x: x + 7,
+            y: ry + 6,
+            w: auditCols[ci]!.w - 12,
+            h: 10,
+            size: 7.8,
+            color: COBALT,
+          });
+          x += auditCols[ci]!.w;
+        });
+      });
     }
-    doc.rect(0, PAGE_H - 22, PAGE_W, 22).fill(CANVAS);
-    boxText(
-      doc,
-      'Dokumen ini dihasilkan otomatis oleh sistem PATRA. Jejak audit bersifat append-only dan tidak dapat diubah (SDG 16). Halaman 1 dari 1.',
-      { x: M, y: PAGE_H - 15, w: CONTENT_W, h: 9, size: 6.5, color: MUTED, align: 'center' },
-    );
+
+    const auditCount = Math.max(auditRows.length, 1);
+    const auditTotalH = headH + auditCount * rowH;
+    doc.save().lineWidth(0.75).strokeColor(COBALT);
+    doc.rect(M, y2, CONTENT_W, auditTotalH).stroke();
+    let vx = M;
+    const vLineBottom = auditRows.length > 0 ? y2 + auditTotalH : bodyStartY;
+    for (let i = 0; i < auditCols.length - 1; i++) {
+      vx += auditCols[i]!.w;
+      doc.moveTo(vx, y2).lineTo(vx, vLineBottom).stroke();
+    }
+    for (let i = 0; i < auditCount; i++) {
+      const ly = bodyStartY + i * rowH;
+      doc.moveTo(M, ly).lineTo(M + CONTENT_W, ly).stroke();
+    }
+    doc.restore();
+
+    // ---------------- VII. PENGESAHAN / TANDA TANGAN ----------------
+    const sigY = 648;
+    const sigW = 210;
+    const sigCols: Array<{ title: string; agency: string; name: string; x: number }> = [
+      {
+        title: 'SATPOL PP',
+        agency: ctx.satpolAgencyName,
+        name: ctx.actionByUserName ?? '( .................................. )',
+        x: M,
+      },
+      {
+        title: 'Suku Dinas / Dinas PPKUKM',
+        agency: ctx.umkmAgencyName,
+        name: ctx.validatedByUserName ?? '( .................................. )',
+        x: PAGE_W - M - sigW,
+      },
+    ];
+
+    for (const col of sigCols) {
+      boxText(doc, col.title, {
+        x: col.x,
+        y: sigY,
+        w: sigW,
+        h: 13,
+        size: 10,
+        bold: true,
+        color: COBALT,
+        align: 'center',
+      });
+      boxText(doc, col.agency, {
+        x: col.x,
+        y: sigY + 14,
+        w: sigW,
+        h: 11,
+        size: 8,
+        color: MUTED,
+        align: 'center',
+      });
+      doc
+        .moveTo(col.x + 14, sigY + 84)
+        .lineTo(col.x + sigW - 14, sigY + 84)
+        .lineWidth(0.8)
+        .strokeColor(COBALT)
+        .stroke();
+      boxText(doc, col.name, {
+        x: col.x,
+        y: sigY + 90,
+        w: sigW,
+        h: 13,
+        size: 9,
+        bold: true,
+        color: COBALT,
+        align: 'center',
+      });
+    }
+
+    drawPageFooter(doc, ctx, 2, 2);
 
     doc.end();
   });
