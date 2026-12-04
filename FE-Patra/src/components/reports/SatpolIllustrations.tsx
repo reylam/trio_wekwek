@@ -1,7 +1,7 @@
-import polisiReportFailedUrl from '@/assets/images/Polisi Report Failed.png';
-import polisiReportSuccessUrl from '@/assets/images/Polisi Report Success.png';
-import polisiReportTableUrl from '@/assets/images/Polisi Report Table.png';
-import polisiReportWaveUrl from '@/assets/images/Polisi Report.png';
+import polisiReportFailedUrl from '@/assets/images/Polisi Report Failed.webp';
+import polisiReportSuccessUrl from '@/assets/images/Polisi Report Success.webp';
+import polisiReportTableUrl from '@/assets/images/Polisi Report Table.webp';
+import polisiReportWaveUrl from '@/assets/images/Polisi Report.webp';
 import { cn } from '@/lib/utils';
 
 /**

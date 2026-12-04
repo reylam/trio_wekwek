@@ -27,7 +27,7 @@ import {
 } from '@/lib/cameraThumbnailHelpers';
 import { formatHeaderClock } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
-import loginBgUrl from '@/assets/images/Login BG.png';
+import loginBgUrl from '@/assets/images/Login BG.webp';
 import type { CctvCameraDto, CctvLiveTelemetry, ViolationCapturePayload } from '@/types';
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {

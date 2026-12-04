@@ -454,7 +454,8 @@ export default function SatpolLayout() {
       <main
         key={location.pathname}
         className={cn(
-          'animate-patra-page relative z-0 isolate min-w-0 flex-1 lg:pl-64 lg:pt-0',
+          isMapPage ? 'animate-patra-page-fade' : 'animate-patra-page',
+          'relative z-0 isolate min-w-0 flex-1 lg:pl-64 lg:pt-0',
           isMapPage
             ? 'h-screen overflow-hidden pt-0'
             : isLiveCctvDetail

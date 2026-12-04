@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   BrowserRouter,
@@ -12,6 +12,10 @@ import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/Toast';
 import { WalkthroughProvider } from '@/components/walkthrough/WalkthroughContext';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
+import {
+  scheduleStaticAssetPreload,
+  useGlobalSmoothImages,
+} from '@/lib/imagePreloader';
 import { resolveRoleLoginPath } from '@/lib/authRouting';
 import type { UserRole } from '@/types';
 
@@ -121,6 +125,11 @@ function GuestOnly({ children }: { children: JSX.Element }) {
 }
 
 export default function App() {
+  useGlobalSmoothImages();
+  useEffect(() => {
+    scheduleStaticAssetPreload();
+  }, []);
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>

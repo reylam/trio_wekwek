@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import publicFooterCharactersUrl from '@/assets/images/Public Footer.png';
-import publicFooterSceneryUrl from '@/assets/images/Public Footer 2.png';
-import publicHeaderBgUrl from '@/assets/images/Public Header.png';
+import publicFooterCharactersUrl from '@/assets/images/Public Footer.webp';
+import publicFooterSceneryUrl from '@/assets/images/Public Footer 2.webp';
+import publicHeaderBgUrl from '@/assets/images/Public Header.webp';
 import CitySearchCombobox from '@/components/public/CitySearchCombobox';
 import Reveal from '@/components/ui/Reveal';
+import { useImagesReady } from '@/lib/imagePreloader';
 import { SatpolRadioOfficerSvg } from '@/components/reports/SatpolIllustrations';
 import { formatKpiSla } from '@/lib/dinasHelpers';
 import { publicApi } from '@/services/publicApi';
@@ -108,8 +109,10 @@ export default function PublicHomePage() {
     },
   ] as const;
 
+  const heroReady = useImagesReady([publicHeaderBgUrl]);
+
   return (
-    <div className="bg-white">
+    <div className={heroReady ? 'animate-patra-page bg-white' : 'bg-white opacity-0'}>
       {/* HERO BANNER (Public Header.png + Blue Overlay + Officer + Cloud Wave) */}
       <section className="relative z-30 overflow-x-clip bg-[#043FA5]">
         {/* Lapisan background terklip agar dropdown kota bebas menjulur ke bawah tanpa terpotong */}

@@ -512,7 +512,7 @@ export default function RelocationSitesPage() {
               </p>
             </div>
           ) : (
-            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="patra-stagger mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredSites.map((site) => {
                 const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
                 return (

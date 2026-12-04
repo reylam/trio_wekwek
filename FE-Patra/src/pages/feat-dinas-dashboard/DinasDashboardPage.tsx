@@ -247,7 +247,7 @@ export default function DinasDashboardPage() {
           <section
             data-tour="dinas-kpi"
             aria-label="Indikator Kinerja Utama"
-            className="grid grid-cols-1 gap-4 rounded-2xl sm:grid-cols-2 xl:grid-cols-4"
+            className="patra-stagger grid grid-cols-1 gap-4 rounded-2xl sm:grid-cols-2 xl:grid-cols-4"
           >
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
@@ -335,7 +335,7 @@ export default function DinasDashboardPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="patra-stagger grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
                   Pindah Mandiri (Selesai)

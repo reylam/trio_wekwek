@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { resolvePortalLoginPath } from '@/lib/authRouting';
-import polisiWaveUrl from '@/assets/images/Polisi Report.png';
+import { useImagesReady } from '@/lib/imagePreloader';
+import polisiWaveUrl from '@/assets/images/Polisi Report.webp';
 
 /**
  * Ilustrasi latar jalan perkotaan siang hari sesuai mockup Masuk Portal Petugas (Desktop & Mobile).
@@ -169,8 +170,15 @@ const ROLE_BUTTON_CLASS =
   'block w-full rounded-xl border border-[#2D67CE]/65 bg-gradient-to-b from-[#2965CB] via-[#4D82D8] to-[#77A2E8] px-5 py-3.5 text-left text-sm font-medium text-white shadow-[0_8px_20px_-8px_rgba(4,63,165,0.45)] transition duration-150 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#043FA5]/40 active:scale-[0.99]';
 
 export default function PortalEntryPage() {
+  const imagesReady = useImagesReady([polisiWaveUrl]);
   return (
-    <div className="min-h-screen bg-[#E5F4FF] md:flex md:items-center md:justify-center md:bg-[#F4F7FC] md:p-6">
+    <div
+      className={
+        imagesReady
+          ? 'animate-patra-page min-h-screen bg-[#E5F4FF] md:flex md:items-center md:justify-center md:bg-[#F4F7FC] md:p-6'
+          : 'min-h-screen bg-[#E5F4FF] opacity-0 md:flex md:items-center md:justify-center md:bg-[#F4F7FC] md:p-6'
+      }
+    >
       {/* DESKTOP VIEW (Masuk Portal Petugas.png) */}
       <div className="relative hidden min-h-[430px] w-full max-w-[780px] overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-20px_rgba(4,63,165,0.18)] md:block">
         {/* Backdrop jalan perkotaan + efek pudar putih mulus dari kiri */}

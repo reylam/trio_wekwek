@@ -121,7 +121,7 @@ export default function PublicPklGuidePage() {
               Kolaborasi Satpol PP dan Dinas UMKM untuk solusi jangka panjang
             </p>
           </div>
-          <div className="grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
+          <div className="patra-stagger grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
             {RELOCATION_STEPS.map((item) => (
               <div key={item.step} className="p-5">
                 <span className="font-mono text-xs font-bold text-primary">
@@ -139,7 +139,7 @@ export default function PublicPklGuidePage() {
         </section>
 
         {/* Interactive Checklist + Rights & Obligations */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="patra-stagger grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Interactive Readiness Checklist */}
           <div
             data-tour="public-pkl-checklist"

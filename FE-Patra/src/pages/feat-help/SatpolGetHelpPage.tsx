@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { PatraMark } from '@/components/ui/PatraLogo';
-import polisiGetHelpUrl from '@/assets/images/Polisi GetHelp.png';
+import { useImagesReady } from '@/lib/imagePreloader';
+import polisiGetHelpUrl from '@/assets/images/Polisi GetHelp.webp';
 
 const HELP_STORAGE_KEY = 'patra_satpol_help_questions';
 
@@ -29,6 +30,7 @@ function saveHelpQuestionLocally(entry: StoredHelpQuestion): void {
 export default function SatpolGetHelpPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const imagesReady = useImagesReady([polisiGetHelpUrl]);
 
   const [email, setEmail] = useState('');
   const [question, setQuestion] = useState('');
@@ -78,7 +80,13 @@ export default function SatpolGetHelpPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#FAFBFD]">
+    <div
+      className={
+        imagesReady
+          ? 'animate-patra-page flex min-h-screen flex-col overflow-x-hidden bg-[#FAFBFD]'
+          : 'flex min-h-screen flex-col overflow-x-hidden bg-[#FAFBFD] opacity-0'
+      }
+    >
       {/* Top Bar: Circular Back Button + Centered Patra Logo */}
       <header className="relative z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-6">
         <button

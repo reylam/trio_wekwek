@@ -69,7 +69,7 @@ export default function PublicAboutPage() {
 
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-7 sm:px-6 lg:px-8">
         {/* Dual-Agency Architecture */}
-        <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <section className="patra-stagger grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-6">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-[#EEF4FD] text-primary">

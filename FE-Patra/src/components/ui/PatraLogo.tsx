@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
-import patraLogogramColor from '@/assets/images/Patra-Logogram.png';
-import patraLogogramBlack from '@/assets/images/Patra-LogogramBlack.png';
-import patraLogogramWhite from '@/assets/images/Patra-LogogramWhite.png';
+import patraLogogramColor from '@/assets/images/Patra-Logogram.webp';
+import patraLogogramBlack from '@/assets/images/Patra-LogogramBlack.webp';
+import patraLogogramWhite from '@/assets/images/Patra-LogogramWhite.webp';
 
 export type PatraLogoVariant = 'color' | 'white' | 'black';
 

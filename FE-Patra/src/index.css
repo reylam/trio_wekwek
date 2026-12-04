@@ -146,8 +146,16 @@ html {
 
 /* Motion ringan: hanya opacity/transform, aman untuk perangkat low-end */
 @keyframes patraPageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes patraPageFade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+@keyframes patraStaggerIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes patraPopIn {
   from { opacity: 0; transform: translateY(-6px) scale(0.98); }
@@ -168,11 +176,35 @@ html {
 }
 
 /* fill-mode backwards agar tidak menahan transform (aman untuk elemen fixed di dalamnya) */
-.animate-patra-page { animation: patraPageIn 0.28s ease-out backwards; }
+.animate-patra-page { animation: patraPageIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-patra-page-fade { animation: patraPageFade 0.22s ease-out backwards; }
 .animate-patra-pop { animation: patraPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards; transform-origin: top center; }
 .animate-patra-toast { animation: patraToastIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .animate-patra-drawer { animation: patraDrawerIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .animate-patra-check { animation: patraCheckPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards; }
+
+/* Stagger ringan pure-CSS untuk grid kartu/KPI (maks. 8 item pertama agar tidak terasa lambat) */
+.patra-stagger > * {
+  animation: patraStaggerIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.patra-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.patra-stagger > *:nth-child(2) { animation-delay: 35ms; }
+.patra-stagger > *:nth-child(3) { animation-delay: 70ms; }
+.patra-stagger > *:nth-child(4) { animation-delay: 105ms; }
+.patra-stagger > *:nth-child(5) { animation-delay: 140ms; }
+.patra-stagger > *:nth-child(6) { animation-delay: 175ms; }
+.patra-stagger > *:nth-child(7) { animation-delay: 210ms; }
+.patra-stagger > *:nth-child(8) { animation-delay: 245ms; }
+.patra-stagger > *:nth-child(n + 9) { animation-delay: 260ms; }
+
+/* Transisi gambar halus saat selesai load (dikelola otomatis oleh useGlobalSmoothImages) */
+img[data-patra-img='loading'] {
+  opacity: 0;
+}
+img[data-patra-img='loaded'] {
+  opacity: 1;
+  transition: opacity 0.26s ease-out;
+}
 
 /* Interaksi tombol & kartu yang halus */
 button:not(:disabled):active { transform: scale(0.985); }
@@ -181,27 +213,27 @@ button:not(:disabled):active { transform: scale(0.985); }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-patra-page,
+  .animate-patra-page-fade,
   .animate-patra-pop,
   .animate-patra-toast,
   .animate-patra-drawer,
-  .animate-patra-check { animation: none; }
+  .animate-patra-check,
+  .patra-stagger > * { animation: none; }
+  img[data-patra-img='loading'],
+  img[data-patra-img='loaded'] { opacity: 1; transition: none; }
   button:not(:disabled):active { transform: none; }
   .patra-lift:hover { transform: none; }
 }
 
-/* Animasi masuk saat scroll (komponen Reveal): opacity + transform saja */
+/* Animasi masuk saat scroll (komponen Reveal): naik tipis + fade saja, tanpa geser kiri/kanan */
 .patra-reveal {
   opacity: 0;
-  transform: translateY(22px);
+  transform: translateY(14px) scale(0.99);
   transition:
-    opacity 0.6s ease-out,
-    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.5s ease-out,
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
   will-change: opacity, transform;
-}
-@media (min-width: 768px) {
-  .patra-reveal-left { transform: translateX(-36px); }
-  .patra-reveal-right { transform: translateX(36px); }
 }
 .patra-reveal[data-in='true'] {
   opacity: 1;
@@ -238,16 +270,15 @@ button:not(:disabled):active { transform: scale(0.985); }
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* Ilustrasi hero: geser dari kanan + fade saat halaman dimuat (tanpa gerak vertikal agar
-   bagian bawah tidak keluar dari batas awan) */
-@keyframes patraSlideInRight {
-  from { opacity: 0; transform: translateX(40px); }
-  to { opacity: 1; transform: translateX(0); }
+/* Ilustrasi hero: fade + zoom halus saat halaman dimuat (tanpa geser samping) */
+@keyframes patraSoftAppear {
+  from { opacity: 0; transform: scale(0.975); }
+  to { opacity: 1; transform: scale(1); }
 }
-.animate-patra-rise { animation: patraSlideInRight 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards; }
+.animate-patra-rise { animation: patraSoftAppear 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards; }
 /* Ilustrasi di dalam <Reveal>: jalan setelah pembungkusnya terlihat */
-.patra-reveal[data-in='true'] .patra-rise { animation: patraRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards; }
-.patra-reveal[data-in='true'] .patra-fade { animation: patraFadeOnly 0.7s ease-out backwards; }
+.patra-reveal[data-in='true'] .patra-rise { animation: patraRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s backwards; }
+.patra-reveal[data-in='true'] .patra-fade { animation: patraFadeOnly 0.5s ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-patra-rise,

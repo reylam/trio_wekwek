@@ -18,14 +18,15 @@ import {
   filterDemoAccountsByRole,
   resolvePostLoginPath,
 } from '@/lib/authRouting';
+import { useImagesReady } from '@/lib/imagePreloader';
 import { cn } from '@/lib/utils';
 import { EXTRA_PUBLIC_CITY_ACCOUNTS } from '@/services/offlineMock';
 import type { PublicCityItem, UserRole } from '@/types';
-import loginBgUrl from '@/assets/images/Login BG.png';
-import polisiLoginUrl from '@/assets/images/Polisi Login.png';
-import polisiLoginMobileUrl from '@/assets/images/Polisi Login Mobile.png';
-import sudinLoginUrl from '@/assets/images/Login - Sudin.png';
-import sudinLoginMobileUrl from '@/assets/images/Login Mobile - Sudin.png';
+import loginBgUrl from '@/assets/images/Login BG.webp';
+import polisiLoginUrl from '@/assets/images/Polisi Login.webp';
+import polisiLoginMobileUrl from '@/assets/images/Polisi Login Mobile.webp';
+import sudinLoginUrl from '@/assets/images/Login - Sudin.webp';
+import sudinLoginMobileUrl from '@/assets/images/Login Mobile - Sudin.webp';
 
 const DEMO_ACCOUNTS = [
   {
@@ -75,6 +76,11 @@ export default function LoginPage({
   const { pushToast } = useToast();
   const navigate = useNavigate();
   const isSudin = portalRole === 'DINAS_UMKM';
+  const imagesReady = useImagesReady(
+    isSudin
+      ? [loginBgUrl, sudinLoginUrl, sudinLoginMobileUrl]
+      : [loginBgUrl, polisiLoginUrl, polisiLoginMobileUrl],
+  );
   const roleDemoAccounts = filterDemoAccountsByRole(DEMO_ACCOUNTS, portalRole);
 
   const [email, setEmail] = useState('');
@@ -151,7 +157,12 @@ export default function LoginPage({
   };
 
   return (
-    <div className="min-h-screen bg-white md:flex md:items-center md:justify-center md:bg-[#F4F7FC] md:p-5">
+    <div
+      className={cn(
+        'min-h-screen bg-white md:flex md:items-center md:justify-center md:bg-[#F4F7FC] md:p-5',
+        imagesReady ? 'animate-patra-page' : 'opacity-0',
+      )}
+    >
       <div className="relative grid w-full bg-white md:max-w-[880px] md:grid-cols-12 md:overflow-hidden md:rounded-[1.75rem] md:shadow-[0_24px_70px_-20px_rgba(4,63,165,0.22)]">
         {/* Top Hero (Mobile) / Left Panel (Desktop) */}
         <div
