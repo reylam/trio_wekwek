@@ -266,7 +266,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
           });
         });
         hls.on(Hls.Events.ERROR, (_event, data) => {
-          // HTTP 4xx/5xx (mis. 404 Not Found): jangan retry non-CORS, langsung sembunyikan kamera offline
+          // HTTP 4xx/5xx (mis. 404 Not Found): jangan retry non-CORS, tandai unavailable dan tampilkan placeholder fallback
           const httpStatus = extractHlsErrorHttpStatus(data);
           if (isFatalHttpStatus(httpStatus)) {
             if (!attemptSettled && !cancelled) {
@@ -379,7 +379,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
             </span>
             <span className="px-2 text-center text-[10px] font-medium text-blue-100/75">
               {status === 'offline'
-                ? 'Pratinjau belum tersedia, klik Inspect'
+                ? 'Pratinjau belum termuat — klik untuk buka live'
                 : status === 'loading'
                   ? 'Memuat pratinjau kamera...'
                   : 'Klik untuk Inspect'}

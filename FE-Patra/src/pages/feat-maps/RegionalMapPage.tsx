@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import L from 'leaflet';
@@ -18,11 +18,6 @@ import { useAuth } from '@/context/AuthContext';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi, reportApi, zoneApi } from '@/services/api';
 import { useToast } from '@/components/ui/Toast';
-import {
-  getUnavailableCameraIdsSnapshot,
-  isCameraUnavailable,
-  subscribeUnavailableCameras,
-} from '@/lib/cameraThumbnailHelpers';
 import { formatWibDateTime, REPORT_STATUS_META } from '@/lib/formatters';
 import type { GeoLngLat, RestrictedZoneDto } from '@/types';
 import { cn } from '@/lib/utils';
@@ -134,18 +129,7 @@ export default function RegionalMapPage() {
     staleTime: 30_000,
   });
 
-  const unavailableCameraIds = useSyncExternalStore(
-    subscribeUnavailableCameras,
-    getUnavailableCameraIdsSnapshot,
-  );
-
-  const cameras = useMemo(
-    () =>
-      (camerasQuery.data?.cameras ?? []).filter(
-        (cam) => !isCameraUnavailable(unavailableCameraIds, cam),
-      ),
-    [camerasQuery.data?.cameras, unavailableCameraIds],
-  );
+  const cameras = camerasQuery.data?.cameras ?? [];
   const zones = zonesQuery.data ?? [];
   const activeReports = activeReportsQuery.data?.reports ?? [];
 

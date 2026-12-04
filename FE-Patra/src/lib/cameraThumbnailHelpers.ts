@@ -102,6 +102,30 @@ export function isCameraUnavailable(
   return url ? snapshot.has(buildUnavailableCameraKey(id, url)) : false;
 }
 
+/**
+ * Mengurutkan kamera secara deterministik tanpa menghapus satu pun elemen:
+ * kamera aktif/normal ditempatkan di urutan depan, sedangkan kamera yang
+ * tercatat gagal/unavailable pada snapshot ditempatkan di urutan belakang
+ * dengan menjaga urutan relatif asli masing-masing kelompok.
+ */
+export function sortCamerasByAvailability<
+  T extends { id: string; playbackUrl?: string; streamUrl?: string },
+>(cameras: readonly T[], unavailableSnapshot: ReadonlySet<string>): T[] {
+  if (cameras.length <= 1 || unavailableSnapshot.size === 0) {
+    return [...cameras];
+  }
+  const active: T[] = [];
+  const unavailable: T[] = [];
+  for (const camera of cameras) {
+    if (isCameraUnavailable(unavailableSnapshot, camera)) {
+      unavailable.push(camera);
+    } else {
+      active.push(camera);
+    }
+  }
+  return [...active, ...unavailable];
+}
+
 export function clearUnavailableCameras(): void {
   if (unavailableCameraIds.size === 0 && unavailableTimestamps.size === 0) return;
   unavailableTimestamps.clear();
@@ -231,7 +255,7 @@ const SAME_ORIGIN_HLS_PROXIES: ReadonlyArray<{
   prefix: string;
 }> = [
   {
-    host: 'restreamer.magelangkota.g|.id',
+    host: 'restreamer.magelangkota.go.id',
     prefix: '/hls-proxy/magelang-restreamer',
   },
 ];

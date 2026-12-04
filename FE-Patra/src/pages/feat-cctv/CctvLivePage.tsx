@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,7 +23,6 @@ import {
   getUnavailableCameraIdsSnapshot,
   isCameraUnavailable,
   resolveCctvReturnPath,
-  subscribeUnavailableCameras,
 } from '@/lib/cameraThumbnailHelpers';
 import { formatHeaderClock } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -188,12 +187,12 @@ export default function CctvLivePage() {
 
   const camera = cameraQuery.data;
 
-  const unavailableCameraIds = useSyncExternalStore(
-    subscribeUnavailableCameras,
-    getUnavailableCameraIdsSnapshot,
+  const unavailableSnapshot = useMemo(
+    () => new Set(getUnavailableCameraIdsSnapshot()),
+    [camera?.id, cityCamerasQuery.dataUpdatedAt],
   );
 
-  // Rekomendasi CCTV sekota (prioritas: pelanggaran aktif -> kecamatan sama & jarak terdekat -> kategori sama)
+  // Rekomendasi CCTV sekota (prioritas: pelanggaran aktif -> kecamatan sama & jarak terdekat -> kategori sama; kamera bermasalah tetap dipertahankan di urutan bawah)
   const recommendedCameras = useMemo<
     Array<{ cam: CctvCameraDto; distanceKm: number; reason: string }>
   >(() => {
@@ -201,7 +200,6 @@ export default function CctvLivePage() {
     const peers = (cityCamerasQuery.data?.cameras ?? []).filter(
       (c) =>
         c.id !== camera.id &&
-        !isCameraUnavailable(unavailableCameraIds, c) &&
         c.city.trim().toLowerCase() === camera.city.trim().toLowerCase(),
     );
 
@@ -220,6 +218,7 @@ export default function CctvLivePage() {
         if (sameDistrict) score -= 3;
         if (peer.roiPolygon) score -= 1.5;
         if (sameCategory) score -= 0.75;
+        if (isCameraUnavailable(unavailableSnapshot, peer)) score += 1000;
 
         const reason = peer.hasActiveReport
           ? 'Pelanggaran Aktif'
@@ -232,15 +231,9 @@ export default function CctvLivePage() {
       .sort((a, b) => a.score - b.score)
       .slice(0, 6)
       .map(({ cam, distanceKm, reason }) => ({ cam, distanceKm, reason }));
-  }, [camera, cityCamerasQuery.data?.cameras, unavailableCameraIds]);
+  }, [camera, cityCamerasQuery.data?.cameras, unavailableSnapshot]);
 
-  const totalCityCameras = useMemo(
-    () =>
-      (cityCamerasQuery.data?.cameras ?? []).filter(
-        (c) => !isCameraUnavailable(unavailableCameraIds, c),
-      ).length,
-    [cityCamerasQuery.data?.cameras, unavailableCameraIds],
-  );
+  const totalCityCameras = (cityCamerasQuery.data?.cameras ?? []).length;
 
   const handleRelatedScroll = () => {
     const el = relatedScrollRef.current;

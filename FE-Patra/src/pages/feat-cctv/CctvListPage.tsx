@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -23,11 +23,10 @@ import {
   consumeSavedCctvScrollY,
   getSavedCctvListViewState,
   getUnavailableCameraIdsSnapshot,
-  isCameraUnavailable,
   paginateList,
   parseCctvListSearchParams,
   saveCctvListViewState,
-  subscribeUnavailableCameras,
+  sortCamerasByAvailability,
 } from '@/lib/cameraThumbnailHelpers';
 import { buildPaginationItems } from '@/lib/reportHelpers';
 import { cn } from '@/lib/utils';
@@ -93,6 +92,13 @@ export default function CctvListPage() {
     );
   }, [setSearchParams]);
 
+  const [sortSnapshot, setSortSnapshot] = useState<ReadonlySet<string>>(
+    () => new Set(getUnavailableCameraIdsSnapshot()),
+  );
+  const refreshSortSnapshot = useCallback(() => {
+    setSortSnapshot(new Set(getUnavailableCameraIdsSnapshot()));
+  }, []);
+
   // Reset saat akun/tim atau wilayah berganti (termasuk pindah tim dalam kota yang sama)
   useEffect(() => {
     if (prevScopeKeyRef.current !== scopeKey) {
@@ -100,10 +106,11 @@ export default function CctvListPage() {
       setSelectedDistrict('');
       setCurrentPage(1);
       pendingScrollYRef.current = null;
+      refreshSortSnapshot();
       setSearchParams({}, { replace: true });
     }
     prevScopeKeyRef.current = scopeKey;
-  }, [scopeKey, setSearchParams]);
+  }, [refreshSortSnapshot, scopeKey, setSearchParams]);
 
   const camerasQuery = useQuery({
     queryKey: ['cctv', 'list', scopeKey],
@@ -112,15 +119,10 @@ export default function CctvListPage() {
     staleTime: 5 * 60_000,
   });
 
-  const unavailableCameraIds = useSyncExternalStore(
-    subscribeUnavailableCameras,
-    getUnavailableCameraIdsSnapshot,
-  );
-
   const rawCameras = camerasQuery.data?.cameras ?? [];
   const allCameras = useMemo(
-    () => rawCameras.filter((cam) => !isCameraUnavailable(unavailableCameraIds, cam)),
-    [rawCameras, unavailableCameraIds],
+    () => sortCamerasByAvailability(rawCameras, sortSnapshot),
+    [rawCameras, sortSnapshot],
   );
 
   const districts = useMemo(() => {
@@ -183,6 +185,7 @@ export default function CctvListPage() {
 
   const handleSearchChange = (nextQuery: string) => {
     pendingScrollYRef.current = null;
+    refreshSortSnapshot();
     setSearchQuery(nextQuery);
     setCurrentPage(1);
     persistViewState({
@@ -195,6 +198,7 @@ export default function CctvListPage() {
 
   const handleDistrictChange = (nextDistrict: string) => {
     pendingScrollYRef.current = null;
+    refreshSortSnapshot();
     setSelectedDistrict(nextDistrict);
     setCurrentPage(1);
     persistViewState({
@@ -207,10 +211,16 @@ export default function CctvListPage() {
 
   const handleResetFilters = () => {
     pendingScrollYRef.current = null;
+    refreshSortSnapshot();
     setSearchQuery('');
     setSelectedDistrict('');
     setCurrentPage(1);
     persistViewState({ page: 1, searchQuery: '', selectedDistrict: '', scrollY: 0 });
+  };
+
+  const handleRefreshCameras = () => {
+    refreshSortSnapshot();
+    void camerasQuery.refetch();
   };
 
   const handlePageChange = (page: number) => {
@@ -325,6 +335,21 @@ export default function CctvListPage() {
               />
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={handleRefreshCameras}
+            disabled={camerasQuery.isFetching}
+            aria-label="Muat ulang daftar kamera"
+            title="Muat ulang & urutkan kamera aktif di depan"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-primary/40 bg-[#EEF4FD] px-3.5 text-xs font-semibold text-primary transition hover:border-primary hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+          >
+            <RefreshCw
+              className={cn('h-3.5 w-3.5', camerasQuery.isFetching && 'animate-spin')}
+              aria-hidden="true"
+            />
+            <span>Refresh</span>
+          </button>
         </div>
       </div>
 
@@ -362,6 +387,7 @@ export default function CctvListPage() {
             type="button"
             onClick={() => {
               clearUnavailableCameras();
+              setSortSnapshot(new Set());
               void camerasQuery.refetch();
             }}
             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
@@ -372,22 +398,16 @@ export default function CctvListPage() {
         </div>
       )}
 
-      {/* Empty Search Result / All Hidden Offline */}
+      {/* Empty Search Result */}
       {!camerasQuery.isLoading && !camerasQuery.isError && filteredCameras.length === 0 && (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-accent/50 bg-white px-6 py-14 text-center">
           <Camera className="h-10 w-10 text-secondary" />
-          <p className="mt-3 text-base font-bold text-primary">
-            {rawCameras.length > 0 && allCameras.length === 0
-              ? 'Semua stream CCTV sementara ditandai tidak tersedia'
-              : 'Tidak ada kamera yang sesuai'}
-          </p>
+          <p className="mt-3 text-base font-bold text-primary">Tidak ada kamera yang sesuai</p>
           <p className="mt-1 text-xs text-slate-500">
-            {rawCameras.length > 0 && allCameras.length === 0
-              ? 'Muat ulang untuk memeriksa ulang stream terbaru dari server Pemda.'
-              : 'Coba kata kunci nama jalan, kecamatan, atau kategori fasilitas lain.'}
+            Coba kata kunci nama jalan, kecamatan, atau kategori fasilitas lain.
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {(searchQuery || selectedDistrict) && (
+          {(searchQuery || selectedDistrict) && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -395,21 +415,8 @@ export default function CctvListPage() {
               >
                 Reset Filter
               </button>
-            )}
-            {rawCameras.length > 0 && allCameras.length === 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  clearUnavailableCameras();
-                  void camerasQuery.refetch();
-                }}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Muat Ulang Kamera
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 

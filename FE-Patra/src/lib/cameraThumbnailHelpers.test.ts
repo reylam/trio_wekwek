@@ -21,6 +21,7 @@ import {
   sanitizeCctvPage,
   saveCctvListViewState,
   setBoundedCacheEntry,
+  sortCamerasByAvailability,
   subscribeUnavailableCameras,
 } from './cameraThumbnailHelpers.ts';
 
@@ -384,4 +385,78 @@ test('resolveCameraThumbnailInitialState memisahkan cache failed & snapshot per 
   });
   assert.equal(emptyUrlState.streamKey, 'smg-310');
   assert.equal(emptyUrlState.initialStatus, 'idle');
+});
+
+test('sortCamerasByAvailability menempatkan kamera aktif di depan dan unavailable di belakang secara deterministik', () => {
+  const input = [
+    { id: 'cam-1', playbackUrl: 'https://cctv.example/1.m3u8' },
+    { id: 'cam-2', playbackUrl: 'https://cctv.example/2.m3u8' },
+    { id: 'cam-3', streamUrl: 'https://cctv.example/3.m3u8' },
+    { id: 'cam-4', playbackUrl: 'https://cctv.example/4.m3u8' },
+    { id: 'cam-5', playbackUrl: 'https://cctv.example/5.m3u8' },
+  ];
+  const snapshotBefore = input.map((c) => c.id);
+
+  // Skenario normal: campuran key `id::url` (cam-1) dan legacy key `id` (cam-3)
+  const unavailable = new Set<string>([
+    'cam-1::https://cctv.example/1.m3u8',
+    'cam-3',
+  ]);
+  const sorted = sortCamerasByAvailability(input, unavailable);
+
+  assert.equal(sorted.length, input.length);
+  assert.deepEqual(
+    sorted.map((c) => c.id),
+    ['cam-2', 'cam-4', 'cam-5', 'cam-1', 'cam-3'],
+  );
+  // Array input tidak boleh termutasi
+  assert.deepEqual(
+    input.map((c) => c.id),
+    snapshotBefore,
+  );
+});
+
+test('sortCamerasByAvailability menangani edge case array kosong, snapshot kosong, semua unavailable, dan rotasi URL', () => {
+  // Edge case 1a: array kosong
+  assert.deepEqual(sortCamerasByAvailability([], new Set(['cam-1'])), []);
+
+  // Edge case 1b: snapshot kosong mengembalikan salinan urutan asli
+  const cameras = [
+    { id: 'cam-1', playbackUrl: 'https://cctv.example/new-1.m3u8' },
+    { id: 'cam-2', playbackUrl: 'https://cctv.example/2.m3u8' },
+  ];
+  const withEmptySnapshot = sortCamerasByAvailability(cameras, new Set());
+  assert.notEqual(withEmptySnapshot, cameras);
+  assert.deepEqual(
+    withEmptySnapshot.map((c) => c.id),
+    ['cam-1', 'cam-2'],
+  );
+
+  // Edge case 2: semua kamera unavailable tetap utuh dan urutan relatif asli terjaga
+  const allUnavailable = sortCamerasByAvailability(
+    cameras,
+    new Set([
+      'cam-1::https://cctv.example/new-1.m3u8',
+      'cam-2::https://cctv.example/2.m3u8',
+    ]),
+  );
+  assert.equal(allUnavailable.length, 2);
+  assert.deepEqual(
+    allUnavailable.map((c) => c.id),
+    ['cam-1', 'cam-2'],
+  );
+
+  // Edge case 3: rotasi URL (URL lama cam-1 gagal, tetapi cam-1 kini memakai URL baru & cam-2 gagal)
+  const rotatedSnapshot = new Set([
+    'cam-1::https://cctv.example/old-1.m3u8',
+    'cam-2::https://cctv.example/2.m3u8',
+  ]);
+  const rotatedSorted = sortCamerasByAvailability(
+    [cameras[1], cameras[0]],
+    rotatedSnapshot,
+  );
+  assert.deepEqual(
+    rotatedSorted.map((c) => c.id),
+    ['cam-1', 'cam-2'],
+  );
 });
