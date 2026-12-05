@@ -25,19 +25,25 @@ import { CAPACITY_STATUS_META } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import { relocationSiteApi } from '@/services/dinasApi';
 import type { RelocationSiteDto } from '@/types';
+import rekapDirelokasikanUrl from '@/assets/images/Rekap Direlokasikan.webp';
 
 function createRelocationMarkerIcon(highlighted = false): L.DivIcon {
   const bg = highlighted ? '#043FA5' : '#059669';
+  const haloBg = highlighted ? 'rgba(4, 63, 165, 0.22)' : 'rgba(16, 185, 129, 0.22)';
+  const haloBorder = highlighted ? '#043FA5' : '#10B981';
+
   return L.divIcon({
     className: 'patra-map-pin',
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
-    popupAnchor: [0, -16],
-    html: `<div style="width:30px;height:30px;border-radius:9999px;background:${bg};border:2.5px solid #FFFFFF;box-shadow:0 4px 12px rgba(4,63,165,0.35);display:flex;align-items:center;justify-content:center;">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-        <circle cx="12" cy="10" r="3"/>
-      </svg>
+    iconSize: [52, 52],
+    iconAnchor: [26, 26],
+    popupAnchor: [0, -22],
+    html: `<div style="width:52px;height:52px;border-radius:9999px;background:${haloBg};border:1.5px solid ${haloBorder};display:flex;align-items:center;justify-content:center;">
+      <div style="width:28px;height:28px;border-radius:9999px;background:${bg};border:2.5px solid #FFFFFF;box-shadow:0 4px 12px rgba(5,150,105,0.45);display:flex;align-items:center;justify-content:center;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+      </div>
     </div>`,
   });
 }
@@ -94,7 +100,7 @@ export default function RelocationSitesPage() {
     queryFn: () => relocationSiteApi.list(),
   });
 
-  const sites = sitesQuery.data ?? [];
+  const sites = useMemo(() => sitesQuery.data ?? [], [sitesQuery.data]);
 
   const filteredSites = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -128,7 +134,12 @@ export default function RelocationSitesPage() {
     overviewMapRef.current = map;
     overviewLayerRef.current = layer;
 
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 120);
+
     return () => {
+      window.clearTimeout(timer);
       map.remove();
       overviewMapRef.current = null;
       overviewLayerRef.current = null;
@@ -364,6 +375,7 @@ export default function RelocationSitesPage() {
     if (!map) return;
     map.setView([site.lat, site.lng], 15, { animate: true });
     marker?.openPopup();
+    overviewMapContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
   const previewCategories = parseCommaTags(formState.tradeCategoriesRaw);
@@ -395,214 +407,234 @@ export default function RelocationSitesPage() {
   }, [sites]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
       <DinasTopHeader />
 
-      <div className="space-y-6">
-        {/* Peta Sebaran Lokasi Binaan */}
-        <section
-          data-tour="dinas-sites-map"
-          className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                Peta Lokasi Binaan Resmi ({user?.region.city})
-              </h2>
-              <p className="text-xs text-slate-500">
-                Klik penanda hijau untuk melihat ketersediaan slot, fasilitas, dan
-                kategori dagangan lokasi binaan.
-              </p>
-            </div>
+      {/* Tata Letak 2 Kolom sesuai Mockup Data Lokasi Binaan */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Kolom Kiri: Peta Sebaran + 4 Kartu Ringkasan Slot */}
+        <div className="lg:col-span-7 xl:col-span-8">
+          <section
+            data-tour="dinas-sites-map"
+            aria-label={`Peta Lokasi Binaan Resmi ${user?.region.city ?? ''}`}
+            className="relative isolate z-0 overflow-hidden rounded-[24px] border border-slate-200/80 bg-slate-100 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.22)]"
+          >
+            <div
+              ref={overviewMapContainerRef}
+              className="h-[320px] w-full sm:h-[420px] lg:h-[520px]"
+            />
+
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-primary/90"
+              className="absolute right-3.5 top-3.5 z-[400] inline-flex items-center gap-1.5 rounded-full bg-[#3C6BC5]/90 px-4 py-2 text-xs font-semibold text-white shadow-md backdrop-blur-sm transition hover:bg-primary"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Lokasi Binaan</span>
             </button>
-          </div>
+          </section>
 
-          <div
-            ref={overviewMapContainerRef}
-            className="h-[300px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100"
-          />
-        </section>
-
-        {/* Daftar & Pencarian Lokasi Binaan */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                Direktori Lokasi Binaan Aktif
-              </h2>
-              <p className="text-xs text-slate-500">
-                Menampilkan {filteredSites.length} dari {sites.length} lokasi binaan • Total{' '}
-                <strong className="text-slate-700">{capacitySummary.totalMax}</strong> slot (
-                {capacitySummary.totalOccupied} terisi, {capacitySummary.totalPending} pending,{' '}
-                <strong className="text-emerald-700">
-                  {capacitySummary.totalEffectiveAvailable} sisa efektif
-                </strong>
-                )
+          {/* 4 Kartu Ringkasan Kapasitas Slot */}
+          <section
+            aria-label="Ringkasan Kapasitas Slot Lokasi Binaan"
+            className="patra-stagger mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"
+          >
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white px-3 py-4 text-center shadow-[0_8px_22px_-12px_rgba(15,23,42,0.18)]">
+              <p className="text-[11px] font-semibold text-slate-600">Total Slot Kota</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-slate-700 sm:text-3xl">
+                {capacitySummary.totalMax}
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, alamat, atau kategori..."
-                className="w-full rounded-xl border border-slate-200 bg-canvas/70 py-2 pl-9 pr-3 text-xs text-slate-800 outline-none focus:border-primary focus:bg-white"
-              />
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-blue-100 bg-[#E9F1FD]/90 px-3 py-4 text-center shadow-[0_8px_22px_-12px_rgba(4,63,165,0.2)]">
+              <p className="text-[11px] font-semibold text-primary">Slot Terisi</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-primary sm:text-3xl">
+                {capacitySummary.totalOccupied}
+              </p>
             </div>
+
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-red-100 bg-[#FDECEC]/90 px-3 py-4 text-center shadow-[0_8px_22px_-12px_rgba(185,28,28,0.18)]">
+              <p className="text-[11px] font-semibold leading-tight text-red-700">
+                Pending Validasi
+              </p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-red-700 sm:text-3xl">
+                {capacitySummary.totalPending}
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-100 bg-[#E7F5EA]/90 px-3 py-4 text-center shadow-[0_8px_22px_-12px_rgba(21,128,61,0.18)]">
+              <p className="text-[11px] font-semibold leading-tight text-emerald-700">
+                Sisa Slot Efektif
+              </p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-700 sm:text-3xl">
+                {capacitySummary.totalEffectiveAvailable}
+              </p>
+            </div>
+          </section>
+        </div>
+
+        {/* Kolom Kanan: Panel Pencarian & Daftar Lokasi Binaan */}
+        <aside className="rounded-[24px] border border-slate-200/70 bg-[#F2F6FC] p-4 shadow-sm lg:col-span-5 lg:flex lg:max-h-[660px] lg:flex-col xl:col-span-4">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari alamat atau kategori..."
+              aria-label="Cari lokasi binaan berdasarkan nama, alamat, kategori, atau fasilitas"
+              className="w-full rounded-full border border-slate-200/80 bg-white py-2.5 pl-10 pr-8 text-xs text-slate-800 placeholder:text-slate-400 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary"
+                aria-label="Hapus pencarian lokasi binaan"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
-          {sites.length > 0 && (
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200/70 bg-canvas/60 px-3.5 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Total Slot Kota
-                </p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-slate-900">
-                  {capacitySummary.totalMax}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200/70 bg-canvas/60 px-3.5 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Slot Terisi
-                </p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-primary">
-                  {capacitySummary.totalOccupied}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200/70 bg-canvas/60 px-3.5 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Pending Validasi
-                </p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-amber-700">
-                  {capacitySummary.totalPending}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200/70 bg-canvas/60 px-3.5 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Sisa Slot Efektif
-                </p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-emerald-700">
-                  {capacitySummary.totalEffectiveAvailable}
-                </p>
-              </div>
-            </div>
-          )}
-
           {sitesQuery.isLoading ? (
-            <div className="flex min-h-[200px] items-center justify-center gap-3 text-sm font-semibold text-primary">
+            <div className="flex min-h-[260px] items-center justify-center gap-3 text-sm font-semibold text-primary">
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>Memuat data lokasi binaan...</span>
             </div>
           ) : filteredSites.length === 0 ? (
-            <div className="my-6 rounded-2xl border border-dashed border-slate-200 bg-canvas/60 px-6 py-10 text-center">
-              <p className="text-sm font-semibold text-slate-700">
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300/80 bg-white/80 px-5 py-12 text-center">
+              <MapPin className="mx-auto h-8 w-8 text-secondary" />
+              <p className="mt-2.5 text-sm font-semibold text-slate-700">
                 Belum ada Lokasi Binaan yang cocok
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Tambahkan Lokasi Binaan baru dengan tombol di atas atau ubah pencarian.
+                Tambahkan Lokasi Binaan baru lewat tombol di peta atau ubah kata kunci pencarian.
               </p>
             </div>
           ) : (
-            <div className="patra-stagger mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="patra-blue-scroll patra-stagger mt-4 space-y-4 lg:flex-1 lg:overflow-y-auto lg:pr-1">
               {filteredSites.map((site) => {
                 const capMeta = CAPACITY_STATUS_META[site.capacityStatus];
+                const barWidthPct = Math.min(100, Math.max(0, site.occupancyPercent));
+                const fillBarColor =
+                  site.capacityStatus === 'FULL'
+                    ? 'bg-red-600'
+                    : site.capacityStatus === 'NEAR_FULL'
+                      ? 'bg-amber-500'
+                      : 'bg-[#1A5AD9]';
+
                 return (
                   <article
                     key={site.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-canvas/50 p-4 transition hover:border-primary/40 hover:bg-white"
+                    className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_8px_24px_-14px_rgba(15,23,42,0.2)] transition hover:border-primary/40"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => focusSiteOnMap(site)}
-                          className="text-left text-sm font-bold text-primary hover:underline"
-                        >
-                          {site.name}
-                        </button>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <span
-                            className={cn(
-                              'rounded-full border px-2 py-0.5 text-[10px] font-bold',
-                              capMeta.badgeClass,
-                            )}
-                          >
-                            {capMeta.label}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => focusSiteOnMap(site)}
-                            className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50"
-                            title="Sorot di peta"
-                            aria-label={`Sorot ${site.name} di peta`}
-                          >
-                            <MapPin className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
+                    {/* Cover Ilustrasi + Tombol Edit & Hapus Mengambang */}
+                    <div className="relative h-36 w-full overflow-hidden bg-gradient-to-br from-[#0E3F9E] via-[#3A6EC7] to-[#7DA9EA]">
+                      <img
+                        src={rekapDirelokasikanUrl}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="h-full w-full select-none object-cover opacity-85"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/45 via-transparent to-transparent" />
 
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(site)}
+                        className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-white hover:text-primary"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(site)}
+                        className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-red-200 bg-white/95 px-3 py-1 text-[11px] font-semibold text-red-600 shadow-sm transition hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Hapus</span>
+                      </button>
+
+                      <span
+                        className={cn(
+                          'absolute bottom-2.5 right-3 rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-sm',
+                          capMeta.badgeClass,
+                        )}
+                      >
+                        {capMeta.label}
+                      </span>
+                    </div>
+
+                    {/* Isi Kartu */}
+                    <div className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => focusSiteOnMap(site)}
+                        className="text-left text-sm font-bold leading-snug text-primary hover:underline"
+                      >
+                        {site.name}
+                      </button>
+                      <p className="mt-0.5 text-[11px] leading-snug text-primary/80">
                         {site.address}
                       </p>
-                      <p className="mt-1.5 font-mono text-[11px] text-slate-400">
+                      <p className="mt-0.5 font-mono text-[10px] text-slate-400">
                         {site.lat.toFixed(5)}, {site.lng.toFixed(5)}
                       </p>
 
-                      {/* Indikator Kapasitas Slot */}
-                      <div className="mt-3 rounded-xl border border-slate-200/80 bg-white p-3">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-slate-700">
-                            Terisi{' '}
-                            <span className="font-mono font-bold text-slate-900">
-                              {site.occupiedCapacity} / {site.maxCapacity}
-                            </span>{' '}
-                            slot
-                          </span>
-                          <span className="font-mono font-bold text-slate-600">
-                            {site.occupancyPercent}%
+                      {/* Progress Bar Kapasitas dengan Kontras Ganda */}
+                      <div className="relative mt-3 h-7 w-full overflow-hidden rounded-md bg-[#EBF1FA]">
+                        <div className="flex h-full items-center px-2.5">
+                          <span className="font-mono text-[11px] font-bold text-primary">
+                            Terisi {site.occupiedCapacity}/{site.maxCapacity}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={cn('h-full rounded-full transition-all', capMeta.barClass)}
-                            style={{ width: `${Math.min(100, site.occupancyPercent)}%` }}
-                          />
-                        </div>
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500">
-                          <span>
-                            Pending:{' '}
-                            <strong className="font-mono text-amber-700">
-                              {site.pendingCapacity}
-                            </strong>
-                          </span>
-                          <span>
-                            Sisa Efektif:{' '}
-                            <strong className="font-mono text-emerald-700">
-                              {site.effectiveAvailableCapacity} slot
-                            </strong>
-                          </span>
+                        <div
+                          className={cn(
+                            'pointer-events-none absolute inset-y-0 left-0 overflow-hidden transition-all',
+                            fillBarColor,
+                          )}
+                          style={{ width: `${barWidthPct}%` }}
+                          aria-hidden="true"
+                        >
+                          <div className="flex h-full items-center px-2.5">
+                            <span className="whitespace-nowrap font-mono text-[11px] font-bold text-white">
+                              Terisi {site.occupiedCapacity}/{site.maxCapacity}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="mt-3 space-y-2">
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Kategori Dagangan
-                          </p>
-                          <div className="mt-1 flex flex-wrap gap-1">
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500">
+                        <span>
+                          Pending:{' '}
+                          <strong className="font-mono text-amber-700">
+                            {site.pendingCapacity}
+                          </strong>
+                        </span>
+                        <span>
+                          Sisa efektif:{' '}
+                          <strong className="font-mono text-emerald-700">
+                            {site.effectiveAvailableCapacity} slot
+                          </strong>
+                        </span>
+                      </div>
+
+                      {/* Kategori & Fasilitas */}
+                      <div className="mt-3 space-y-1.5 text-[10px]">
+                        <div className="grid grid-cols-[56px_10px_1fr] items-start gap-y-1">
+                          <span className="pt-0.5 font-medium text-slate-400">Kategori</span>
+                          <span className="pt-0.5 text-slate-400">:</span>
+                          <div className="flex flex-wrap gap-1">
                             {site.tradeCategories.map((cat) => (
                               <span
                                 key={cat}
-                                className="rounded-full bg-[#E9F1FD] px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+                                className="rounded-full bg-[#E9F1FD] px-2.5 py-0.5 font-medium text-primary"
                               >
                                 {cat}
                               </span>
@@ -610,15 +642,14 @@ export default function RelocationSitesPage() {
                           </div>
                         </div>
 
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Fasilitas
-                          </p>
-                          <div className="mt-1 flex flex-wrap gap-1">
+                        <div className="grid grid-cols-[56px_10px_1fr] items-start gap-y-1">
+                          <span className="pt-0.5 font-medium text-slate-400">Fasilitas</span>
+                          <span className="pt-0.5 text-slate-400">:</span>
+                          <div className="flex flex-wrap gap-1">
                             {site.facilities.map((fac) => (
                               <span
                                 key={fac}
-                                className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700"
+                                className="rounded-full bg-[#E7F5EA] px-2.5 py-0.5 font-medium text-emerald-700"
                               >
                                 {fac}
                               </span>
@@ -627,31 +658,12 @@ export default function RelocationSitesPage() {
                         </div>
                       </div>
                     </div>
-
-                    <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-200/70 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(site)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary hover:text-primary"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(site)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Hapus</span>
-                      </button>
-                    </div>
                   </article>
                 );
               })}
             </div>
           )}
-        </section>
+        </aside>
       </div>
 
       {/* Modal Tambah / Edit Lokasi Binaan dengan Click-to-Pin */}
@@ -723,7 +735,7 @@ export default function RelocationSitesPage() {
                 </div>
                 <div
                   ref={pickerMapContainerRef}
-                  className="h-52 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100"
+                  className="relative isolate z-0 h-52 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100"
                 />
                 <div className="mt-2.5 grid grid-cols-2 gap-3">
                   <div>

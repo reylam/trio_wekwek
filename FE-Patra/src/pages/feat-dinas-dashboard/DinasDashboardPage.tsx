@@ -5,33 +5,57 @@ import L from 'leaflet';
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from 'recharts';
 import {
   AlertCircle,
-  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  Compass,
-  FileBarChart2,
+  Download,
+  FileText,
   Loader2,
   MapPin,
+  Maximize2,
   RefreshCw,
-  TrendingUp,
+  Target,
+  UserCheck,
+  X,
 } from 'lucide-react';
 import { DinasTopHeader } from '@/components/layout/DinasLayout';
 import { useAuth } from '@/context/AuthContext';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { computeHotspotRadius, escapeHtml, formatKpiSla } from '@/lib/dinasHelpers';
+import {
+  buildAnalyticsCsv,
+  findPeakIndex,
+  formatTeamTitle,
+  getCenteredWindow,
+} from '@/lib/dinasUiHelpers';
 import { CAPACITY_STATUS_META } from '@/lib/formatters';
 import { dinasAnalyticsApi } from '@/services/dinasApi';
 import { cn } from '@/lib/utils';
+import rekapPindahMandiriUrl from '@/assets/images/Rekap Pindah Mandiri.webp';
+import rekapDirelokasikanUrl from '@/assets/images/Rekap Direlokasikan.webp';
+import rekapPenindakanUrl from '@/assets/images/Rekap Penindakan.webp';
+
+const STREET_COLORS = ['#0B3A93', '#F07C12', '#D9B80B', '#1E9E3A', '#4F46B5'];
+const STREET_BADGE_GRADIENTS = [
+  'from-[#0B3A93] to-[#1D5BD8]',
+  'from-[#C2410C] to-[#F59E0B]',
+  'from-[#B8960A] to-[#E8CA2E]',
+  'from-[#15803D] to-[#22C55E]',
+  'from-[#3730A3] to-[#6D63D9]',
+];
+const PEAK_WINDOW_SIZE = 9;
 
 function formatShortDay(isoDate: string): string {
   const parts = isoDate.split('-');
@@ -71,15 +95,43 @@ function createRelocationSitePinIcon(): L.DivIcon {
   });
 }
 
+function TrendTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0];
+  const date = String((point.payload as { date?: string } | undefined)?.date ?? '');
+  return (
+    <div className="rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-white shadow-lg">
+      {point.value ?? 0} Laporan
+      <span className="ml-1 font-normal text-white/75">• {formatShortDay(date)}</span>
+    </div>
+  );
+}
+
+function downloadTextFile(content: string, filename: string, mime: string) {
+  const blob = new Blob([`\uFEFF${content}`], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function DinasDashboardPage() {
   const { user } = useAuth();
   const [showHotspots, setShowHotspots] = useState(true);
   const [showSites, setShowSites] = useState(true);
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
+  const [peakFocus, setPeakFocus] = useState<number | null>(null);
+  const [activeStreet, setActiveStreet] = useState(0);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const hotspotLayerRef = useRef<L.LayerGroup | null>(null);
   const siteLayerRef = useRef<L.LayerGroup | null>(null);
+  const lastBoundsRef = useRef<L.LatLngTuple[]>([]);
 
   const analyticsQuery = useQuery({
     queryKey: ['dinas', 'analytics', getUserScopeKey(user)],
@@ -88,24 +140,33 @@ export default function DinasDashboardPage() {
   });
 
   const data = analyticsQuery.data;
+  const hasData = Boolean(data);
+  const agencyTitle = user?.region.umkmAgencyName ?? 'Suku Dinas PPKUKM';
 
-  const topPeakHour = useMemo(() => {
-    if (!data?.peakHoursWib.length) return null;
-    return data.peakHoursWib.reduce((best, curr) =>
-      curr.count > best.count ? curr : best,
-    );
-  }, [data?.peakHoursWib]);
+  const peakHours = useMemo(() => data?.peakHoursWib ?? [], [data?.peakHoursWib]);
+  const peakIndex = useMemo(() => findPeakIndex(peakHours), [peakHours]);
+  const focusIndex = peakFocus ?? Math.max(0, peakIndex);
+  const peakMax = useMemo(
+    () => Math.max(1, ...peakHours.map((p) => p.count)),
+    [peakHours],
+  );
+  const peakWindow = useMemo(
+    () => getCenteredWindow(peakHours, focusIndex, PEAK_WINDOW_SIZE),
+    [peakHours, focusIndex],
+  );
+  const focusedHour = peakHours[focusIndex];
+
+  const streets = useMemo(() => data?.topHotspotStreets ?? [], [data?.topHotspotStreets]);
+  const activeStreetData = streets[Math.min(activeStreet, Math.max(0, streets.length - 1))];
 
   // Inisialisasi Peta Penataan & Evaluasi (TANPA PIN CCTV)
   useEffect(() => {
+    if (!hasData) return;
     const container = mapContainerRef.current;
     if (!container || mapRef.current) return;
 
     const map = L.map(container, {
-      center: [
-        user?.region.centerLat ?? -6.1864,
-        user?.region.centerLng ?? 106.834,
-      ],
+      center: [user?.region.centerLat ?? -6.1864, user?.region.centerLng ?? 106.834],
       zoom: user?.region.defaultZoom ?? 13,
       zoomControl: true,
     });
@@ -115,20 +176,22 @@ export default function DinasDashboardPage() {
       maxZoom: 19,
     }).addTo(map);
 
-    const hotspotLayer = L.layerGroup().addTo(map);
-    const siteLayer = L.layerGroup().addTo(map);
-
+    hotspotLayerRef.current = L.layerGroup().addTo(map);
+    siteLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
-    hotspotLayerRef.current = hotspotLayer;
-    siteLayerRef.current = siteLayer;
+
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 120);
 
     return () => {
+      window.clearTimeout(timer);
       map.remove();
       mapRef.current = null;
       hotspotLayerRef.current = null;
       siteLayerRef.current = null;
     };
-  }, [user?.region.centerLat, user?.region.centerLng, user?.region.defaultZoom]);
+  }, [hasData, user?.region.centerLat, user?.region.centerLng, user?.region.defaultZoom]);
 
   // Sinkronisasi marker titik pelanggaran valid & lokasi binaan (tanpa pin CCTV)
   useEffect(() => {
@@ -139,13 +202,11 @@ export default function DinasDashboardPage() {
 
     hotspotLayer.clearLayers();
     siteLayer.clearLayers();
-
     const bounds: L.LatLngTuple[] = [];
 
     if (showHotspots) {
       for (const pt of data.planningMap.validatedPoints) {
         const radius = computeHotspotRadius(pt.weight);
-        // Lingkaran halo luar untuk efek intensitas kerawanan
         L.circleMarker([pt.lat, pt.lng], {
           radius: radius + 7,
           color: 'transparent',
@@ -199,24 +260,71 @@ export default function DinasDashboardPage() {
       }
     }
 
+    lastBoundsRef.current = bounds;
     if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
     } else if (bounds.length === 1) {
       map.setView(bounds[0], 14);
     }
   }, [data, showHotspots, showSites]);
 
-  const maxStreetCount = useMemo(() => {
-    if (!data?.topHotspotStreets.length) return 1;
-    return Math.max(...data.topHotspotStreets.map((s) => s.count), 1);
-  }, [data?.topHotspotStreets]);
+  // Sinkronisasi ukuran peta Leaflet & tombol Escape saat modal peta diperbesar/diperkecil
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMapExpanded(false);
+    };
+
+    if (isMapExpanded) {
+      document.body.style.overflow = 'hidden';
+      window.addEventListener('keydown', onKeyDown);
+    }
+
+    const syncMapSize = () => {
+      const map = mapRef.current;
+      if (!map) return;
+      map.invalidateSize({ animate: false });
+      const bounds = lastBoundsRef.current;
+      if (bounds.length > 1) {
+        map.fitBounds(bounds, {
+          padding: isMapExpanded ? [40, 40] : [28, 28],
+          maxZoom: 15,
+        });
+      } else if (bounds.length === 1) {
+        map.setView(bounds[0], 14);
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(syncMapSize);
+    const timer = window.setTimeout(syncMapSize, 160);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+      if (isMapExpanded) {
+        document.body.style.overflow = prevOverflow;
+        window.removeEventListener('keydown', onKeyDown);
+      }
+    };
+  }, [isMapExpanded]);
+
+  const handleDownload = () => {
+    if (!data) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const citySlug = (user?.region.city ?? 'wilayah').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadTextFile(
+      buildAnalyticsCsv(data, agencyTitle),
+      `dasbor-analitik-${citySlug}-${stamp}.csv`,
+      'text/csv;charset=utf-8',
+    );
+  };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <DinasTopHeader />
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+      <DinasTopHeader title="Dasbor Analitik" />
 
       {analyticsQuery.isLoading ? (
-        <div className="flex min-h-[420px] items-center justify-center rounded-3xl border border-accent/40 bg-white p-8 shadow-sm">
+        <div className="flex min-h-[420px] items-center justify-center rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="flex items-center gap-3 text-sm font-semibold text-primary">
             <Loader2 className="h-5 w-5 animate-spin" />
             <span>Memuat analitik penataan ruang publik...</span>
@@ -225,9 +333,7 @@ export default function DinasDashboardPage() {
       ) : analyticsQuery.isError || !data ? (
         <div className="rounded-3xl border border-red-200 bg-white p-8 text-center shadow-sm">
           <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
-          <h2 className="mt-3 text-lg font-bold text-slate-900">
-            Gagal Memuat Dashboard Analitik
-          </h2>
+          <h2 className="mt-3 text-lg font-bold text-slate-900">Gagal Memuat Dasbor Analitik</h2>
           <p className="mt-1 text-sm text-slate-500">
             {(analyticsQuery.error as Error | null)?.message ??
               'Terjadi gangguan saat mengambil data dari server.'}
@@ -242,317 +348,415 @@ export default function DinasDashboardPage() {
           </button>
         </div>
       ) : (
-        <div className="space-y-6">
-          {/* 4 Kartu KPI Strategis */}
+        <div className="space-y-6 lg:space-y-8">
+          {/* Hero + 4 KPI Strategis */}
           <section
             data-tour="dinas-kpi"
             aria-label="Indikator Kinerja Utama"
-            className="patra-stagger grid grid-cols-1 gap-4 rounded-2xl sm:grid-cols-2 xl:grid-cols-4"
+            className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#6C9BE3] via-[#0E3F9E] to-[#062F86] p-5 text-white shadow-[0_18px_40px_-18px_rgba(4,63,165,0.65)] sm:p-7"
           >
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Total Laporan Masuk
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E9F1FD] text-primary">
-                  <FileBarChart2 className="h-4 w-4" />
-                </span>
+            <div className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
+            <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold leading-snug sm:text-[26px]">{agencyTitle}</h2>
+                <p className="mt-1 text-sm text-white/85">
+                  Ringkasan tren 30 hari dan titik rawan Anda
+                </p>
               </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-slate-900">
-                {data.kpi.totalIncomingReports}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Laporan pelanggaran di wilayah {user?.region.city}
-              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-white/40 bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur transition hover:bg-white/25"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Unduh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void analyticsQuery.refetch()}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/40 bg-white/15 text-white backdrop-blur transition hover:bg-white/25"
+                  aria-label="Muat ulang data analitik"
+                >
+                  <RefreshCw
+                    className={cn('h-4 w-4', analyticsQuery.isFetching && 'animate-spin')}
+                  />
+                </button>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Tingkat Validasi
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                  <CheckCircle2 className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-emerald-700">
-                {data.kpi.validatedPercent}%
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Persentase laporan berstatus Tervalidasi
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Rata-Rata SLA Respons
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                  <Clock className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-slate-900">
-                {formatKpiSla(data.kpi.avgResponseSlaMinutes)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Waktu deteksi hingga bukti After terunggah
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Arahan Relokasi
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E9F1FD] text-primary">
-                  <Compass className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-primary">
-                {data.kpi.totalRelocationDirected}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Penetapan Lokasi Binaan telah diterbitkan
-              </p>
-            </div>
-          </section>
-
-          {/* Rekap Hasil Respons PKL Pasca-Edukasi (Tervalidasi) */}
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Rekap Hasil Respons PKL (Laporan Tervalidasi)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Seluruh PKL menerima edukasi awal, kemudian dipetakan berdasarkan
-                  respons akhir di lapangan
-                </p>
-              </div>
-              <span className="rounded-full bg-canvas px-3 py-1 font-mono text-[11px] font-bold text-primary">
-                Total Aktual: {data.actionSummary.totalActualPkl} PKL
-              </span>
-            </div>
-
-            <div className="patra-stagger grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                  Pindah Mandiri (Selesai)
-                </p>
-                <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-800">
-                  {data.actionSummary.educatedPklTotal} PKL
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-600">
-                  Mengosongkan lokasi sendiri tanpa butuh lapak baru
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-primary/20 bg-[#E9F1FD]/60 p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-primary">
-                  Direlokasi ke Lokasi Binaan
-                </p>
-                <p className="mt-1 font-mono text-2xl font-extrabold text-primary">
-                  {data.actionSummary.relocatedPklTotal} PKL
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-600">
-                  Kooperatif pindah &amp; masuk alokasi slot Sudin PPKUKM
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">
-                  Menolak / Penindakan Lanjutan
-                </p>
-                <p className="mt-1 font-mono text-2xl font-extrabold text-amber-900">
-                  {data.actionSummary.enforcedPklTotal} PKL
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-600">
-                  Pelanggar bertahan / berulang (titik tetap dipantau)
-                </p>
-              </div>
+            <div className="patra-stagger relative mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              {[
+                {
+                  icon: FileText,
+                  label: 'Total Laporan Masuk',
+                  value: String(data.kpi.totalIncomingReports),
+                  caption: `Wilayah ${user?.region.city ?? '-'}`,
+                },
+                {
+                  icon: UserCheck,
+                  label: 'Tingkat Validasi',
+                  value: `${data.kpi.validatedPercent}%`,
+                  caption: 'Laporan berstatus tervalidasi',
+                },
+                {
+                  icon: Clock,
+                  label: 'Rata-rata SLA Respons',
+                  value: formatKpiSla(data.kpi.avgResponseSlaMinutes),
+                  caption: 'Deteksi hingga bukti After',
+                },
+                {
+                  icon: Target,
+                  label: 'Arahan Relokasi',
+                  value: String(data.kpi.totalRelocationDirected),
+                  caption: 'Penetapan lokasi binaan',
+                },
+              ].map(({ icon: Icon, label, value, caption }) => (
+                <div
+                  key={label}
+                  className="rounded-lg border border-white/35 bg-white/10 p-3.5 backdrop-blur-sm sm:p-4"
+                >
+                  <p className="flex items-center gap-1.5 text-[11px] text-white/90 sm:text-xs">
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold sm:text-[30px]">{value}</p>
+                  <p className="mt-1 truncate text-[10px] text-white/65">{caption}</p>
+                </div>
+              ))}
             </div>
           </section>
 
-          {/* Ringkasan Kapasitas Lokasi Binaan Kota */}
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Kapasitas Lokasi Binaan Kota ({data.capacityOverview.totalSites} Lokasi)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Kontrol okupansi slot, alokasi pending validasi, dan peringatan lokasi penuh
-                </p>
+          {/* Rekap Hasil Penanganan PKL (Tervalidasi) */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+            <h2 className="text-lg font-bold text-primary sm:text-xl">
+              Rekap Hasil Penanganan PKL (Laporan Tervalidasi)
+            </h2>
+            <p className="text-xs text-slate-500 sm:text-sm">
+              Distribusi tindak lanjut setelah edukasi lapangan
+            </p>
+
+            <div className="patra-stagger mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3 lg:gap-7">
+              {[
+                {
+                  title: 'Pindah Mandiri',
+                  desc: 'Mengosongkan lapak atas kesadaran sendiri',
+                  value: data.actionSummary.educatedPklTotal,
+                  gradient: 'from-[#3F9A4C] to-[#86CD84]',
+                  image: rekapPindahMandiriUrl,
+                  imgOpacity: 'opacity-75',
+                },
+                {
+                  title: 'Direlokasikan',
+                  desc: 'Diajukan masuk kuota selter Sudin PPKUKM',
+                  value: data.actionSummary.relocatedPklTotal,
+                  gradient: 'from-[#0A3EA8] to-[#6EA3EC]',
+                  image: rekapDirelokasikanUrl,
+                  imgOpacity: 'opacity-45',
+                },
+                {
+                  title: 'Penindakan Lanjutan',
+                  desc: 'Menolak pindah dan masuk pantauan rutin',
+                  value: data.actionSummary.enforcedPklTotal,
+                  gradient: 'from-[#C42B2B] to-[#EE8080]',
+                  image: rekapPenindakanUrl,
+                  imgOpacity: 'opacity-50',
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className={cn(
+                    'relative min-h-[88px] overflow-hidden rounded-xl bg-gradient-to-r px-4 py-3.5 text-white shadow-[0_10px_22px_-12px_rgba(15,23,42,0.55)]',
+                    card.gradient,
+                  )}
+                >
+                  <img
+                    src={card.image}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className={cn(
+                      'pointer-events-none absolute -right-2 bottom-0 h-[115%] w-auto select-none object-contain [mask-image:linear-gradient(to_right,transparent_0%,black_40%)]',
+                      card.imgOpacity,
+                    )}
+                  />
+                  <div className="relative z-10">
+                    <p className="text-sm font-semibold">{card.title}</p>
+                    <p className="max-w-[75%] text-[9px] leading-tight text-white/85">
+                      {card.desc}
+                    </p>
+                    <p className="mt-1.5 text-[22px] font-semibold leading-tight">
+                      {card.value} Pedagang
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Kapasitas Lokasi Binaan + Peta Penataan */}
+          <section
+            data-tour="dinas-planning-map"
+            className="grid grid-cols-1 gap-6 lg:grid-cols-5"
+          >
+            <div className="lg:col-span-3">
+              <div className="flex items-center justify-between gap-3 pb-3">
+                <h2 className="text-xl font-bold text-primary">Kapasitas Lokasi Binaan</h2>
+                <Link
+                  to="/dinas/lokasi-binaan"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  <span>Kelola ({data.capacityOverview.totalSites} lokasi)</span>
+                </Link>
               </div>
-              <Link
-                to="/dinas/lokasi-binaan"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-[#E9F1FD] px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white"
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                <span>Kelola Kapasitas Lokasi</span>
-              </Link>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                {[
+                  {
+                    value: data.capacityOverview.totalMaxCapacity,
+                    label: 'Total Kapasitas',
+                    tone: 'text-[#0B2A6B]',
+                    labelTone: 'text-[#0B2A6B]',
+                  },
+                  {
+                    value: data.capacityOverview.totalOccupiedCapacity,
+                    label: 'Slot Terisi',
+                    tone: 'text-primary',
+                    labelTone: 'text-primary',
+                  },
+                  {
+                    value: data.capacityOverview.totalPendingCapacity,
+                    label: 'Menunggu Validasi',
+                    tone: 'text-red-700',
+                    labelTone: 'text-red-700',
+                  },
+                  {
+                    value: data.capacityOverview.totalAvailableCapacity,
+                    label: 'Sisa Tersedia',
+                    tone: 'text-green-700',
+                    labelTone: 'text-green-700',
+                  },
+                  {
+                    value: `${data.capacityOverview.nearFullSitesCount}/${data.capacityOverview.fullSitesCount}`,
+                    label: 'Hampir Penuh / Penuh',
+                    tone: 'text-red-700',
+                    labelTone: 'text-red-700',
+                  },
+                  {
+                    value: `${data.capacityOverview.splitRelocationReportsCount}/${data.capacityOverview.unaccommodatedPklTotal}`,
+                    label: 'Split / Belum Muat',
+                    tone: 'text-slate-500',
+                    labelTone: 'text-slate-500',
+                  },
+                ].map((tile) => (
+                  <div
+                    key={tile.label}
+                    className="rounded-xl border border-slate-100 bg-white px-4 py-3.5 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.25)] sm:px-6"
+                  >
+                    <p className={cn('text-2xl font-bold sm:text-[28px]', tile.tone)}>
+                      {tile.value}
+                    </p>
+                    <p className={cn('mt-0.5 text-xs font-medium sm:text-[13px]', tile.labelTone)}>
+                      {tile.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              {data.capacityOverview.unaccommodatedPklTotal > 0 && (
+                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  Perhatian: {data.capacityOverview.unaccommodatedPklTotal} PKL belum
+                  tertampung karena kapasitas penuh. Pertimbangkan penambahan slot atau lokasi
+                  binaan baru.
+                </p>
+              )}
             </div>
 
-            {(() => {
-              const cap = data.capacityOverview;
-              const utilization =
-                cap.totalMaxCapacity > 0
-                  ? Math.min(100, Math.round((cap.totalOccupiedCapacity / cap.totalMaxCapacity) * 100))
-                  : 0;
-              return (
-                <>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Total Kapasitas
-                      </p>
-                      <p className="mt-1 font-mono text-xl font-extrabold text-slate-900">
-                        {cap.totalMaxCapacity}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Slot Terisi
-                      </p>
-                      <p className="mt-1 font-mono text-xl font-extrabold text-primary">
-                        {cap.totalOccupiedCapacity}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Pending Validasi
-                      </p>
-                      <p className="mt-1 font-mono text-xl font-extrabold text-amber-700">
-                        {cap.totalPendingCapacity}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Sisa Tersedia
-                      </p>
-                      <p className="mt-1 font-mono text-xl font-extrabold text-emerald-700">
-                        {cap.totalAvailableCapacity}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Hampir / Penuh
-                      </p>
-                      <p className="mt-1 font-mono text-xl font-extrabold text-red-700">
-                        {cap.nearFullSitesCount} / {cap.fullSitesCount}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-100 bg-canvas/70 p-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Split / Belum Muat
-                      </p>
-                      <p className="mt-1 font-mono text-xl font-extrabold text-slate-900">
-                        {cap.splitRelocationReportsCount} / {cap.unaccommodatedPklTotal}
-                      </p>
-                    </div>
+            {isMapExpanded && (
+              <div className="hidden lg:col-span-2 lg:block" aria-hidden="true" />
+            )}
+
+            <div
+              className={
+                isMapExpanded
+                  ? 'fixed inset-0 z-[1000] flex flex-col bg-white'
+                  : 'flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2'
+              }
+            >
+              {isMapExpanded ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+                  <div>
+                    <h3 className="text-base font-bold text-primary sm:text-lg">
+                      Peta Penataan &amp; Evaluasi Relokasi
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Sebaran titik pelanggaran tervalidasi dan lokasi binaan resmi
+                    </p>
                   </div>
 
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-600">
-                        Okupansi Keseluruhan Lokasi Binaan
-                      </span>
-                      <span className="font-mono font-bold text-primary">
-                        {utilization}% ({cap.totalOccupiedCapacity}/{cap.totalMaxCapacity} slot)
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all',
-                          utilization >= 100
-                            ? 'bg-red-500'
-                            : utilization >= 80
-                              ? 'bg-amber-500'
-                              : 'bg-emerald-500',
-                        )}
-                        style={{ width: `${utilization}%` }}
-                      />
-                    </div>
-                    {cap.unaccommodatedPklTotal > 0 && (
-                      <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-                        Perhatian: terdapat {cap.unaccommodatedPklTotal} PKL belum tertampung
-                        karena kapasitas penuh. Pertimbangkan penambahan slot atau lokasi
-                        binaan baru.
-                      </p>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowHotspots((v) => !v)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                        showHotspots
+                          ? 'border-red-200 bg-red-50 text-red-700'
+                          : 'border-slate-200 bg-white text-slate-400',
+                      )}
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
+                      <span>Hotspot ({data.planningMap.validatedPoints.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSites((v) => !v)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                        showSites
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-200 bg-white text-slate-400',
+                      )}
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>Lokasi Binaan ({data.planningMap.relocationSites.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsMapExpanded(false)}
+                      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-primary"
+                      aria-label="Tutup tampilan peta layar penuh"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Tutup</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h3 className="text-center text-sm font-semibold text-primary">
+                    Peta Penataan &amp; Evaluasi Relokasi
+                  </h3>
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowHotspots((v) => !v)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition',
+                        showHotspots
+                          ? 'border-red-200 bg-red-50 text-red-700'
+                          : 'border-slate-200 bg-white text-slate-400',
+                      )}
+                    >
+                      <span className="h-2 w-2 rounded-full bg-red-600" />
+                      <span>Hotspot ({data.planningMap.validatedPoints.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSites((v) => !v)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition',
+                        showSites
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-200 bg-white text-slate-400',
+                      )}
+                    >
+                      <MapPin className="h-3 w-3" />
+                      <span>Lokasi Binaan ({data.planningMap.relocationSites.length})</span>
+                    </button>
                   </div>
                 </>
-              );
-            })()}
+              )}
+
+              <div
+                className={cn(
+                  'relative isolate z-0 w-full flex-1 overflow-hidden bg-slate-100',
+                  isMapExpanded
+                    ? 'min-h-0'
+                    : 'mt-3 h-[260px] rounded-xl border border-slate-200 lg:min-h-[240px]',
+                )}
+              >
+                <div ref={mapContainerRef} className="h-full w-full" />
+                {!isMapExpanded && (
+                  <button
+                    type="button"
+                    onClick={() => setIsMapExpanded(true)}
+                    aria-label="Klik untuk memperbesar Peta Penataan & Evaluasi Relokasi"
+                    className="group absolute inset-0 z-[400] flex cursor-zoom-in items-end justify-end bg-transparent p-2.5 transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  >
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-primary shadow-sm ring-1 ring-slate-200/80 transition group-hover:bg-primary group-hover:text-white">
+                      <Maximize2 className="h-3 w-3" />
+                      <span>Perbesar Peta</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
           </section>
 
           {/* Monitoring Kinerja Regu Patroli Satpol PP */}
-          <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#062B78] to-[#0A47C2] px-5 py-4 text-white sm:px-6">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-base font-semibold sm:text-lg">
                   Monitoring Kinerja Regu Patroli Satpol PP
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-[11px] text-white/85 sm:text-xs">
                   Evaluasi beban laporan, kecepatan SLA, dan tingkat revisi per tim kecamatan
                 </p>
               </div>
-              <span className="rounded-full bg-canvas px-3 py-1 font-mono text-[11px] font-semibold text-primary">
-                {data.teamPerformance.length} Regu Aktif
+              <span className="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-primary sm:text-sm">
+                Total Tim Aktif: {data.teamPerformance.length}
               </span>
             </div>
 
             {data.teamPerformance.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-canvas/60 px-6 py-8 text-center text-xs text-slate-500">
+              <div className="px-6 py-10 text-center text-xs text-slate-500">
                 Belum ada data regu patroli kecamatan yang tercatat untuk kota ini.
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                <table className="w-full min-w-[720px] border-collapse text-left text-xs sm:text-[13px]">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                      <th className="py-2.5 pr-4">Regu &amp; Wilayah Kecamatan</th>
-                      <th className="px-3 py-2.5 text-right">Total</th>
-                      <th className="px-3 py-2.5 text-right">Perlu Tindak</th>
-                      <th className="px-3 py-2.5 text-right">Menunggu Validasi</th>
-                      <th className="px-3 py-2.5 text-right">Revisi</th>
-                      <th className="px-3 py-2.5 text-right">Tervalidasi</th>
-                      <th className="px-3 py-2.5 text-right">Rata-Rata SLA</th>
-                      <th className="pl-3 py-2.5 text-right">Tingkat Revisi</th>
+                    <tr className="border-b border-slate-200 text-slate-600">
+                      <th className="px-6 py-3 font-medium">Regu &amp; Wilayah Kecamatan</th>
+                      <th className="px-3 py-3 text-center font-medium">Total</th>
+                      <th className="px-3 py-3 text-center font-medium">Perlu Tindak</th>
+                      <th className="px-3 py-3 text-center font-medium">Menunggu Validasi</th>
+                      <th className="px-3 py-3 text-center font-medium">Revisi</th>
+                      <th className="px-3 py-3 text-center font-medium">Tervalidasi</th>
+                      <th className="px-3 py-3 pr-6 text-center font-medium">Tingkat Revisi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody>
                     {data.teamPerformance.map((team) => (
-                      <tr key={team.teamId} className="hover:bg-canvas/50">
-                        <td className="py-3 pr-4">
-                          <p className="font-bold text-slate-900">{team.teamName}</p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
+                      <tr key={team.teamId} className="even:bg-slate-50">
+                        <td className="px-6 py-3.5">
+                          <p className="font-medium text-primary">
+                            {formatTeamTitle(team.teamName, team.assignedDistricts)}
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-primary/70">
                             {team.assignedDistricts.length > 0
                               ? team.assignedDistricts.join(', ')
                               : 'Lintas Kecamatan'}
+                            {team.avgResponseSlaMinutes !== null && (
+                              <span> • SLA {formatKpiSla(team.avgResponseSlaMinutes)}</span>
+                            )}
                           </p>
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-bold text-slate-900">
-                          {team.totalReports}
-                        </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-red-700">
+                        <td className="px-3 py-3.5 text-center text-primary">{team.totalReports}</td>
+                        <td className="px-3 py-3.5 text-center text-red-700">
                           {team.needActionCount}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-primary">
+                        <td className="px-3 py-3.5 text-center text-primary">
                           {team.pendingValidationCount}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-amber-700">
+                        <td className="px-3 py-3.5 text-center text-red-700">
                           {team.needsRevisionCount}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-emerald-700">
+                        <td className="px-3 py-3.5 text-center text-green-700">
                           {team.validatedCount}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-700">
-                          {formatKpiSla(team.avgResponseSlaMinutes)}
-                        </td>
-                        <td className="pl-3 py-3 text-right font-mono font-semibold text-slate-700">
+                        <td className="px-3 py-3.5 pr-6 text-center text-primary">
                           {team.revisionRatePercent}%
                         </td>
                       </tr>
@@ -563,44 +767,39 @@ export default function DinasDashboardPage() {
             )}
           </section>
 
-          {/* 2 Grafik Recharts */}
-          <section data-tour="dinas-charts" className="grid grid-cols-1 gap-6 rounded-3xl lg:grid-cols-2">
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between gap-2 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Tren Pelanggaran 30 Hari Terakhir
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Agregasi harian zona waktu Asia/Jakarta (WIB)
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-[11px] font-semibold text-primary">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  <span>30 Hari</span>
-                </span>
-              </div>
+          {/* Tren 30 Hari + Distribusi Jam Rawan */}
+          <section
+            data-tour="dinas-charts"
+            className="grid grid-cols-1 gap-6 lg:grid-cols-[1.45fr_1fr]"
+          >
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-lg font-bold text-primary sm:text-xl">
+                Tren Pelanggaran 30 Hari Terakhir
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Agregasi harian zona waktu Asia/Jakarta (WIB)
+              </p>
 
-              <div className="h-[260px] w-full min-w-0">
+              <div className="mt-4 h-[220px] w-full min-w-0 sm:h-[240px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={data.dailyTrend}
-                    margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
+                    margin={{ top: 28, right: 8, left: -24, bottom: 0 }}
                   >
                     <defs>
                       <linearGradient id="patraTrendFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#043FA5" stopOpacity={0.28} />
+                        <stop offset="5%" stopColor="#3B7BE8" stopOpacity={0.35} />
                         <stop offset="95%" stopColor="#9EC1EB" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <CartesianGrid strokeDasharray="4 4" stroke="#D5DCE7" vertical={false} />
                     <XAxis
                       dataKey="date"
                       tickFormatter={formatShortDay}
                       tick={{ fontSize: 11, fill: '#64748B' }}
                       tickLine={false}
                       axisLine={false}
-                      minTickGap={22}
+                      minTickGap={24}
                     />
                     <YAxis
                       allowDecimals={false}
@@ -609,204 +808,178 @@ export default function DinasDashboardPage() {
                       axisLine={false}
                     />
                     <Tooltip
-                      contentStyle={{
-                        borderRadius: '12px',
-                        borderColor: '#9EC1EB',
-                        fontSize: '12px',
-                      }}
-                      labelFormatter={(label) => `Tanggal ${formatShortDay(String(label))}`}
-                      formatter={(val) => [`${val ?? 0} laporan`, 'Jumlah']}
+                      content={<TrendTooltip />}
+                      cursor={{ stroke: '#0B3A93', strokeDasharray: '3 3' }}
                     />
                     <Area
                       type="monotone"
                       dataKey="count"
-                      stroke="#043FA5"
-                      strokeWidth={2.5}
+                      stroke="#1F5FD1"
+                      strokeWidth={2}
                       fill="url(#patraTrendFill)"
+                      activeDot={{ r: 6, fill: '#0B3A93', stroke: '#FFFFFF', strokeWidth: 2 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between gap-2 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Distribusi Jam Rawan (00–23 WIB)
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {topPeakHour && topPeakHour.count > 0
-                      ? `Puncak pelanggaran pada pukul ${topPeakHour.label} WIB`
-                      : 'Frekuensi deteksi per jam operasional'}
+            <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#E3EBF7] p-5 shadow-sm">
+              <p className="text-center text-sm font-medium text-slate-800">
+                Distribusi Jam Rawan
+              </p>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPeakFocus(Math.max(0, focusIndex - 1))}
+                  disabled={focusIndex <= 0}
+                  className="rounded-full p-1.5 text-primary transition hover:bg-white/60 disabled:opacity-30"
+                  aria-label="Jam sebelumnya"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <div className="text-center">
+                  <p className="text-2xl font-semibold text-primary">
+                    {focusedHour?.count ?? 0} Kejadian
+                  </p>
+                  <p className="text-[11px] text-primary/70">
+                    {focusedHour ? `Pukul ${focusedHour.label} WIB` : 'Belum ada data'}
+                    {focusIndex === peakIndex && (focusedHour?.count ?? 0) > 0 && ' • Puncak'}
                   </p>
                 </div>
-                <span className="rounded-full bg-canvas px-2.5 py-1 font-mono text-[11px] font-semibold text-primary">
-                  WIB
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setPeakFocus(Math.min(peakHours.length - 1, focusIndex + 1))}
+                  disabled={focusIndex >= peakHours.length - 1}
+                  className="rounded-full p-1.5 text-primary transition hover:bg-white/60 disabled:opacity-30"
+                  aria-label="Jam berikutnya"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
               </div>
 
-              <div className="h-[260px] w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={data.peakHoursWib}
-                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 10, fill: '#64748B' }}
-                      tickLine={false}
-                      axisLine={false}
-                      interval={2}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tick={{ fontSize: 11, fill: '#64748B' }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: '12px',
-                        borderColor: '#9EC1EB',
-                        fontSize: '12px',
-                      }}
-                      labelFormatter={(label) => `Pukul ${String(label)} WIB`}
-                      formatter={(val) => [`${val ?? 0} kejadian`, 'Intensitas']}
-                    />
-                    <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                      {data.peakHoursWib.map((entry) => (
-                        <Cell
-                          key={entry.hour}
-                          fill={
-                            topPeakHour &&
-                            entry.hour === topPeakHour.hour &&
-                            entry.count > 0
-                              ? '#043FA5'
-                              : '#73A6E9'
-                          }
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="mt-4 flex min-h-[170px] flex-1 items-end gap-1.5 sm:gap-2">
+                {peakWindow.items.map((point, i) => {
+                  const idx = peakWindow.start + i;
+                  const isFocus = idx === focusIndex;
+                  const heightPct = Math.max(4, Math.round((point.count / peakMax) * 100));
+                  return (
+                    <button
+                      key={point.hour}
+                      type="button"
+                      onClick={() => setPeakFocus(idx)}
+                      className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
+                      aria-label={`Pukul ${point.label} WIB: ${point.count} kejadian`}
+                      aria-pressed={isFocus}
+                    >
+                      <span
+                        className={cn(
+                          'w-full rounded-t-sm bg-gradient-to-b transition-all',
+                          isFocus
+                            ? 'from-[#0B3A93] to-[#9EC1EB]'
+                            : 'from-[#9DB9E6] to-[#EEF3FB] group-hover:from-[#6E95D8]',
+                        )}
+                        style={{ height: `${heightPct}%` }}
+                      />
+                      <span
+                        className={cn(
+                          'text-[9px] sm:text-[10px]',
+                          isFocus ? 'font-semibold text-primary' : 'text-slate-500',
+                        )}
+                      >
+                        {point.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </section>
 
-          {/* Bottom Section: Top 5 Ruas Jalan & Peta Penataan Lokasi Binaan */}
-          <section data-tour="dinas-planning-map" className="grid grid-cols-1 gap-6 rounded-3xl lg:grid-cols-12">
-            {/* Top 5 Ruas Jalan */}
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:col-span-5">
-              <div className="flex items-center justify-between gap-2 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Top 5 Ruas Jalan Paling Rawan
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Prioritas penataan koridor & penyediaan lokasi binaan
-                  </p>
-                </div>
-                <Link
-                  to="/dinas/validasi"
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  Lihat Laporan
-                </Link>
-              </div>
+          {/* 5 Ruas Jalan Paling Rawan */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-primary sm:text-xl">
+                {streets.length > 0 ? `${streets.length} ` : ''}Ruas Jalan Paling Rawan
+              </h2>
+              <Link
+                to="/dinas/validasi"
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Lihat Laporan
+              </Link>
+            </div>
 
-              {data.topHotspotStreets.length === 0 ? (
-                <div className="flex h-64 items-center justify-center rounded-2xl bg-canvas text-xs text-slate-500">
-                  Belum ada data agregasi ruas jalan di kota ini.
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {data.topHotspotStreets.map((street, index) => {
-                    const ratio = Math.round((street.count / maxStreetCount) * 100);
-                    return (
-                      <div
-                        key={street.address}
-                        className="rounded-2xl border border-slate-100 bg-canvas/60 p-3.5"
+            {streets.length === 0 ? (
+              <div className="mt-4 flex h-40 items-center justify-center rounded-xl bg-canvas text-xs text-slate-500">
+                Belum ada data agregasi ruas jalan di kota ini.
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-1 items-center gap-6 md:grid-cols-[1fr_240px]">
+                <ol className="space-y-2.5">
+                  {streets.map((street, index) => (
+                    <li key={street.address}>
+                      <button
+                        type="button"
+                        onMouseEnter={() => setActiveStreet(index)}
+                        onFocus={() => setActiveStreet(index)}
+                        onClick={() => setActiveStreet(index)}
+                        className={cn(
+                          'flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left transition',
+                          activeStreet === index ? 'bg-slate-50' : 'hover:bg-slate-50',
+                        )}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
-                              {index + 1}
-                            </span>
-                            <p className="line-clamp-2 text-xs font-semibold text-slate-800">
-                              {street.address}
-                            </p>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <p className="font-mono text-sm font-bold text-primary">
-                              {street.count}
-                            </p>
-                            <p className="text-[10px] text-emerald-700 font-semibold">
-                              {street.validatedCount} valid
-                            </p>
-                          </div>
-                        </div>
-                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
-                          <div
-                            className="h-full rounded-full bg-primary transition-all"
-                            style={{ width: `${Math.max(8, ratio)}%` }}
+                        <span
+                          className={cn(
+                            'flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b text-sm font-semibold text-white',
+                            STREET_BADGE_GRADIENTS[index % STREET_BADGE_GRADIENTS.length],
+                          )}
+                        >
+                          {index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1 text-xs font-medium text-primary sm:text-sm">
+                          {street.address}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-slate-500">
+                          {street.count} laporan
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+
+                <div className="relative mx-auto h-[220px] w-[220px] sm:h-[240px] sm:w-[240px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={streets}
+                        dataKey="count"
+                        nameKey="address"
+                        innerRadius="58%"
+                        outerRadius="92%"
+                        paddingAngle={3}
+                        cornerRadius={6}
+                        stroke="none"
+                        onMouseEnter={(_, index) => setActiveStreet(index)}
+                      >
+                        {streets.map((street, index) => (
+                          <Cell
+                            key={street.address}
+                            fill={STREET_COLORS[index % STREET_COLORS.length]}
+                            opacity={activeStreet === index ? 1 : 0.8}
                           />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Peta Penataan & Evaluasi (Titik Pelanggaran Valid + Lokasi Binaan, TANPA CCTV) */}
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Peta Penataan & Evaluasi Relokasi
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Sebaran pelanggaran tervalidasi disandingkan dengan Lokasi Binaan resmi
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowHotspots((v) => !v)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
-                      showHotspots
-                        ? 'border-red-200 bg-red-50 text-red-700'
-                        : 'border-slate-200 bg-white text-slate-400',
-                    )}
-                  >
-                    <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
-                    <span>Hotspot Valid ({data.planningMap.validatedPoints.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowSites((v) => !v)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
-                      showSites
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-slate-200 bg-white text-slate-400',
-                    )}
-                  >
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>Lokasi Binaan ({data.planningMap.relocationSites.length})</span>
-                  </button>
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  {activeStreetData && (
+                    <span className="pointer-events-none absolute bottom-6 left-0 rounded-full bg-primary px-2.5 py-1 text-[10px] font-semibold text-white shadow">
+                      {activeStreetData.count} Laporan
+                    </span>
+                  )}
                 </div>
               </div>
-
-              <div
-                ref={mapContainerRef}
-                className="h-[340px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100"
-              />
-            </div>
+            )}
           </section>
         </div>
       )}
