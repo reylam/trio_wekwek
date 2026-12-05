@@ -1,0 +1,825 @@
+{
+  "version": "v10",
+  "description": "Pembersihan menyeluruh hasil audit QA visual 362/362 gambar (tanpa menyentuh test set agar evaluasi objektif).",
+  "delete_boxes": [
+    {
+      "split": "train",
+      "stem": "501721_JKS_DISHUB_JL-MOH-KAHFI-II-C01_CCTV-02_20240118195524_jpg.rf.3911e0488dc47fc0bae8925ba289ea25",
+      "gt_num": 4,
+      "box": [
+        0,
+        0.46875,
+        0.185937,
+        0.01875,
+        0.025
+      ],
+      "reason": "GT#4 adalah blob mikroskopis (~15x20px) tak terverifikasi"
+    },
+    {
+      "split": "train",
+      "stem": "501732_JKS_DISHUB_JL-PROF-DR-SATRIO-C01_CCTV-03_20240118184100_jpg.rf.07f84ea38b979a3e1d7822d7646009da",
+      "gt_num": 2,
+      "box": [
+        0,
+        0.783594,
+        0.30625,
+        0.026563,
+        0.05625
+      ],
+      "reason": "GT#2 adalah bayangan gelap tak terverifikasi"
+    },
+    {
+      "split": "train",
+      "stem": "501733_JKS_DISHUB_JL-RAYA-CASABLANCA-C01_CCTV-03_20240118210956_jpg.rf.f08815ffb08a353442aed1462e2b5a50",
+      "gt_num": 2,
+      "box": [
+        0,
+        0.180469,
+        0.432031,
+        0.142188,
+        0.132812
+      ],
+      "reason": "GT#2 hanya atap terpal oranye menyala tanpa gerobak"
+    },
+    {
+      "split": "train",
+      "stem": "501808_JKU_BPBD_JL-PLUIT-SELATAN-RAYA-C02_CCTV-01_20240119071216_jpg.rf.d0db6bc537c2b8e0050aecb42ea75412",
+      "gt_num": 1,
+      "box": [
+        0,
+        0.413281,
+        0.421875,
+        0.057812,
+        0.121875
+      ],
+      "reason": "GT#1 adalah pesepeda biasa membawa payung"
+    },
+    {
+      "split": "train",
+      "stem": "501814_JKT_DISHUB_STASIUN-KALENDER-C01_CCTV-01_20240118184113_jpg.rf.a6b6a20b9b71802e0941ae55e167ff49",
+      "gt_num": 6,
+      "box": [
+        0,
+        0.233219,
+        0.303066,
+        0.036536,
+        0.104147
+      ],
+      "reason": "GT#6 adalah kotak duplikat nested di dalam GT#7"
+    },
+    {
+      "split": "train",
+      "stem": "501907_JKT_DISHUB_JPO-BPKP-C01_CCTV-03_20240118184140_jpg.rf.55b6cc68e002532459a7eb75f3080e24",
+      "gt_num": 2,
+      "box": [
+        0,
+        0.757812,
+        0.151562,
+        0.053125,
+        0.040625
+      ],
+      "reason": "GT#2 hanya atap tenda merah di atas bangku kosong"
+    },
+    {
+      "split": "train",
+      "stem": "501918_JKT_DISHUB_JPO-MATRAMAN-BARU-C01_CCTV-02_20240118172908_jpg.rf.71d19713d11c87e47a9657b7040abb1a",
+      "gt_num": 1,
+      "box": [
+        0,
+        0.561719,
+        0.230469,
+        0.039062,
+        0.079688
+      ],
+      "reason": "GT#1 adalah pejalan kaki berbaju pink"
+    },
+    {
+      "split": "train",
+      "stem": "Kota_Banda_Ace_bna_51_Diponegoro_SP_Ranup_20261126_173123",
+      "gt_num": 2,
+      "box": [
+        0,
+        0.459471,
+        0.959062,
+        0.1038,
+        0.080341
+      ],
+      "reason": "GT#2 adalah kotak duplikat nested di dalam GT#1"
+    },
+    {
+      "split": "valid",
+      "stem": "501814_JKT_DISHUB_STASIUN-KALENDER-C01_CCTV-02_20240119082753_jpg.rf.4e4331b081197fc44cf20a94955c342d",
+      "gt_num": 3,
+      "box": [
+        0,
+        0.846094,
+        0.077344,
+        0.026563,
+        0.029688
+      ],
+      "reason": "GT#3 adalah blob mikroskopis di bawah timestamp"
+    },
+    {
+      "split": "valid",
+      "stem": "501814_JKT_DISHUB_STASIUN-KALENDER-C01_CCTV-02_20240119082753_jpg.rf.4e4331b081197fc44cf20a94955c342d",
+      "gt_num": 4,
+      "box": [
+        0,
+        0.817187,
+        0.053906,
+        0.0125,
+        0.026562
+      ],
+      "reason": "GT#4 adalah blob mikroskopis di bawah timestamp"
+    },
+    {
+      "split": "valid",
+      "stem": "501823_JKU_DISHUB_JL-TAMAN-STASIUN-C02_CCTV-01_20240118195546_jpg.rf.65e0d6ee724ac4726ea585c8d59faeba",
+      "gt_num": 3,
+      "box": [
+        0,
+        0.852344,
+        0.248438,
+        0.014062,
+        0.04375
+      ],
+      "reason": "GT#3 adalah irisan gelap 17x44px tak terverifikasi"
+    },
+    {
+      "split": "valid",
+      "stem": "idcctv28_raw",
+      "gt_num": 2,
+      "box": [
+        0,
+        0.520128,
+        0.380808,
+        0.209953,
+        0.348358
+      ],
+      "reason": "GT#2 adalah kotak duplikat raksasa membungkus GT#1 + semak + pejalan kaki"
+    }
+  ],
+  "quarantine": [
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 12,
+      "city": "Jakarta",
+      "stem": "501717_JKU_DISHUB_JL-PLUMPANG-SEMPER-RAYA-C01_CCTV-02_20240119055641_jpg.rf.cf0e386756a40ea8d7f38f8c916b2dfb",
+      "ext": ".jpg",
+      "reason": "Tirai terpal hijau neon menggantung di dinding toko, bukan gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 13,
+      "city": "Jakarta",
+      "stem": "501717_JKU_DISHUB_JL-PLUMPANG-SEMPER-RAYA-C01_CCTV-02_20240119071157_jpg.rf.1bd5bf666b6fc9c1d90ff6db2790720d",
+      "ext": ".jpg",
+      "reason": "Tirai terpal hijau neon menggantung di dinding toko, bukan gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 96,
+      "city": "Jakarta",
+      "stem": "501917_JKT_DISHUB_JPO-WISMA-SETYA-BHAKTI-C01_CCTV-01_20240119005352_jpg.rf.577b13ffb6bfa1d900e84946daf6563d",
+      "ext": ".jpg",
+      "reason": "GT bergeser ke atas membungkus atap terpal biru-putih, meleset dari gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 153,
+      "city": "Paser",
+      "stem": "Kabupaten_Pase_kal_paser_cc06d2fd64_20261203_153613",
+      "ext": ".jpg",
+      "reason": "Mobil pickup pedagang buah dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 157,
+      "city": "Banda Aceh",
+      "stem": "Kota_Banda_Ace_bna_29_Ulee_Lheue_4_2_20261126_173123",
+      "ext": ".jpg",
+      "reason": "Bentor / becak motor Banda Aceh dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 179,
+      "city": "Bogor",
+      "stem": "Kota_Bogor_bgr_160_CCTV_TAMAN_HEULANG_DEPAN_20261126_223314",
+      "ext": ".jpg",
+      "reason": "Bak belakang mobil pickup terpotong dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 197,
+      "city": "Jakarta",
+      "stem": "Kota_Jakarta_P_jkt_031_JKP_SATPOL_PP_SIMPANG_JL_M_20261127_025127",
+      "ext": ".jpg",
+      "reason": "Gerobak pemulung/sampah penuh karung di Jl. Thamrin"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 198,
+      "city": "Jakarta",
+      "stem": "Kota_Jakarta_S_jkt_001_JKP_POLDA_JPO_JL_GATOT_SUB_20261127_045727",
+      "ext": ".jpg",
+      "reason": "Gerobak pemulung/sampah penuh karung sampah di Jl. Gatot Subroto"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 208,
+      "city": "Other/Non-CCTV",
+      "stem": "Kota_Mataram_mtr_004_Simpang_4_Rembiga_20261127_055441",
+      "ext": ".jpg",
+      "reason": "Motor roda tiga Viar bak terbuka melaju di jalan dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 209,
+      "city": "Palembang",
+      "stem": "Kota_Palembang_pale_001_Palembang_CCTV_-_CCTV_Ban_20261127_053855",
+      "ext": ".jpg",
+      "reason": "Kendaraan berkanopi/becak di jalan Palembang dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 218,
+      "city": "Other/Non-CCTV",
+      "stem": "Kota_Pekalonga_pkl_022_ATCS_Simpang_Grogolan_PTZ_20261127_050744",
+      "ext": ".jpg",
+      "reason": "Becak penumpang Pekalongan dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 240,
+      "city": "Other/Non-CCTV",
+      "stem": "Kota_Tasikmala_tasi_009_Simpang_Pataruman_PTZ_20261126_221253",
+      "ext": ".jpg",
+      "reason": "GT hanya membingkai bangku logam galon air, mengabaikan gerobak di sebelah"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 243,
+      "city": "Yogyakarta",
+      "stem": "Kota_Yogyakart_yogy_011_Yogyakarta_CCTV_-_Maliobo_20261127_062946",
+      "ext": ".jpg",
+      "reason": "2 becak Malioboro dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 244,
+      "city": "Yogyakarta",
+      "stem": "Kota_Yogyakart_yogy_012_Yogyakarta_CCTV_-_Maliobo_20261126_171830",
+      "ext": ".jpg",
+      "reason": "Bentor listrik merah Malioboro dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 247,
+      "city": "Yogyakarta",
+      "stem": "Kota_Yogyakart_yogy_019_Yogyakarta_CCTV_-_Maliobo_20261126_171830",
+      "ext": ".jpg",
+      "reason": "Becak bertutup hujan Malioboro dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "train",
+      "idx": 248,
+      "city": "Yogyakarta",
+      "stem": "Kota_Yogyakart_yogy_021_Yogyakarta_CCTV_-_Maliobo_20261126_171830",
+      "ext": ".jpg",
+      "reason": "Bentor biru Malioboro dilabeli Gerobak + PKL asli di latar tidak dilabeli"
+    },
+    {
+      "category": "mislabeled",
+      "split": "valid",
+      "idx": 13,
+      "city": "Jakarta",
+      "stem": "501807_JKS_KESBANGPOL_JL-RAWAJATI-TIMUR-C02_CCTV-01_20240118184110_jpg.rf.8110c040f86f2efa1b6d85acf69dc0f1",
+      "ext": ".jpg",
+      "reason": "GT bergeser membungkus pejalan kaki di sebelah gerobak sepeda"
+    },
+    {
+      "category": "mislabeled",
+      "split": "valid",
+      "idx": 45,
+      "city": "Cianjur",
+      "stem": "Kabupaten_Cian_cian_001_Alun-Alun_Cianjur_20261126_131440",
+      "ext": ".jpg",
+      "reason": "Becak penumpang Cianjur dilabeli Gerobak"
+    },
+    {
+      "category": "mislabeled",
+      "split": "valid",
+      "idx": 56,
+      "city": "Yogyakarta",
+      "stem": "Kota_Yogyakart_yogy_020_Yogyakarta_CCTV_-_Maliobo_20261126_171830",
+      "ext": ".jpg",
+      "reason": "Becak Malioboro & box grup becak+pemotor dilabeli Gerobak"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 1,
+      "city": "Jakarta",
+      "stem": "501711_JKU_DISHUB_JL-DANAU-SUNTER-BARAT-C02_CCTV-01_20240118184047_jpg.rf.1bcc430cc6afee5d2778baf19ef68331",
+      "ext": ".jpg",
+      "reason": "Halangan ranting pohon 30%+ dan gerobak buram jauh malam"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 2,
+      "city": "Jakarta",
+      "stem": "501711_JKU_DISHUB_JL-DANAU-SUNTER-BARAT-C02_CCTV-01_20240119055636_jpg.rf.0bbc7a52464aa575c51632420ab206a1",
+      "ext": ".jpg",
+      "reason": "Halangan ranting pohon 40-50% di depan lensa"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 3,
+      "city": "Jakarta",
+      "stem": "501711_JKU_DISHUB_JL-DANAU-SUNTER-BARAT-C02_CCTV-01_20240119071152_jpg.rf.bc9ad1eaa949f3e187ab03467a92e0b0",
+      "ext": ".jpg",
+      "reason": "Halangan ranting pohon 40-50% di depan lensa"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 114,
+      "city": "Cianjur",
+      "stem": "Kabupaten_Cian_cian_005_Bundaran_Lampu_Gentur_Dar_20261126_224435",
+      "ext": ".jpg",
+      "reason": "Kabut embun lensa berat + glare lampu malam"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 158,
+      "city": "Banda Aceh",
+      "stem": "Kota_Banda_Ace_bna_44_Ulee_Lheue_1_2_20261126_224434",
+      "ext": ".jpg",
+      "reason": "640x360 malam dengan highlight blowout memutihkan objek"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 159,
+      "city": "Banda Aceh",
+      "stem": "Kota_Banda_Ace_bna_45_Diponegoro_1_20261126_224434",
+      "ext": ".jpg",
+      "reason": "Korup stream H.264/RTSP (~40% garis blok abu-abu)"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 160,
+      "city": "Banda Aceh",
+      "stem": "Kota_Banda_Ace_bna_45_Diponegoro_1_20261127_063730",
+      "ext": ".jpg",
+      "reason": "Korup stream H.264/RTSP >50% blok abu-abu + mislabel pemotor blur"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 191,
+      "city": "Jakarta",
+      "stem": "Kota_Jakarta_B_jkt_011_JKB_SATPOL_PP_SIMPANG_JL_L_20261127_041851",
+      "ext": ".jpg",
+      "reason": "640x360 malam lebar dengan GT mikroskopis ~22x17px di belakang bus"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 211,
+      "city": "Palembang",
+      "stem": "Kota_Palembang_pale_015_Palembang_CCTV_-_CCTV_Mas_20261127_060002",
+      "ext": ".jpg",
+      "reason": "Kabut/embun lensa berat dan GT menggabung 2 tenda jauh"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 222,
+      "city": "Pekanbaru",
+      "stem": "Kota_Pekanbaru_pku_25_TUANKU_TAMBUSAI_-_PAUS_1_20261127_044918",
+      "ext": ".jpg",
+      "reason": "640x480 malam blur & glare membakar objek jauh"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 223,
+      "city": "Pekanbaru",
+      "stem": "Kota_Pekanbaru_pku_49_STADION_RUMBAI_1_20261127_034347",
+      "ext": ".jpg",
+      "reason": "IR monokrom malam dengan kabel putih bercahaya memotong objek"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 224,
+      "city": "Pekanbaru",
+      "stem": "Kota_Pekanbaru_pku_53_SEMBILANG_-_SEKOLAH_1_20261126_220722",
+      "ext": ".jpg",
+      "reason": "Blur & bloom cahaya malam parah membakar objek"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 237,
+      "city": "Semarang",
+      "stem": "Kota_Semarang_smg_310_BANGKONG_20261127_062506",
+      "ext": ".jpg",
+      "reason": "Semarang BANGKONG: ~25% blok privasi abu-abu + GT berupa tenda kerucut kosong"
+    },
+    {
+      "category": "poor_quality",
+      "split": "train",
+      "idx": 250,
+      "city": "Yogyakarta",
+      "stem": "Kota_Yogyakart_yogy_068_Yogyakarta_CCTV_-_Simpang_20261126_172755",
+      "ext": ".jpg",
+      "reason": "Artefak flare/tetesan air kuning raksasa menutupi ~15% area tengah frame"
+    },
+    {
+      "category": "poor_quality",
+      "split": "valid",
+      "idx": 47,
+      "city": "Cianjur",
+      "stem": "Kabupaten_Cian_cian_051_Tugu_Meong_20261126_173829",
+      "ext": ".jpg",
+      "reason": "Kabut air/kelembaban lensa + motion blur + glare hujan malam"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 8,
+      "city": "Jakarta",
+      "stem": "501714_JKU_DISHUB_JL-DANAU-SUNTER-SELATAN-C01_CCTV-02_20240118184050_jpg.rf.cecb439f49d4e50f4a9ff7d11420d0b0",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: 2 gerobak terang terlihat di trotoar seberang"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 9,
+      "city": "Jakarta",
+      "stem": "501715_JKU_DISHUB_JL-SUNTER-KEMAYORAN-C02_CCTV-01_20240118210946_jpg.rf.3133a98ab60ff069cb9e071faf8e2093",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: warung tenda PKL terang di tepi kiri"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 40,
+      "city": "Jakarta",
+      "stem": "501744_JKS_BPBD_GG-H-TOMPEL-C01_CCTV-02_20240118172820_jpg.rf.b806c5a47b134d02ea58f5b7bfa772ec",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: lapak PKL bertenda di bahu kiri"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 41,
+      "city": "Jakarta",
+      "stem": "501744_JKS_BPBD_GG-H-TOMPEL-C01_CCTV-02_20240118184103_jpg.rf.24b8813d9daada680541281ca7ba870f",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: lapak PKL bertenda menyala di bahu kiri"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 44,
+      "city": "Jakarta",
+      "stem": "501803_JKT_KESBANGPOL_TMII-C03_CCTV-02_20240118222427_jpg.rf.6d89ac719abdd67c5415fb56ffd95eb5",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: gerobak/lapak PKL menyala di tepi jalan atas-kanan"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 65,
+      "city": "Jakarta",
+      "stem": "501819_JKU_DISHUB_JL-TAMAN-STASIUN-C01_CCTV-02_20240118184116_jpg.rf.6cf96bd54cdd8289295697970ab2c7fa",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: gerobak yang sama dengan train#064 masih ada dan menyala"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 74,
+      "city": "Jakarta",
+      "stem": "501838_JKS_DISHUB_JL-LEBAK-BULUS-RAYA-C02_CCTV-01_20240118211017_jpg.rf.3dedff11a04995d792bb8a61830f5432",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: gerobak kanan (#072/#073) & 3+ PKL seberang masih ada"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 134,
+      "city": "Nganjuk",
+      "stem": "Kabupaten_Ngan_ngjk_136_Desa_MUNUNG_-_Simpang_3_20261203_164457",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: gerobak warna-warni di tepi kanan masih terlihat"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 227,
+      "city": "Samarinda",
+      "stem": "Kota_Samarinda_kal_samarinda_5d955a0902_20261203_134645",
+      "ext": ".jpg",
+      "reason": "GT=0 Samarinda terkontaminasi/ambigu: lapak PKL bertenda biru di kiri"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 229,
+      "city": "Samarinda",
+      "stem": "Kota_Samarinda_kal_samarinda_9152631dc0_20261203_135624",
+      "ext": ".jpg",
+      "reason": "GT=0 Samarinda terkontaminasi berat: 3+ gerobak nyata di trotoar kanan"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 230,
+      "city": "Samarinda",
+      "stem": "Kota_Samarinda_kal_samarinda_aa0c2ad371_20261203_135624",
+      "ext": ".jpg",
+      "reason": "GT=0 Samarinda terkontaminasi: booth/gerobak minuman biru di bahu kiri"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 231,
+      "city": "Samarinda",
+      "stem": "Kota_Samarinda_kal_samarinda_c3abd26572_20261203_140513",
+      "ext": ".jpg",
+      "reason": "GT=0 Samarinda terkontaminasi berat: 3 gerobak/booth nyata (oranye, kedai tea, kontainer)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 232,
+      "city": "Samarinda",
+      "stem": "Kota_Samarinda_kal_samarinda_cdf401b7d1_20261203_140513",
+      "ext": ".jpg",
+      "reason": "GT=0 Samarinda terkontaminasi: booth/gerobak & lapak makanan di sisi kiri"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 234,
+      "city": "Samarinda",
+      "stem": "Kota_Samarinda_kal_samarinda_dcb2f4bbe8_20261203_140513",
+      "ext": ".jpg",
+      "reason": "GT=0 Samarinda terkontaminasi: pickup PKL berpayung pelangi di seberang jalan"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 14,
+      "city": "Jakarta",
+      "stem": "501718_JKT_DISHUB_JL-TIPAR-CAKUNG-C01_CCTV-01_20240118172809_jpg.rf.3850189c7df7494369ccf8a3cb15bd97",
+      "ext": ".jpg",
+      "reason": "Inkonsisten antar-frame (#015) + 2 PKL nyata terlewat + GT#3 terlalu longgar"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 27,
+      "city": "Jakarta",
+      "stem": "501722_JKS_DISHUB_JL-MOH-KAHFI-I-C01_CCTV-01_20240119082735_jpg.rf.e6ea04d1104bb59e5eceb85edd23ec2e",
+      "ext": ".jpg",
+      "reason": "Inkonsisten antar-frame (#026): gerobak kiri-bawah hilang dari label"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 30,
+      "city": "Jakarta",
+      "stem": "501732_JKS_DISHUB_JL-PROF-DR-SATRIO-C01_CCTV-03_20240118172817_jpg.rf.30221479d442df1fd8929cc1d930177b",
+      "ext": ".jpg",
+      "reason": "Inkonsisten antar-frame (#031): gerobak kanan-bawah memicu phantom FP 44%"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 80,
+      "city": "Jakarta",
+      "stem": "501854_JKS_DISHUB_JL-RAYA-LENTENG-AGUNG-C01_CCTV-01_20240119071233_jpg.rf.9c8eae7a14c5d75e8ecc4b9412723c9b",
+      "ext": ".jpg",
+      "reason": "GT#1 3x kebesaran menelan pejalan kaki & aspal kosong sehingga gagal IoU"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 116,
+      "city": "Cianjur",
+      "stem": "Kabupaten_Cian_cian_013_SP_3_Ciranjang_Arah_Bandu_20261126_173453",
+      "ext": ".jpg",
+      "reason": "GT#2 adalah kios Pertamini + 3+ gerobak nyata di kanan tidak dilabeli"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 127,
+      "city": "Other/Non-CCTV",
+      "stem": "Kabupaten_Indr_idmy_71_SINDANG_-_MT_HARYONO_20261126_212633",
+      "ext": ".jpg",
+      "reason": "Booth PKL kanan-atas tak dilabeli (FP 44%) + GT#1 hanya sudut terpotong di watermark"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 135,
+      "city": "Nganjuk",
+      "stem": "Kabupaten_Ngan_ngjk_154_Desa_Malangsari_-_Baldes_20261126_214059",
+      "ext": ".jpg",
+      "reason": "GT#1 hanya alas bawah + MIE AYAM depan tak dilabeli (memicu phantom FP 52%)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 138,
+      "city": "Nganjuk",
+      "stem": "Kabupaten_Ngan_ngjk_22_alun-alun_tugu_20_20261126_214657",
+      "ext": ".jpg",
+      "reason": "3 gerobak besar berjejer di depan kamera, hanya 1 yang dilabeli"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 150,
+      "city": "Nganjuk",
+      "stem": "Kabupaten_Ngan_ngjk_46_Pasar_Baru_Selatan_20261203_164457",
+      "ext": ".jpg",
+      "reason": "GT#1 menggabung 2 gerobak berbeda menjadi 1 bounding box"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 180,
+      "city": "Bogor",
+      "stem": "Kota_Bogor_bgr_168_CCTV_SIMPANG_PAHLAWAN_1_20261126_223314",
+      "ext": ".jpg",
+      "reason": "2 gerobak terang persis di sebelah GT#1 di trotoar yang sama tidak dilabeli"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 181,
+      "city": "Bogor",
+      "stem": "Kota_Bogor_bgr_181_CCTV_SIMPANG_KATULAMPA_1_20261126_223315",
+      "ext": ".jpg",
+      "reason": "Gerobak merah-putih terang di seberang tidak dilabeli (phantom FP 61%)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 188,
+      "city": "Bogor",
+      "stem": "Kota_Bogor_bgr_230_CCTV_SIMPANG_PAKUAN_PADI_20261126_223854",
+      "ext": ".jpg",
+      "reason": "6+ gerobak menyala berderet di jalan Bogor, hanya 1 dilabeli (phantom FP 80%)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 189,
+      "city": "Bogor",
+      "stem": "Kota_Bogor_bgr_231_CCTV_SIMPANG_PAKUAN_PADI_20261126_223854",
+      "ext": ".jpg",
+      "reason": "3+ gerobak menyala bersebelahan tidak dilabeli (phantom FP 40%)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "train",
+      "idx": 190,
+      "city": "Bogor",
+      "stem": "Kota_Bogor_bgr_232_CCTV_SIMPANG_DUREN_RAYA_20261126_223854",
+      "ext": ".jpg",
+      "reason": "4-6 gerobak di sekitar lapak kiri tidak dilabeli"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 14,
+      "city": "Jakarta",
+      "stem": "501807_JKS_KESBANGPOL_JL-RAWAJATI-TIMUR-C02_CCTV-01_20240119082750_jpg.rf.84b5de7273d903101d46d220d6db54f6",
+      "ext": ".jpg",
+      "reason": "GT=0 terkontaminasi: lapak PKL payung merah di bawah Indomaret terlihat jelas"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 34,
+      "city": "Jakarta",
+      "stem": "501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118172905_jpg.rf.9322837ff785c39eb75e1e7d32248c46",
+      "ext": ".jpg",
+      "reason": "GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah terlihat (#038)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 35,
+      "city": "Jakarta",
+      "stem": "501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118184141_jpg.rf.462ce0d79abc77f9c8a08a824cc71d11",
+      "ext": ".jpg",
+      "reason": "GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah terlihat (#038)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 36,
+      "city": "Jakarta",
+      "stem": "501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118195608_jpg.rf.c144ca5da482fad52fc09a4e396f58f6",
+      "ext": ".jpg",
+      "reason": "GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah terlihat (#038)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 37,
+      "city": "Jakarta",
+      "stem": "501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118211035_jpg.rf.21ba1a102d13cb14929a29db1ca97950",
+      "ext": ".jpg",
+      "reason": "GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah jelas terlihat (#038)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 39,
+      "city": "Jakarta",
+      "stem": "501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118233922_jpg.rf.d11a307f3cee9cb2bbf2779afc5e5c31",
+      "ext": ".jpg",
+      "reason": "GT=0 Pasar Pramuka terkontaminasi: lapak & gerobak logam masih ada (#038)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 54,
+      "city": "Palembang",
+      "stem": "Kota_Palembang_pale_021_Palembang_CCTV_-_CCTV_SP__20261203_164457",
+      "ext": ".jpg",
+      "reason": "GT=0 Palembang terkontaminasi: gerobak berpayung putih terlihat di sudut kanan-atas"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 42,
+      "city": "Jakarta",
+      "stem": "idcctv22_raw",
+      "ext": ".jpg",
+      "reason": "Pasar Tanah Abang (idcctv22): 10+ lapak PKL trotoar kanan tidak dilabeli"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 51,
+      "city": "Banda Aceh",
+      "stem": "Kota_Banda_Ace_bna_28_Ulee_Lheue_4_1_20261126_173123",
+      "ext": ".jpg",
+      "reason": "Gerobak kedua di trotoar kiri sama tidak dilabeli (phantom FP 43%)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 52,
+      "city": "Banda Aceh",
+      "stem": "Kota_Banda_Ace_bna_52_Kartini_190_View_20261126_173123",
+      "ext": ".jpg",
+      "reason": "Meja/lapak PKL tepat di sebelah GT#1/#GT2 tidak dilabeli (phantom FP 70%)"
+    },
+    {
+      "category": "inconsistent_labels",
+      "split": "valid",
+      "idx": 53,
+      "city": "Jakarta",
+      "stem": "Kota_Jakarta_S_jkt_037_Simpang_Jl_Panglima_Polim-_20261126_174208",
+      "ext": ".jpg",
+      "reason": "Duplikat kamera Tanah Abang salah nama (Panglima Polim) & banyak lapak terlewat"
+    }
+  ],
+  "move_staging_dirs": [
+    "dataset_negatif_bersih",
+    "dataset_pkl"
+  ]
+}

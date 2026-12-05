@@ -1,0 +1,74 @@
+category,split,stem,ext,reason
+mislabeled,train,501717_JKU_DISHUB_JL-PLUMPANG-SEMPER-RAYA-C01_CCTV-02_20240119055641_jpg.rf.cf0e386756a40ea8d7f38f8c916b2dfb,.jpg,"Tirai terpal hijau neon menggantung di dinding toko, bukan gerobak"
+mislabeled,train,501717_JKU_DISHUB_JL-PLUMPANG-SEMPER-RAYA-C01_CCTV-02_20240119071157_jpg.rf.1bd5bf666b6fc9c1d90ff6db2790720d,.jpg,"Tirai terpal hijau neon menggantung di dinding toko, bukan gerobak"
+mislabeled,train,501917_JKT_DISHUB_JPO-WISMA-SETYA-BHAKTI-C01_CCTV-01_20240119005352_jpg.rf.577b13ffb6bfa1d900e84946daf6563d,.jpg,"GT bergeser ke atas membungkus atap terpal biru-putih, meleset dari gerobak"
+mislabeled,train,Kabupaten_Pase_kal_paser_cc06d2fd64_20261203_153613,.jpg,Mobil pickup pedagang buah dilabeli Gerobak
+mislabeled,train,Kota_Banda_Ace_bna_29_Ulee_Lheue_4_2_20261126_173123,.jpg,Bentor / becak motor Banda Aceh dilabeli Gerobak
+mislabeled,train,Kota_Bogor_bgr_160_CCTV_TAMAN_HEULANG_DEPAN_20261126_223314,.jpg,Bak belakang mobil pickup terpotong dilabeli Gerobak
+mislabeled,train,Kota_Jakarta_P_jkt_031_JKP_SATPOL_PP_SIMPANG_JL_M_20261127_025127,.jpg,Gerobak pemulung/sampah penuh karung di Jl. Thamrin
+mislabeled,train,Kota_Jakarta_S_jkt_001_JKP_POLDA_JPO_JL_GATOT_SUB_20261127_045727,.jpg,Gerobak pemulung/sampah penuh karung sampah di Jl. Gatot Subroto
+mislabeled,train,Kota_Mataram_mtr_004_Simpang_4_Rembiga_20261127_055441,.jpg,Motor roda tiga Viar bak terbuka melaju di jalan dilabeli Gerobak
+mislabeled,train,Kota_Palembang_pale_001_Palembang_CCTV_-_CCTV_Ban_20261127_053855,.jpg,Kendaraan berkanopi/becak di jalan Palembang dilabeli Gerobak
+mislabeled,train,Kota_Pekalonga_pkl_022_ATCS_Simpang_Grogolan_PTZ_20261127_050744,.jpg,Becak penumpang Pekalongan dilabeli Gerobak
+mislabeled,train,Kota_Tasikmala_tasi_009_Simpang_Pataruman_PTZ_20261126_221253,.jpg,"GT hanya membingkai bangku logam galon air, mengabaikan gerobak di sebelah"
+mislabeled,train,Kota_Yogyakart_yogy_011_Yogyakarta_CCTV_-_Maliobo_20261127_062946,.jpg,2 becak Malioboro dilabeli Gerobak
+mislabeled,train,Kota_Yogyakart_yogy_012_Yogyakarta_CCTV_-_Maliobo_20261126_171830,.jpg,Bentor listrik merah Malioboro dilabeli Gerobak
+mislabeled,train,Kota_Yogyakart_yogy_019_Yogyakarta_CCTV_-_Maliobo_20261126_171830,.jpg,Becak bertutup hujan Malioboro dilabeli Gerobak
+mislabeled,train,Kota_Yogyakart_yogy_021_Yogyakarta_CCTV_-_Maliobo_20261126_171830,.jpg,Bentor biru Malioboro dilabeli Gerobak + PKL asli di latar tidak dilabeli
+mislabeled,valid,501807_JKS_KESBANGPOL_JL-RAWAJATI-TIMUR-C02_CCTV-01_20240118184110_jpg.rf.8110c040f86f2efa1b6d85acf69dc0f1,.jpg,GT bergeser membungkus pejalan kaki di sebelah gerobak sepeda
+mislabeled,valid,Kabupaten_Cian_cian_001_Alun-Alun_Cianjur_20261126_131440,.jpg,Becak penumpang Cianjur dilabeli Gerobak
+mislabeled,valid,Kota_Yogyakart_yogy_020_Yogyakarta_CCTV_-_Maliobo_20261126_171830,.jpg,Becak Malioboro & box grup becak+pemotor dilabeli Gerobak
+poor_quality,train,501711_JKU_DISHUB_JL-DANAU-SUNTER-BARAT-C02_CCTV-01_20240118184047_jpg.rf.1bcc430cc6afee5d2778baf19ef68331,.jpg,Halangan ranting pohon 30%+ dan gerobak buram jauh malam
+poor_quality,train,501711_JKU_DISHUB_JL-DANAU-SUNTER-BARAT-C02_CCTV-01_20240119055636_jpg.rf.0bbc7a52464aa575c51632420ab206a1,.jpg,Halangan ranting pohon 40-50% di depan lensa
+poor_quality,train,501711_JKU_DISHUB_JL-DANAU-SUNTER-BARAT-C02_CCTV-01_20240119071152_jpg.rf.bc9ad1eaa949f3e187ab03467a92e0b0,.jpg,Halangan ranting pohon 40-50% di depan lensa
+poor_quality,train,Kabupaten_Cian_cian_005_Bundaran_Lampu_Gentur_Dar_20261126_224435,.jpg,Kabut embun lensa berat + glare lampu malam
+poor_quality,train,Kota_Banda_Ace_bna_44_Ulee_Lheue_1_2_20261126_224434,.jpg,640x360 malam dengan highlight blowout memutihkan objek
+poor_quality,train,Kota_Banda_Ace_bna_45_Diponegoro_1_20261126_224434,.jpg,Korup stream H.264/RTSP (~40% garis blok abu-abu)
+poor_quality,train,Kota_Banda_Ace_bna_45_Diponegoro_1_20261127_063730,.jpg,Korup stream H.264/RTSP >50% blok abu-abu + mislabel pemotor blur
+poor_quality,train,Kota_Jakarta_B_jkt_011_JKB_SATPOL_PP_SIMPANG_JL_L_20261127_041851,.jpg,640x360 malam lebar dengan GT mikroskopis ~22x17px di belakang bus
+poor_quality,train,Kota_Palembang_pale_015_Palembang_CCTV_-_CCTV_Mas_20261127_060002,.jpg,Kabut/embun lensa berat dan GT menggabung 2 tenda jauh
+poor_quality,train,Kota_Pekanbaru_pku_25_TUANKU_TAMBUSAI_-_PAUS_1_20261127_044918,.jpg,640x480 malam blur & glare membakar objek jauh
+poor_quality,train,Kota_Pekanbaru_pku_49_STADION_RUMBAI_1_20261127_034347,.jpg,IR monokrom malam dengan kabel putih bercahaya memotong objek
+poor_quality,train,Kota_Pekanbaru_pku_53_SEMBILANG_-_SEKOLAH_1_20261126_220722,.jpg,Blur & bloom cahaya malam parah membakar objek
+poor_quality,train,Kota_Semarang_smg_310_BANGKONG_20261127_062506,.jpg,Semarang BANGKONG: ~25% blok privasi abu-abu + GT berupa tenda kerucut kosong
+poor_quality,train,Kota_Yogyakart_yogy_068_Yogyakarta_CCTV_-_Simpang_20261126_172755,.jpg,Artefak flare/tetesan air kuning raksasa menutupi ~15% area tengah frame
+poor_quality,valid,Kabupaten_Cian_cian_051_Tugu_Meong_20261126_173829,.jpg,Kabut air/kelembaban lensa + motion blur + glare hujan malam
+inconsistent_labels,train,501714_JKU_DISHUB_JL-DANAU-SUNTER-SELATAN-C01_CCTV-02_20240118184050_jpg.rf.cecb439f49d4e50f4a9ff7d11420d0b0,.jpg,GT=0 terkontaminasi: 2 gerobak terang terlihat di trotoar seberang
+inconsistent_labels,train,501715_JKU_DISHUB_JL-SUNTER-KEMAYORAN-C02_CCTV-01_20240118210946_jpg.rf.3133a98ab60ff069cb9e071faf8e2093,.jpg,GT=0 terkontaminasi: warung tenda PKL terang di tepi kiri
+inconsistent_labels,train,501744_JKS_BPBD_GG-H-TOMPEL-C01_CCTV-02_20240118172820_jpg.rf.b806c5a47b134d02ea58f5b7bfa772ec,.jpg,GT=0 terkontaminasi: lapak PKL bertenda di bahu kiri
+inconsistent_labels,train,501744_JKS_BPBD_GG-H-TOMPEL-C01_CCTV-02_20240118184103_jpg.rf.24b8813d9daada680541281ca7ba870f,.jpg,GT=0 terkontaminasi: lapak PKL bertenda menyala di bahu kiri
+inconsistent_labels,train,501803_JKT_KESBANGPOL_TMII-C03_CCTV-02_20240118222427_jpg.rf.6d89ac719abdd67c5415fb56ffd95eb5,.jpg,GT=0 terkontaminasi: gerobak/lapak PKL menyala di tepi jalan atas-kanan
+inconsistent_labels,train,501819_JKU_DISHUB_JL-TAMAN-STASIUN-C01_CCTV-02_20240118184116_jpg.rf.6cf96bd54cdd8289295697970ab2c7fa,.jpg,GT=0 terkontaminasi: gerobak yang sama dengan train#064 masih ada dan menyala
+inconsistent_labels,train,501838_JKS_DISHUB_JL-LEBAK-BULUS-RAYA-C02_CCTV-01_20240118211017_jpg.rf.3dedff11a04995d792bb8a61830f5432,.jpg,GT=0 terkontaminasi: gerobak kanan (#072/#073) & 3+ PKL seberang masih ada
+inconsistent_labels,train,Kabupaten_Ngan_ngjk_136_Desa_MUNUNG_-_Simpang_3_20261203_164457,.jpg,GT=0 terkontaminasi: gerobak warna-warni di tepi kanan masih terlihat
+inconsistent_labels,train,Kota_Samarinda_kal_samarinda_5d955a0902_20261203_134645,.jpg,GT=0 Samarinda terkontaminasi/ambigu: lapak PKL bertenda biru di kiri
+inconsistent_labels,train,Kota_Samarinda_kal_samarinda_9152631dc0_20261203_135624,.jpg,GT=0 Samarinda terkontaminasi berat: 3+ gerobak nyata di trotoar kanan
+inconsistent_labels,train,Kota_Samarinda_kal_samarinda_aa0c2ad371_20261203_135624,.jpg,GT=0 Samarinda terkontaminasi: booth/gerobak minuman biru di bahu kiri
+inconsistent_labels,train,Kota_Samarinda_kal_samarinda_c3abd26572_20261203_140513,.jpg,"GT=0 Samarinda terkontaminasi berat: 3 gerobak/booth nyata (oranye, kedai tea, kontainer)"
+inconsistent_labels,train,Kota_Samarinda_kal_samarinda_cdf401b7d1_20261203_140513,.jpg,GT=0 Samarinda terkontaminasi: booth/gerobak & lapak makanan di sisi kiri
+inconsistent_labels,train,Kota_Samarinda_kal_samarinda_dcb2f4bbe8_20261203_140513,.jpg,GT=0 Samarinda terkontaminasi: pickup PKL berpayung pelangi di seberang jalan
+inconsistent_labels,train,501718_JKT_DISHUB_JL-TIPAR-CAKUNG-C01_CCTV-01_20240118172809_jpg.rf.3850189c7df7494369ccf8a3cb15bd97,.jpg,Inkonsisten antar-frame (#015) + 2 PKL nyata terlewat + GT#3 terlalu longgar
+inconsistent_labels,train,501722_JKS_DISHUB_JL-MOH-KAHFI-I-C01_CCTV-01_20240119082735_jpg.rf.e6ea04d1104bb59e5eceb85edd23ec2e,.jpg,Inkonsisten antar-frame (#026): gerobak kiri-bawah hilang dari label
+inconsistent_labels,train,501732_JKS_DISHUB_JL-PROF-DR-SATRIO-C01_CCTV-03_20240118172817_jpg.rf.30221479d442df1fd8929cc1d930177b,.jpg,Inkonsisten antar-frame (#031): gerobak kanan-bawah memicu phantom FP 44%
+inconsistent_labels,train,501854_JKS_DISHUB_JL-RAYA-LENTENG-AGUNG-C01_CCTV-01_20240119071233_jpg.rf.9c8eae7a14c5d75e8ecc4b9412723c9b,.jpg,GT#1 3x kebesaran menelan pejalan kaki & aspal kosong sehingga gagal IoU
+inconsistent_labels,train,Kabupaten_Cian_cian_013_SP_3_Ciranjang_Arah_Bandu_20261126_173453,.jpg,GT#2 adalah kios Pertamini + 3+ gerobak nyata di kanan tidak dilabeli
+inconsistent_labels,train,Kabupaten_Indr_idmy_71_SINDANG_-_MT_HARYONO_20261126_212633,.jpg,Booth PKL kanan-atas tak dilabeli (FP 44%) + GT#1 hanya sudut terpotong di watermark
+inconsistent_labels,train,Kabupaten_Ngan_ngjk_154_Desa_Malangsari_-_Baldes_20261126_214059,.jpg,GT#1 hanya alas bawah + MIE AYAM depan tak dilabeli (memicu phantom FP 52%)
+inconsistent_labels,train,Kabupaten_Ngan_ngjk_22_alun-alun_tugu_20_20261126_214657,.jpg,"3 gerobak besar berjejer di depan kamera, hanya 1 yang dilabeli"
+inconsistent_labels,train,Kabupaten_Ngan_ngjk_46_Pasar_Baru_Selatan_20261203_164457,.jpg,GT#1 menggabung 2 gerobak berbeda menjadi 1 bounding box
+inconsistent_labels,train,Kota_Bogor_bgr_168_CCTV_SIMPANG_PAHLAWAN_1_20261126_223314,.jpg,2 gerobak terang persis di sebelah GT#1 di trotoar yang sama tidak dilabeli
+inconsistent_labels,train,Kota_Bogor_bgr_181_CCTV_SIMPANG_KATULAMPA_1_20261126_223315,.jpg,Gerobak merah-putih terang di seberang tidak dilabeli (phantom FP 61%)
+inconsistent_labels,train,Kota_Bogor_bgr_230_CCTV_SIMPANG_PAKUAN_PADI_20261126_223854,.jpg,"6+ gerobak menyala berderet di jalan Bogor, hanya 1 dilabeli (phantom FP 80%)"
+inconsistent_labels,train,Kota_Bogor_bgr_231_CCTV_SIMPANG_PAKUAN_PADI_20261126_223854,.jpg,3+ gerobak menyala bersebelahan tidak dilabeli (phantom FP 40%)
+inconsistent_labels,train,Kota_Bogor_bgr_232_CCTV_SIMPANG_DUREN_RAYA_20261126_223854,.jpg,4-6 gerobak di sekitar lapak kiri tidak dilabeli
+inconsistent_labels,valid,501807_JKS_KESBANGPOL_JL-RAWAJATI-TIMUR-C02_CCTV-01_20240119082750_jpg.rf.84b5de7273d903101d46d220d6db54f6,.jpg,GT=0 terkontaminasi: lapak PKL payung merah di bawah Indomaret terlihat jelas
+inconsistent_labels,valid,501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118172905_jpg.rf.9322837ff785c39eb75e1e7d32248c46,.jpg,GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah terlihat (#038)
+inconsistent_labels,valid,501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118184141_jpg.rf.462ce0d79abc77f9c8a08a824cc71d11,.jpg,GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah terlihat (#038)
+inconsistent_labels,valid,501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118195608_jpg.rf.c144ca5da482fad52fc09a4e396f58f6,.jpg,GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah terlihat (#038)
+inconsistent_labels,valid,501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118211035_jpg.rf.21ba1a102d13cb14929a29db1ca97950,.jpg,GT=0 Pasar Pramuka terkontaminasi: tenda oranye + gerobak merah jelas terlihat (#038)
+inconsistent_labels,valid,501908_JKT_DISHUB_JPO-PASAR-PRAMUKA-C01_CCTV-03_20240118233922_jpg.rf.d11a307f3cee9cb2bbf2779afc5e5c31,.jpg,GT=0 Pasar Pramuka terkontaminasi: lapak & gerobak logam masih ada (#038)
+inconsistent_labels,valid,Kota_Palembang_pale_021_Palembang_CCTV_-_CCTV_SP__20261203_164457,.jpg,GT=0 Palembang terkontaminasi: gerobak berpayung putih terlihat di sudut kanan-atas
+inconsistent_labels,valid,idcctv22_raw,.jpg,Pasar Tanah Abang (idcctv22): 10+ lapak PKL trotoar kanan tidak dilabeli
+inconsistent_labels,valid,Kota_Banda_Ace_bna_28_Ulee_Lheue_4_1_20261126_173123,.jpg,Gerobak kedua di trotoar kiri sama tidak dilabeli (phantom FP 43%)
+inconsistent_labels,valid,Kota_Banda_Ace_bna_52_Kartini_190_View_20261126_173123,.jpg,Meja/lapak PKL tepat di sebelah GT#1/#GT2 tidak dilabeli (phantom FP 70%)
+inconsistent_labels,valid,Kota_Jakarta_S_jkt_037_Simpang_Jl_Panglima_Polim-_20261126_174208,.jpg,Duplikat kamera Tanah Abang salah nama (Panglima Polim) & banyak lapak terlewat
