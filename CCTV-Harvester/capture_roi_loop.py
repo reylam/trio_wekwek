@@ -34,6 +34,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.request import Request, urlopen
 
 import cv2
 import numpy as np
@@ -41,6 +42,8 @@ import numpy as np
 from config import DEFAULT_CATALOG_PATH, DEFAULT_STATE_DIR
 from frame_budget import add_budget_args, budget_from_args
 from quality_filter import assess_frame_quality
+
+PANTAUSEMAR_URL = "https://pantausemar.semarangkota.go.id/"
 
 
 def parse_args() -> argparse.Namespace:
@@ -218,6 +221,98 @@ def grab_hls_frame(url: str, timeout_ms: int) -> np.ndarray | None:
     return frame
 
 
+def extract_semarang_link_id(camera_id: str) -> str | None:
+    """Ambil linkId numerik dari ID kamera Semarang (format `smg_<linkId>_...`)."""
+    match = re.match(r"^smg_(\d+)_", str(camera_id).strip())
+    return match.group(1) if match else None
+
+
+def is_semarang_live_camera(cam: dict[str, Any]) -> bool:
+    """Cek apakah entri kamera berasal dari Kota Semarang / livepantau.semarangkota.go.id."""
+    if str(cam.get("city", "")).strip().lower() == "kota semarang":
+        return True
+    return "livepantau.semarangkota.go.id" in str(cam.get("stream_url", "")).lower()
+
+
+def parse_pantausemar_html(html: str) -> dict[str, str]:
+    """Parse daftar link HLS (.m3u8) terbaru per linkId dari HTML PantauSemar."""
+    match = re.search(r"var\s+cctvs\s*=\s*(\[.*?\]);", html, re.S)
+    if not match:
+        return {}
+
+    try:
+        parsed = json.loads(match.group(1))
+    except Exception:
+        return {}
+    if not isinstance(parsed, list):
+        return {}
+
+    fresh_by_link_id: dict[str, str] = {}
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        raw_links = item.get("links")
+        if not isinstance(raw_links, list):
+            continue
+        for raw_link in raw_links:
+            if not isinstance(raw_link, dict):
+                continue
+            url = str(raw_link.get("url") or "").strip()
+            raw_id = raw_link.get("id")
+            link_id = str(raw_id).strip() if raw_id is not None else ""
+            if not url or ".m3u8" not in url.lower() or not link_id or link_id in fresh_by_link_id:
+                continue
+            fresh_by_link_id[link_id] = url
+
+    return fresh_by_link_id
+
+
+def apply_semarang_fresh_urls(
+    cameras: list[dict[str, Any]], fresh_by_link_id: dict[str, str]
+) -> int:
+    """Perbarui `stream_url` kamera Semarang di memori memakai UUID terbaru dari PantauSemar."""
+    if not fresh_by_link_id:
+        return 0
+    updated = 0
+    for cam in cameras:
+        if not is_semarang_live_camera(cam):
+            continue
+        link_id = extract_semarang_link_id(str(cam.get("id", "")))
+        if not link_id:
+            continue
+        fresh_url = fresh_by_link_id.get(link_id)
+        if fresh_url and fresh_url != cam.get("stream_url"):
+            cam["stream_url"] = fresh_url
+            updated += 1
+    return updated
+
+
+def refresh_semarang_stream_urls(
+    cameras: list[dict[str, Any]], timeout_sec: float = 8.0
+) -> int:
+    """Ambil UUID stream Semarang terbaru dari PantauSemar bila batch memuat kamera Semarang."""
+    if not any(is_semarang_live_camera(c) for c in cameras):
+        return 0
+    try:
+        req = Request(PANTAUSEMAR_URL, headers={"User-Agent": "PATRA-CCTV-Sync/1.0"})
+        with urlopen(req, timeout=timeout_sec) as resp:
+            if getattr(resp, "status", 200) >= 400:
+                return 0
+            html = resp.read().decode("utf-8", errors="ignore")
+    except Exception as exc:
+        print(f"[SemarangSync] Peringatan: gagal menyegarkan URL PantauSemar ({exc}); memakai URL katalog.")
+        return 0
+
+    fresh_map = parse_pantausemar_html(html)
+    if not fresh_map:
+        print("[SemarangSync] Peringatan: HTML PantauSemar tidak memuat daftar `var cctvs`; memakai URL katalog.")
+        return 0
+
+    updated = apply_semarang_fresh_urls(cameras, fresh_map)
+    print(f"[SemarangSync] Sinkron {len(fresh_map)} link PantauSemar ({updated} URL kamera diperbarui).")
+    return updated
+
+
 def load_json_safe(path: Path, default: Any) -> Any:
     if not path.exists():
         return default
@@ -342,6 +437,8 @@ def main() -> int:
                 f"\n[Capture ROI Putaran #{round_num}] Batch={checked} kamera (cursor={cursor}->{next_cursor}, "
                 f"workers={worker_count}) | roi_mode={args.roi_mode} | interval={args.interval_sec}s"
             )
+
+            refresh_semarang_stream_urls(batch)
 
             with ThreadPoolExecutor(max_workers=worker_count) as pool:
                 frames = list(
