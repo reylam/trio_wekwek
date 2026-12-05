@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from capture_roi_loop import apply_roi_to_frame, parse_manual_roi, select_round_cameras
-from gemini_labeler import box2d_to_yolo, parse_gemini_response
+from gemini_labeler import SYSTEM_PROMPT, box2d_to_yolo, parse_gemini_response
 from label_with_gemini import build_roboflow_coco, export_labeled_record
 from monitor_cctv import ensure_output_dirs
 from quality_filter import assess_frame_quality
@@ -233,6 +233,23 @@ class TestCctvHarvester(unittest.TestCase):
             self.assertTrue((dirs["dataset_pkl"] / "previews").is_dir())
             self.assertTrue((dirs["dataset_pkl"] / "data.yaml").is_file())
             self.assertTrue(state_dir.is_dir())
+
+    def test_system_prompt_excludes_known_fp_classes(self) -> None:
+        prompt_lower = SYSTEM_PROMPT.lower()
+        for kw in (
+            "becak",
+            "bentor",
+            "pickup",
+            "viar",
+            "gerobak sampah",
+            "water barrier",
+            "pertamini",
+            "1 box = 1 gerobak",
+            "blok privasi",
+        ):
+            self.assertIn(kw, prompt_lower, f"Keyword larangan/aturan hilang dari SYSTEM_PROMPT: {kw}")
+        for field in ("camera_quality", "has_pkl", "detections", "box_2d"):
+            self.assertIn(field, SYSTEM_PROMPT, f"Field JSON wajib hilang dari SYSTEM_PROMPT: {field}")
 
 
 if __name__ == "__main__":

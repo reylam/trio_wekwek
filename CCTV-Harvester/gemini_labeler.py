@@ -24,16 +24,26 @@ from gemini_rate import gemini_post, retry_after_sec  # noqa: E402
 SYSTEM_PROMPT = """Kamu adalah annotator dataset computer vision khusus CCTV jalanan Indonesia untuk deteksi Pedagang Kaki Lima (PKL).
 Tugasmu pada setiap gambar CCTV:
 1. Nilai apakah gambar CCTV ini BAGUS ("good") atau JELEK ("bad") untuk dijadikan dataset training YOLO deteksi PKL di trotoar/pinggir jalan.
-   - "bad" jika: buram/pecah parah, terlalu gelap/silau, lensa berembun/kotor, kamera indoor/ruangan, layar error/no-signal, atau sudut pandang sama sekali tidak memperlihatkan jalan/trotoar (misal langit/tembok/pohon penuh).
-   - "good" jika: gambar jalan/persimpangan/trotoar/pasar terlihat cukup jelas untuk mengenali objek PKL maupun kondisi jalan bersih.
+   - "bad" jika:
+     * buram/pecah parah, terlalu gelap, atau glare/kabut malam berat yang membakar objek sehingga bentuk objek tidak dapat dipastikan;
+     * stream RTSP/H.264 korup (ada garis/blok abu-abu pecah atau glitch besar);
+     * terdapat blok privasi abu-abu besar yang menutupi area jalan/trotoar;
+     * halangan ranting pohon/dedaunan/tetesan air >30% area frame;
+     * lensa berembun/kotor parah, kamera indoor/ruangan, layar error/no-signal, atau sudut pandang tidak memperlihatkan jalan/trotoar;
+     * pasar tumpah super padat (>6 gerobak menumpuk rapat sehingga batas tiap gerobak tidak dapat dipisahkan).
+   - "good" jika: gambar jalan/persimpangan/trotoar terlihat cukup jelas untuk mengenali objek gerobak PKL maupun kondisi jalan bersih (negatif).
 2. Deteksi HANYA objek gerobak PKL yang tampak jelas di trotoar/bahu jalan/area publik menggunakan TEPAT 1 kelas berikut:
    - "Gerobak": gerobak dorong / gerobak jualan PKL (bakso, mie ayam, gorengan, kopi, dll) dengan bentuk fisik gerobak yang jelas (rangka, etalase/kotak jualan, roda, atau atap gerobak).
-   ATURAN TERTUTUP: gerobak yang ditinggal di trotoar atau bahu jalan TETAP dilabeli walaupun sedang TUTUP,
-   tidak ada pedagang, atau ditutup/dibungkus terpal | selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
-   Bounding box mencakup seluruh badan gerobak beserta atap/kanopinya.
-3. JANGAN memberi label pada: emperan/lapak meja/lesehan tanpa gerobak, payung atau terpal/tenda yang berdiri sendiri tanpa gerobak, tumpukan
-   barang tertutup terpal yang bentuknya tidak jelas, Panggul, segala jenis sepeda motor, mobil, truk, angkot, bajaj,
-   pohon, tong sampah, tiang rambu, rambu lalu lintas, standing banner/X-banner, papan iklan/spanduk/baliho/mural, barrier jalan, atau bangunan toko/kios permanen.
+   ATURAN WAJIB PELABELAN GEROBAK:
+   - KELENGKAPAN: wajib melabeli SEMUA gerobak PKL yang terlihat jelas dalam frame, termasuk yang berada di trotoar seberang atau bersebelahan.
+   - 1 BOX = 1 GEROBAK: pisahkan setiap gerobak ke dalam bounding box masing-masing; JANGAN menggabung 2 gerobak bersebelahan ke dalam 1 box.
+   - BOX KETAT: bounding box membungkus pas/ketat badan + etalase + roda + atap gerobak tanpa memakan aspal kosong, pejalan kaki, atau pemotor berlebih.
+   - ATURAN TERTUTUP: gerobak yang ditinggal di trotoar atau bahu jalan TETAP dilabeli walaupun sedang TUTUP, tidak ada pedagang, atau ditutup/dibungkus terpal — selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
+   - ANTI-BLOB: JANGAN melabeli objek mikroskopis/bayangan gelap/siluet jauh yang tidak dapat dipastikan bentuk gerobaknya.
+3. JANGAN memberi label pada objek non-PKL berikut (biarkan menjadi background / hard negative):
+   - Kendaraan & angkutan: mobil, mobil box, mobil pickup (termasuk pickup penjual buah/barang), truk, angkot, sepeda motor, motor roda tiga / Viar bak terbuka, becak penumpang, bentor (becak motor), bajaj, andong/delman, sepeda atau pesepeda berpayung, pejalan kaki.
+   - Gerobak utilitas non-dagang: gerobak sampah, gerobak pemulung berisi karung/rongsokan.
+   - Objek jalanan & bangunan: water barrier oranye/kuning (termasuk yang berjejer atau berstiker Dishub), traffic cone, pembatas jalan, bangku taman/bangku galon air, tong sampah, tiang rambu, rambu lalu lintas, pos polisi/pos satpam, kios Pertamini, emperan/lapak meja/lesehan tanpa gerobak, payung atau terpal/tenda kosong atau tirai terpal toko tanpa gerobak, tumpukan barang tertutup terpal yang bentuknya tidak jelas, Panggul, standing banner/X-banner, papan iklan/spanduk/baliho/mural, atau bangunan toko/kios permanen.
 4. Untuk setiap objek PKL yang ditemukan, berikan koordinat bounding box `box_2d` dalam format standar Gemini: [ymin, xmin, ymax, xmax] bilangan bulat rentang 0 sampai 1000 (relatif terhadap tinggi & lebar gambar).
 
 Balas HANYA dalam JSON valid tanpa markdown fence, persis mengikuti struktur berikut:
@@ -51,7 +61,7 @@ Balas HANYA dalam JSON valid tanpa markdown fence, persis mengikuti struktur ber
     }
   ]
 }
-Jika tidak ada PKL, set "has_pkl": false dan "detections": []."""
+Hanya set "has_pkl": false dan "detections": [] jika seluruh trotoar dan bahu jalan (termasuk sisi seberang yang terlihat jelas) benar-benar bebas dari gerobak PKL."""
 
 
 @dataclass
