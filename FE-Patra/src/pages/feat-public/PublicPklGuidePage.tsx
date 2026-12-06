@@ -1,313 +1,280 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  FileCheck2,
-  MapPin,
-  ShieldCheck,
-} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight } from 'lucide-react';
+import CityscapeBackdrop from '@/components/public/CityscapeBackdrop';
 import { cn } from '@/lib/utils';
 
-const RELOCATION_STEPS = [
+const BASE = '/panduan-pkl';
+
+const TOPICS = [
   {
-    step: '01',
-    title: 'Pendataan Lapangan atau Pengajuan ke Dinas UMKM',
-    description:
-      'Pedagang dapat mendaftar saat sosialisasi persuasif Satpol PP di lapangan, atau mengajukan langsung ke Dinas Koperasi & UMKM / Sudin PPKUKM setempat.',
+    slug: 'langkah',
+    title: 'Cara dapat tempat jualan resmi',
+    desc: '3 langkah dari daftar sampai mulai berjualan.',
   },
   {
-    step: '02',
-    title: 'Pencocokan Kategori Usaha & Zona Hijau Terdekat',
-    description:
-      'Petugas Dinas UMKM mencocokkan jenis dagangan (kuliner, minuman, kerajinan, pakaian) dengan Lokasi Binaan terdekat yang memiliki fasilitas sesuai.',
+    slug: 'persiapan',
+    title: 'Yang perlu disiapkan',
+    desc: 'Daftar dokumen dan hal lain sebelum mendaftar.',
   },
   {
-    step: '03',
-    title: 'Penempatan Resmi & Pembinaan Usaha',
-    description:
-      'Pedagang menerima arahan lokasi binaan beserta akses fasilitas (listrik, air bersih, area teduh) dan dapat berjualan secara legal tanpa khawatir penertiban.',
+    slug: 'tanya-jawab',
+    title: 'Pertanyaan umum',
+    desc: 'Biaya, trotoar, dan keamanan data Anda.',
   },
 ] as const;
 
-const CHECKLIST_ITEMS = [
+type Slug = (typeof TOPICS)[number]['slug'];
+
+const STEPS = [
   {
-    id: 'ktp',
-    label: 'Kartu Tanda Penduduk (KTP) aktif',
-    detail: 'Digunakan untuk pencatatan identitas pelaku usaha mikro di wilayah kota.',
+    title: 'Daftar',
+    text: 'Ikut pendataan saat petugas datang ke lokasi, atau datang ke kantor Sudin PPKUKM terdekat.',
   },
   {
+    title: 'Dicarikan tempat',
+    text: 'Petugas mencarikan Zona Hijau terdekat yang cocok dengan jenis dagangan Anda.',
+  },
+  {
+    title: 'Mulai berjualan',
+    text: 'Anda mendapat lapak resmi dengan listrik dan air bersih, dan tidak ditertibkan lagi.',
+  },
+] as const;
+
+const CHECKLIST = [
+  { id: 'ktp', label: 'KTP yang masih berlaku', detail: 'Untuk pencatatan identitas.' },
+  {
     id: 'nib',
-    label: 'Nomor Induk Berusaha (NIB) atau Surat Keterangan Usaha',
-    detail: 'Dapat dibuat gratis secara daring melalui OSS (oss.go.id) atau dibantu petugas Dinas UMKM.',
+    label: 'NIB atau Surat Keterangan Usaha',
+    detail: 'Bisa dibuat gratis di oss.go.id, atau minta dibantu petugas Dinas UMKM.',
   },
   {
     id: 'kategori',
-    label: 'Kesesuaian jenis dagangan dengan Zona Hijau tujuan',
-    detail: 'Pastikan kategori usaha (misalnya kuliner, minuman, fashion) sesuai daftar di halaman Zona Hijau.',
+    label: 'Jenis dagangan sesuai Zona Hijau',
+    detail: 'Cek daftar kategori di halaman Zona Hijau.',
   },
   {
     id: 'kebersihan',
-    label: 'Komitmen kebersihan lapak & ketertiban jam operasional',
-    detail: 'Menjaga saluran air, pengelolaan sampah mandiri, dan tidak menutup akses pejalan kaki.',
+    label: 'Bersedia menjaga kebersihan lapak',
+    detail: 'Sampah dibuang rapi dan jalur pejalan kaki tidak ditutup.',
   },
 ] as const;
 
-const FAQ_ITEMS = [
+const FAQ = [
   {
-    question: 'Apakah pendaftaran ke Zona Hijau (Lokasi Binaan) dipungut biaya?',
-    answer:
-      'Pendaftaran dan pendampingan relokasi melalui Dinas UMKM setempat tidak dipungut pungutan liar. Jika ada retribusi kebersihan atau utilitas (listrik/air), seluruhnya mengikuti Perda resmi daerah masing-masing dengan bukti setor resmi.',
+    q: 'Apakah mendaftar ke Zona Hijau bayar?',
+    a: 'Tidak. Pendaftaran dan pendampingan gratis. Jika ada retribusi kebersihan, listrik, atau air, besarnya mengikuti Perda daerah dan Anda menerima bukti setor resmi.',
   },
   {
-    question: 'Mengapa tidak boleh berjualan di atas trotoar utama?',
-    answer:
-      'Trotoar merupakan fasilitas umum prioritas pejalan kaki, penyandang disabilitas, serta jalur evakuasi. Penataan dilakukan agar pejalan kaki aman dan pedagang tetap mendapat tempat berjualan yang layak di Zona Hijau.',
+    q: 'Kenapa dilarang berjualan di trotoar?',
+    a: 'Trotoar dipakai pejalan kaki, penyandang disabilitas, dan jalur evakuasi. Pedagang tetap mendapat tempat yang layak di Zona Hijau.',
   },
   {
-    question: 'Apakah foto atau identitas pedagang ditampilkan ke publik di PATRA?',
-    answer:
-      'Tidak. Portal publik PATRA tidak pernah menampilkan rekaman CCTV, foto mentah warga, maupun data pribadi pedagang. Publik hanya melihat angka statistik agregat dan peta Lokasi Binaan resmi.',
+    q: 'Apakah foto saya ditampilkan di PATRA?',
+    a: 'Tidak. Publik hanya melihat angka statistik dan peta lokasi binaan. Tidak ada rekaman CCTV, foto, atau data pribadi pedagang.',
   },
   {
-    question: 'Bagaimana cara melihat Zona Hijau terdekat dari lokasi saya?',
-    answer:
-      'Buka halaman Zona Hijau, pilih kota atau kabupaten Anda, lalu saring berdasarkan kategori dagangan atau fasilitas. Setiap lokasi dilengkapi tombol Rute yang terhubung langsung ke Google Maps.',
+    q: 'Bagaimana mencari Zona Hijau terdekat?',
+    a: 'Buka halaman Zona Hijau, pilih kota Anda, lalu saring menurut jenis dagangan. Tombol Rute membuka Google Maps.',
   },
 ] as const;
 
-export default function PublicPklGuidePage() {
-  const [checkedIds, setCheckedIds] = useState<string[]>(['ktp']);
-  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-
-  const toggleCheck = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const readinessPercent = Math.round(
-    (checkedIds.length / CHECKLIST_ITEMS.length) * 100,
+function Shell({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="relative flex min-h-[calc(100vh-4rem-48px)] flex-col overflow-x-clip bg-white">
+      <CityscapeBackdrop />
+      <div className="relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 pb-64 pt-6 sm:px-6 sm:pb-72 sm:pt-10">
+        <Link
+          to={BASE}
+          aria-label="Kembali ke daftar panduan"
+          className="inline-flex items-center gap-2 rounded-full py-1 pr-3 text-sm font-medium text-slate-600 transition hover:text-primary"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
+            <ArrowLeft className="h-4 w-4" />
+          </span>
+          Kembali
+        </Link>
+        <h1 className="mt-5 text-2xl font-bold text-slate-950 sm:text-3xl">{title}</h1>
+        <div className="animate-patra-enter mt-6">{children}</div>
+      </div>
+    </div>
   );
+}
+
+function NextLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link
+      to={to}
+      className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#002870]"
+    >
+      {label}
+      <ArrowRight className="h-4 w-4" />
+    </Link>
+  );
+}
+
+function Hub() {
+  return (
+    <div className="relative flex min-h-[calc(100vh-4rem-48px)] flex-col overflow-x-clip bg-white">
+      <CityscapeBackdrop />
+      <div className="relative z-10 mx-auto w-full max-w-2xl flex-1 px-4 pb-64 pt-10 sm:px-6 sm:pb-72 sm:pt-16">
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Panduan PKL</h1>
+        <p className="mt-2 text-base text-slate-600">Pilih yang ingin Anda ketahui.</p>
+
+        <ul data-tour="public-pkl-checklist" className="animate-patra-enter mt-7 space-y-3">
+          {TOPICS.map((t, i) => (
+            <li key={t.slug}>
+              <Link
+                to={`${BASE}/${t.slug}`}
+                className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:ring-primary/50 sm:p-5"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-white">
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold text-slate-950">{t.title}</span>
+                  <span className="mt-0.5 block text-sm text-slate-500">{t.desc}</span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <p className="mt-6 text-sm text-slate-600">
+          Sudah siap?{' '}
+          <Link to="/zona-hijau" className="font-semibold text-primary underline-offset-2 hover:underline">
+            Cari Zona Hijau terdekat
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StepsPage() {
+  return (
+    <Shell title="Cara dapat tempat jualan resmi">
+      <ol className="relative">
+        <span aria-hidden="true" className="absolute bottom-4 left-[19px] top-4 w-0.5 bg-slate-300" />
+        {STEPS.map((s, i) => (
+          <li key={s.title} className="relative flex gap-4 pb-8 last:pb-0">
+            <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-white ring-4 ring-white">
+              {i + 1}
+            </span>
+            <div className="pt-1">
+              <h2 className="text-lg font-semibold text-slate-950">{s.title}</h2>
+              <p className="mt-1 text-base leading-relaxed text-slate-600">{s.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <NextLink to={`${BASE}/persiapan`} label="Lihat yang perlu disiapkan" />
+    </Shell>
+  );
+}
+
+function ChecklistPage() {
+  const [checked, setChecked] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setChecked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
-    <>
-      {/* Header */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-            Informasi Pedagang & Warga
-          </p>
-          <h1 className="mt-1.5 max-w-2xl text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-            Panduan Relokasi & Berdagang Tertib di Zona Hijau
-          </h1>
-          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-            Penataan ruang publik di PATRA mengutamakan pendekatan persuasif dan
-            pemberdayaan. Pelajari alur penempatan ke Lokasi Binaan resmi,
-            persiapan berkas, dan hak pedagang mikro.
-          </p>
-        </div>
-      </section>
-
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-7 sm:px-6 lg:px-8">
-        {/* 3-Step Relocation Process */}
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 bg-[#FAFBFD] px-5 py-3.5">
-            <h2 className="text-sm font-bold text-slate-950">
-              Alur Penempatan ke Lokasi Binaan Resmi
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Kolaborasi Satpol PP dan Dinas UMKM untuk solusi jangka panjang
-            </p>
-          </div>
-          <div className="patra-stagger grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
-            {RELOCATION_STEPS.map((item) => (
-              <div key={item.step} className="p-5">
-                <span className="font-mono text-xs font-bold text-primary">
-                  TAHAP {item.step}
-                </span>
-                <h3 className="mt-2 text-sm font-bold text-slate-950">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                  {item.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Interactive Checklist + Rights & Obligations */}
-        <section className="patra-stagger grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Interactive Readiness Checklist */}
-          <div
-            data-tour="public-pkl-checklist"
-            className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-7"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <FileCheck2 className="h-4 w-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-bold text-slate-950">
-                    Daftar Periksa Persiapan Pedagang
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Centang poin yang sudah Anda siapkan sebelum mengajukan
-                    relokasi
-                  </p>
-                </div>
-              </div>
-              <span className="rounded-md bg-emerald-50 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-700 tabular-nums">
-                {readinessPercent}% siap
-              </span>
-            </div>
-
-            <div className="h-1 w-full bg-slate-100" aria-hidden="true">
-              <div
-                className="h-full bg-emerald-600 transition-all duration-300"
-                style={{ width: `${readinessPercent}%` }}
-              />
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {CHECKLIST_ITEMS.map((item) => {
-                const checked = checkedIds.includes(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => toggleCheck(item.id)}
-                    aria-pressed={checked}
-                    className="flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors hover:bg-slate-50/80"
-                  >
-                    <span
-                      className={cn(
-                        'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors',
-                        checked
-                          ? 'border-emerald-600 bg-emerald-600 text-white'
-                          : 'border-slate-300 bg-white',
-                      )}
-                    >
-                      {checked && <Check className="h-3.5 w-3.5" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span
-                        className={cn(
-                          'block text-xs font-bold',
-                          checked
-                            ? 'text-slate-500 line-through'
-                            : 'text-slate-900',
-                        )}
-                      >
-                        {item.label}
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
-                        {item.detail}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Rights & CTA Column */}
-          <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex items-center gap-2 text-emerald-700">
-                <ShieldCheck className="h-4 w-4" />
-                <h2 className="text-sm font-bold text-slate-950">
-                  Prinsip Penataan Humanis
-                </h2>
-              </div>
-              <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-600">
-                <li className="flex gap-2">
-                  <span className="font-mono font-semibold text-primary">01.</span>
-                  <span>
-                    Mengedepankan edukasi, teguran simpatik, dan pendampingan
-                    pindah sebelum tindakan administratif.
-                  </span>
-                </li>
-                <li className="flex gap-2">
-                  <span className="font-mono font-semibold text-primary">02.</span>
-                  <span>
-                    Setiap tindakan lapangan diverifikasi silang oleh Dinas UMKM
-                    agar tetap proporsional dan akuntabel.
-                  </span>
-                </li>
-                <li className="flex gap-2">
-                  <span className="font-mono font-semibold text-primary">03.</span>
-                  <span>
-                    Melindungi martabat dan privasi warga dengan tidak
-                    mempublikasikan foto mentah ke publik.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
-              <div className="flex items-center gap-2 text-emerald-800">
-                <MapPin className="h-4 w-4" />
-                <h3 className="text-sm font-bold">
-                  Cek Lokasi Binaan di Kota Anda
-                </h3>
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-emerald-900/80">
-                Lihat 36 titik Zona Hijau resmi di 17 kota beserta daftar
-                fasilitas listrik, air bersih, dan rute Google Maps.
-              </p>
-              <Link
-                to="/zona-hijau"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800"
+    <Shell title="Yang perlu disiapkan">
+      <p className="text-base text-slate-600">
+        Ketuk untuk mencentang yang sudah Anda punya.{' '}
+        <span className="font-semibold text-slate-900">
+          {checked.length} dari {CHECKLIST.length} siap.
+        </span>
+      </p>
+      <ul className="mt-4 space-y-2">
+        {CHECKLIST.map((item) => {
+          const on = checked.includes(item.id);
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => toggle(item.id)}
+                aria-pressed={on}
+                className="flex w-full items-start gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 transition hover:ring-primary/50"
               >
-                <span>Buka Direktori Zona Hijau</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* FAQ Accordion */}
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 bg-[#FAFBFD] px-5 py-3.5">
-            <h2 className="text-sm font-bold text-slate-950">
-              Pertanyaan yang Sering Diajukan
-            </h2>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {FAQ_ITEMS.map((faq, idx) => {
-              const isOpen = openFaqIdx === idx;
-              return (
-                <div key={faq.question}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                    aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-slate-50/70"
-                  >
-                    <span className="text-xs font-bold text-slate-900 sm:text-sm">
-                      {faq.question}
-                    </span>
-                    <ChevronDown
-                      className={cn(
-                        'h-4 w-4 shrink-0 text-slate-400 transition-transform',
-                        isOpen && 'rotate-180 text-primary',
-                      )}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 text-xs leading-relaxed text-slate-600">
-                      {faq.answer}
-                    </div>
+                <span
+                  className={cn(
+                    'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors',
+                    on ? 'border-primary bg-primary text-white' : 'border-slate-300',
                   )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </main>
-    </>
+                >
+                  {on && <Check className="h-4 w-4" />}
+                </span>
+                <span>
+                  <span className="block text-base font-semibold text-slate-950">{item.label}</span>
+                  <span className="mt-0.5 block text-sm text-slate-500">{item.detail}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 text-sm text-slate-500">
+        Belum lengkap juga tidak apa-apa. Petugas akan membantu saat pendataan.
+      </p>
+      <NextLink to="/zona-hijau" label="Cari Zona Hijau" />
+    </Shell>
   );
+}
+
+function FaqPage() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <Shell title="Pertanyaan umum">
+      <ul className="space-y-2">
+        {FAQ.map((f, i) => {
+          const isOpen = open === i;
+          return (
+            <li key={f.q} className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : i)}
+                aria-expanded={isOpen}
+                className="flex w-full items-center justify-between gap-3 p-4 text-left"
+              >
+                <span className="text-base font-semibold text-slate-950">{f.q}</span>
+                <ChevronDown
+                  className={cn(
+                    'h-5 w-5 shrink-0 text-slate-400 transition-transform duration-300',
+                    isOpen && 'rotate-180',
+                  )}
+                />
+              </button>
+              <div
+                className={cn(
+                  'grid transition-[grid-template-rows] duration-300 ease-out',
+                  isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+                )}
+              >
+                <div className="overflow-hidden">
+                  <p className="px-4 pb-4 text-base leading-relaxed text-slate-600">{f.a}</p>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Shell>
+  );
+}
+
+export default function PublicPklGuidePage() {
+  const { section } = useParams<{ section?: string }>();
+  if (!section) return <Hub />;
+  switch (section as Slug) {
+    case 'langkah':
+      return <StepsPage />;
+    case 'persiapan':
+      return <ChecklistPage />;
+    case 'tanya-jawab':
+      return <FaqPage />;
+    default:
+      return <Navigate to={BASE} replace />;
+  }
 }

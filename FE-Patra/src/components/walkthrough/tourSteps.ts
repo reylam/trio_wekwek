@@ -88,9 +88,9 @@ export const WALKTHROUGH_TOURS: Record<TourId, TourDefinition> = {
         target: 'public-pkl-checklist',
         route: '/panduan-pkl',
         category: 'PANDUAN PKL',
-        title: 'Alur Relokasi & Daftar Periksa Pedagang',
+        title: 'Panduan untuk Pedagang',
         description:
-          'Pelajari tahapan penempatan resmi ke Zona Hijau, prinsip penataan humanis, serta centang kesiapan berkas pedagang secara interaktif.',
+          'Pilih topik panduan: cara mendapat tempat jualan resmi di Zona Hijau, hal yang perlu disiapkan, dan pertanyaan umum.',
         placement: 'right',
         padding: 8,
       },

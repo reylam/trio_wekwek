@@ -144,6 +144,7 @@ export default function App() {
                       <Route path="/" element={<PublicHomePage />} />
                       <Route path="/zona-hijau" element={<PublicGreenZonesPage />} />
                       <Route path="/panduan-pkl" element={<PublicPklGuidePage />} />
+                      <Route path="/panduan-pkl/:section" element={<PublicPklGuidePage />} />
                       <Route path="/timeline" element={<PublicTimelinePage />} />
                       <Route path="/tentang" element={<PublicAboutPage />} />
                     </Route>

@@ -518,7 +518,7 @@ export default function DinasDashboardPage() {
               ].map(({ icon: Icon, label, value, caption }) => (
                 <div
                   key={label}
-                  className="rounded-lg border border-white/35 bg-white/10 p-3.5 backdrop-blur-sm sm:p-4"
+                  className="patra-lift cursor-default rounded-lg border border-white/35 bg-white/10 p-3.5 backdrop-blur-sm transition-colors hover:border-white/60 hover:bg-white/20 sm:p-4"
                 >
                   <p className="flex items-center gap-1.5 text-[11px] text-white/90 sm:text-xs">
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -534,7 +534,7 @@ export default function DinasDashboardPage() {
 
           {/* Rekap Hasil Penanganan PKL (Tervalidasi) */}
           <Reveal>
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-md sm:p-8">
             <h2 className="text-lg font-bold text-primary sm:text-xl">
               Rekap Hasil Penanganan PKL (Laporan Tervalidasi)
             </h2>
@@ -572,7 +572,7 @@ export default function DinasDashboardPage() {
                 <div
                   key={card.title}
                   className={cn(
-                    'relative min-h-[88px] overflow-hidden rounded-xl bg-gradient-to-r px-4 py-3.5 text-white shadow-[0_10px_22px_-12px_rgba(15,23,42,0.55)]',
+                    'patra-lift group relative min-h-[88px] cursor-default overflow-hidden rounded-xl bg-gradient-to-r px-4 py-3.5 text-white shadow-[0_10px_22px_-12px_rgba(15,23,42,0.55)] hover:shadow-[0_16px_28px_-12px_rgba(15,23,42,0.6)]',
                     card.gradient,
                   )}
                 >
@@ -582,7 +582,7 @@ export default function DinasDashboardPage() {
                     aria-hidden="true"
                     draggable={false}
                     className={cn(
-                      'pointer-events-none absolute -right-2 bottom-0 h-[115%] w-auto select-none object-contain [mask-image:linear-gradient(to_right,transparent_0%,black_40%)]',
+                      'pointer-events-none absolute -right-2 bottom-0 h-[115%] w-auto origin-bottom-right select-none object-contain transition-transform duration-500 ease-out [mask-image:linear-gradient(to_right,transparent_0%,black_40%)] group-hover:scale-105',
                       card.imgOpacity,
                     )}
                   />
@@ -659,7 +659,7 @@ export default function DinasDashboardPage() {
                 ].map((tile) => (
                   <div
                     key={tile.label}
-                    className="rounded-xl border border-slate-100 bg-white px-4 py-3.5 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.25)] sm:px-6"
+                    className="patra-lift cursor-default rounded-xl border border-slate-100 bg-white px-4 py-3.5 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.25)] hover:border-primary/25 hover:shadow-[0_12px_24px_-12px_rgba(4,63,165,0.35)] sm:px-6"
                   >
                     <p className={cn('text-2xl font-bold sm:text-[28px]', tile.tone)}>
                       {tile.value}
@@ -814,7 +814,7 @@ export default function DinasDashboardPage() {
                   Evaluasi beban laporan, kecepatan SLA, dan tingkat revisi per tim kecamatan
                 </p>
               </div>
-              <span className="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-primary sm:text-sm">
+              <span className="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-primary transition-transform duration-200 hover:scale-105 sm:text-sm">
                 Total Tim Aktif: {data.teamPerformance.length}
               </span>
             </div>
@@ -839,9 +839,12 @@ export default function DinasDashboardPage() {
                   </thead>
                   <tbody>
                     {data.teamPerformance.map((team) => (
-                      <tr key={team.teamId} className="even:bg-slate-50">
-                        <td className="px-6 py-3.5">
-                          <p className="font-medium text-primary">
+                      <tr
+                        key={team.teamId}
+                        className="group cursor-default transition-colors duration-200 even:bg-slate-50 hover:bg-[#E3EBF7]/70"
+                      >
+                        <td className="relative px-6 py-3.5 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:origin-center before:scale-y-0 before:bg-primary before:transition-transform before:duration-200 group-hover:before:scale-y-100">
+                          <p className="font-medium text-primary transition-transform duration-200 group-hover:translate-x-0.5">
                             {formatTeamTitle(team.teamName, team.assignedDistricts)}
                           </p>
                           <p className="mt-0.5 text-[10px] text-primary/70">
@@ -853,20 +856,20 @@ export default function DinasDashboardPage() {
                             )}
                           </p>
                         </td>
-                        <td className="px-3 py-3.5 text-center text-primary">{team.totalReports}</td>
-                        <td className="px-3 py-3.5 text-center text-red-700">
+                        <td className="px-3 py-3.5 text-center text-primary transition-all duration-200 group-hover:font-semibold">{team.totalReports}</td>
+                        <td className="px-3 py-3.5 text-center text-red-700 transition-all duration-200 group-hover:font-semibold">
                           {team.needActionCount}
                         </td>
-                        <td className="px-3 py-3.5 text-center text-primary">
+                        <td className="px-3 py-3.5 text-center text-primary transition-all duration-200 group-hover:font-semibold">
                           {team.pendingValidationCount}
                         </td>
-                        <td className="px-3 py-3.5 text-center text-red-700">
+                        <td className="px-3 py-3.5 text-center text-red-700 transition-all duration-200 group-hover:font-semibold">
                           {team.needsRevisionCount}
                         </td>
-                        <td className="px-3 py-3.5 text-center text-green-700">
+                        <td className="px-3 py-3.5 text-center text-green-700 transition-all duration-200 group-hover:font-semibold">
                           {team.validatedCount}
                         </td>
-                        <td className="px-3 py-3.5 pr-6 text-center text-primary">
+                        <td className="px-3 py-3.5 pr-6 text-center text-primary transition-all duration-200 group-hover:font-semibold">
                           {team.revisionRatePercent}%
                         </td>
                       </tr>
@@ -1040,7 +1043,7 @@ export default function DinasDashboardPage() {
 
           {/* 5 Ruas Jalan Paling Rawan */}
           <Reveal>
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-md sm:p-8">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-primary sm:text-xl">
                 {streets.length > 0 ? `${streets.length} ` : ''}Ruas Jalan Paling Rawan

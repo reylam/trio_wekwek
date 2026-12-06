@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
+import CityscapeBackdrop from '@/components/public/CityscapeBackdrop';
 import CitySearchCombobox from '@/components/public/CitySearchCombobox';
 import {
   normalizeCityParam,
@@ -52,57 +53,7 @@ export default function PublicTimelinePage() {
 
   return (
     <div className="relative flex min-h-[calc(100vh-4rem-48px)] flex-col justify-center overflow-x-clip bg-white px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
-      {/* Latar Ilustrasi Perkotaan, Rumput & Jalan Beraspal (Sesuai Public - Timeline.png) */}
-      <svg
-        viewBox="0 0 1440 420"
-        preserveAspectRatio="xMidYMax slice"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[360px] w-full select-none sm:h-[420px] lg:h-[460px]"
-      >
-        {/* Siluet Gedung Latar Halus */}
-        <g fill="#E5EFFB" opacity="0.7">
-          <rect x="0" y="95" width="76" height="175" rx="4" />
-          <rect x="64" y="65" width="90" height="205" rx="4" />
-          <rect x="145" y="125" width="65" height="145" rx="4" />
-          <rect x="1210" y="110" width="80" height="160" rx="4" />
-          <rect x="1282" y="75" width="95" height="195" rx="4" />
-          <rect x="1365" y="135" width="75" height="135" rx="4" />
-        </g>
-        <g fill="#F4E2D8" opacity="0.55">
-          <rect x="38" y="135" width="74" height="135" rx="4" />
-          <rect x="1140" y="145" width="84" height="125" rx="4" />
-        </g>
-
-        {/* Semak & Rumput Tepi Jalan Atas */}
-        <path
-          d="M0,255 Q45,232 95,248 Q145,228 210,248 Q260,238 310,255 L1440,255 L1440,285 L0,285 Z"
-          fill="#9FD13B"
-        />
-        <rect x="0" y="266" width="1440" height="18" fill="#8CC42B" />
-
-        {/* Jalan Raya Abu-Abu dengan Marka Putih */}
-        <rect x="0" y="280" width="1440" height="140" fill="#8C9094" />
-        <g fill="#FFFFFF" opacity="0.9">
-          <ellipse cx="30" cy="346" rx="34" ry="8" />
-          <ellipse cx="215" cy="346" rx="34" ry="8" />
-          <ellipse cx="400" cy="346" rx="34" ry="8" />
-          <ellipse cx="585" cy="346" rx="34" ry="8" />
-          <ellipse cx="770" cy="346" rx="34" ry="8" />
-          <ellipse cx="955" cy="346" rx="34" ry="8" />
-          <ellipse cx="1140" cy="346" rx="34" ry="8" />
-          <ellipse cx="1325" cy="346" rx="34" ry="8" />
-        </g>
-
-        {/* Aksen Rumput Bawah */}
-        <path
-          d="M0,420 L0,396 Q35,382 65,402 Q95,388 130,408 L180,420 Z
-             M340,420 L375,392 Q410,384 440,406 L485,420 Z
-             M620,420 Q655,394 695,404 Q740,382 780,406 L825,420 Z
-             M950,420 L985,394 Q1025,380 1065,402 Q1105,390 1135,420 Z
-             M1275,420 Q1315,386 1355,404 Q1395,388 1440,408 L1440,420 Z"
-          fill="#9FD13B"
-        />
-      </svg>
+      <CityscapeBackdrop />
 
       {/* Konten Utama */}
       <div className="relative z-10 mx-auto w-full max-w-6xl">
@@ -145,7 +96,7 @@ export default function PublicTimelinePage() {
         </div>
 
         {/* Kartu Tabel Timeline Publik */}
-        <div className="overflow-hidden rounded-3xl bg-white shadow-[0_20px_55px_-16px_rgba(4,63,165,0.24)] ring-1 ring-slate-200/70">
+        <div className="overflow-hidden rounded-3xl bg-white shadow-[0_20px_55px_-16px_rgba(4,63,165,0.24)] ring-1 ring-slate-200/70 transition-shadow duration-300 hover:shadow-[0_24px_60px_-16px_rgba(4,63,165,0.34)]">
           {/* Header Biru Cobalt (Desktop 4 Kolom / Mobile Ringkas) */}
           <div className="bg-[#043FA5] px-5 py-4 text-white sm:px-7 md:grid md:grid-cols-[1.65fr_0.95fr_1.15fr_1.15fr] md:items-center md:gap-4 md:px-8 md:py-5">
             <span className="hidden text-sm font-bold md:block lg:text-base">
@@ -204,14 +155,14 @@ export default function PublicTimelinePage() {
                 return (
                   <div
                     key={item.id}
-                    className="odd:bg-white even:bg-[#EAF2FC] transition-colors"
+                    className="group relative cursor-default transition-colors duration-200 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:origin-center before:scale-y-0 before:bg-[#043FA5] before:transition-transform before:duration-200 odd:bg-white even:bg-[#EAF2FC] hover:!bg-[#DCE9FA] hover:before:scale-y-100"
                   >
                     {/* Tampilan Desktop / Tablet (4 Kolom Sejajar Sesuai Mockup) */}
                     <div className="hidden md:grid md:grid-cols-[1.65fr_0.95fr_1.15fr_1.15fr] md:items-center md:gap-4 md:px-8 md:py-4">
                       <div className="min-w-0">
                         <p
                           title={`${row.location} (${item.city} • ${item.reportCode})`}
-                          className="truncate text-xs font-semibold text-[#043FA5] lg:text-[13.5px]"
+                          className="truncate text-xs font-semibold text-[#043FA5] transition-transform duration-200 group-hover:translate-x-0.5 lg:text-[13.5px]"
                         >
                           {row.location}
                         </p>

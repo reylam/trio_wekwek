@@ -23,7 +23,8 @@ export default function PublicLayout() {
   const isHomePage = location.pathname === '/';
   const isMapPage = location.pathname === '/zona-hijau';
   const isTimelinePage = location.pathname === '/timeline';
-  const isCompactFooter = isMapPage || isTimelinePage;
+  const isGuidePage = location.pathname.startsWith('/panduan-pkl');
+  const isCompactFooter = isMapPage || isTimelinePage || isGuidePage;
 
   // Tutup menu mobile dan atur posisi gulir saat pindah halaman publik
   useEffect(() => {
