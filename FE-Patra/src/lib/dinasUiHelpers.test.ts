@@ -150,15 +150,21 @@ function makeAnalytics(): DinasAnalyticsData {
   };
 }
 
-test('buildAnalyticsCsv meng-escape koma/kutip dan menetralkan formula injection', () => {
-  const csv = buildAnalyticsCsv(makeAnalytics(), 'Sudin PPKUKM Jakarta Pusat');
+test('buildAnalyticsCsv rapi: pemisah ;, meng-escape kutip/titik koma, menetralkan formula injection', () => {
+  const csv = buildAnalyticsCsv(makeAnalytics(), 'Sudin PPKUKM Jakarta Pusat', {
+    city: 'Kota Jakarta Pusat',
+    printedAt: new Date('2026-12-06T05:58:00Z'),
+  });
   const lines = csv.split('\r\n');
-  assert.equal(lines[0], 'Ringkasan Dasbor Analitik,Sudin PPKUKM Jakarta Pusat');
-  assert.ok(lines.includes('Total Laporan Masuk,12'));
-  assert.ok(lines.includes('2026-11-06,2'));
-  assert.ok(lines.includes('"Tim ""Bravo"", Menteng",1,1,0,0,0,,0'));
-  assert.ok(lines.includes(`"'=HYPERLINK(""x"")",3,1`));
+  assert.equal(lines[0], 'sep=;');
+  assert.equal(lines[1], 'LAPORAN DASBOR ANALITIK');
+  assert.ok(lines.includes('Instansi;Sudin PPKUKM Jakarta Pusat'));
+  assert.ok(lines.includes('Dicetak;6 Desember 2026, 12:58 WIB'));
+  assert.ok(lines.includes('Total Laporan Masuk;12;laporan'));
+  assert.ok(lines.includes('6 Nov 2026;2'));
+  assert.ok(lines.includes('1;"Tim ""Bravo"", Menteng";1;1;0;0;0;-;0'));
+  assert.ok(lines.includes(`1;"'=HYPERLINK(""x"")";3;1`));
   // SLA null tidak boleh menjadi teks "null"
   const emptySla = { ...makeAnalytics(), kpi: { ...makeAnalytics().kpi, avgResponseSlaMinutes: null } };
-  assert.ok(buildAnalyticsCsv(emptySla, 'X').split('\r\n').includes('Rata-rata SLA Respons (menit),'));
+  assert.ok(buildAnalyticsCsv(emptySla, 'X').split('\r\n').includes('Rata-rata SLA Respons;-;menit'));
 });

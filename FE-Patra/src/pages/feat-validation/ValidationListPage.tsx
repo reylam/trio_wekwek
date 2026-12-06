@@ -10,8 +10,8 @@ import {
   FileText,
   Loader2,
   Search,
+  Timer,
   X,
-  Zap,
 } from 'lucide-react';
 import { DinasTopHeader } from '@/components/layout/DinasLayout';
 import { useAuth } from '@/context/AuthContext';
@@ -375,7 +375,7 @@ export default function ValidationListPage() {
                                   )}
                                 >
                                   {speed === 'fast' ? (
-                                    <Zap className="h-2.5 w-2.5 fill-current" />
+                                    <Timer className="h-2.5 w-2.5" />
                                   ) : (
                                     <Clock className="h-2.5 w-2.5" />
                                   )}
@@ -495,7 +495,7 @@ export default function ValidationListPage() {
                               )}
                             >
                               {speed === 'fast' ? (
-                                <Zap className="h-2.5 w-2.5 fill-current" />
+                                <Timer className="h-2.5 w-2.5" />
                               ) : (
                                 <Clock className="h-2.5 w-2.5" />
                               )}

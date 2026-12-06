@@ -161,6 +161,14 @@ html {
   from { opacity: 0; transform: translateY(-6px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes streetBadgeIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes peakBadgeIn {
+  from { opacity: 0; transform: translate(-50%, 4px) scale(0.85); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
 @keyframes patraToastIn {
   from { opacity: 0; transform: translateX(24px) scale(0.97); }
   to { opacity: 1; transform: translateX(0) scale(1); }

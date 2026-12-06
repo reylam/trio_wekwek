@@ -96,11 +96,40 @@ def _archive_destination(archive_dir: Path, src_name: str, new_stem: str) -> Pat
     return archive_dir / f"{new_stem}_{src_path.stem}{src_path.suffix}"
 
 
+def read_sidecar_label(img_path: Path) -> tuple[str, str | None]:
+    """Label opsional `<nama>.txt` di samping screenshot (frame yang JUGA berisi PKL asli).
+
+    Kembalikan (isi_label_ternormalisasi, alasan_tolak). Tanpa file -> ("", None) = GT kosong.
+    Box FP (separator, becak, dll.) cukup TIDAK dilabeli; hanya PKL asli yang ditulis.
+    """
+    lbl = img_path.with_suffix(".txt")
+    if not lbl.is_file():
+        return "", None
+    lines: list[str] = []
+    for i, raw in enumerate(lbl.read_text(encoding="utf-8").splitlines(), 1):
+        parts = raw.split()
+        if not parts:
+            continue
+        if len(parts) != 5:
+            return "", f"{lbl.name} baris {i}: harus 5 angka 'cls cx cy w h'"
+        try:
+            cls = int(float(parts[0]))
+            cx, cy, w, h = (float(v) for v in parts[1:])
+        except ValueError:
+            return "", f"{lbl.name} baris {i}: bukan angka"
+        if cls != 0:
+            return "", f"{lbl.name} baris {i}: kelas harus 0 (PKL)"
+        if not all(0.0 <= v <= 1.0 for v in (cx, cy, w, h)) or w <= 0 or h <= 0:
+            return "", f"{lbl.name} baris {i}: koordinat harus ternormalisasi 0..1"
+        lines.append(f"0 {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
+    return ("\n".join(lines) + "\n") if lines else "", None
+
+
 def _append_csv_rows(log_path: Path, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    fieldnames = ["timestamp", "city", "camera", "original_file", "new_stem", "width", "height"]
+    fieldnames = ["timestamp", "city", "camera", "original_file", "new_stem", "width", "height", "pkl_boxes"]
     needs_header = not log_path.exists() or log_path.stat().st_size == 0
     with log_path.open("a", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -178,10 +207,16 @@ def import_hard_negatives(
             )
             continue
 
+        label_text, label_err = read_sidecar_label(img_path)
+        if label_err:
+            rejected_items.append({"file": img_path.name, "reason": label_err})
+            continue
+
         new_stem, cur_ts = _next_unique_stem(camera_group, cur_ts, existing_stems)
         valid_items.append(
             {
                 "src_path": img_path,
+                "label_text": label_text,
                 "frame": frame,
                 "new_stem": new_stem,
                 "width": int(width),
@@ -205,11 +240,14 @@ def import_hard_negatives(
             ok = cv2.imwrite(str(dest_img), item["frame"], [cv2.IMWRITE_JPEG_QUALITY, 95])
             if not ok:
                 raise RuntimeError(f"Gagal menulis gambar JPEG ke {dest_img}")
-            dest_lbl.write_text("", encoding="utf-8")
+            dest_lbl.write_text(item["label_text"], encoding="utf-8")
 
             src_path: Path = item["src_path"]
             arch_dest = _archive_destination(archive_dir, src_path.name, new_stem)
             shutil.move(str(src_path), str(arch_dest))
+            side_lbl = src_path.with_suffix(".txt")
+            if side_lbl.is_file():
+                shutil.move(str(side_lbl), str(arch_dest.with_suffix(".txt")))
 
             row = {
                 "timestamp": run_iso,
@@ -219,6 +257,7 @@ def import_hard_negatives(
                 "new_stem": new_stem,
                 "width": item["width"],
                 "height": item["height"],
+                "pkl_boxes": item["label_text"].count("\n"),
             }
             csv_rows.append(row)
             imported_records.append(row)
@@ -236,7 +275,8 @@ def import_hard_negatives(
         "rejected": len(rejected_items),
         "imported": len(imported_records),
         "imported_files": imported_records if apply else [
-            {"original_file": it["src_path"].name, "new_stem": it["new_stem"], "width": it["width"], "height": it["height"]}
+            {"original_file": it["src_path"].name, "new_stem": it["new_stem"], "width": it["width"], "height": it["height"],
+             "pkl_boxes": it["label_text"].count("\n")}
             for it in valid_items
         ],
         "rejected_files": rejected_items,
@@ -287,7 +327,8 @@ def main() -> int:
     print(f"Ditemukan   : {res['found']} file | Valid: {res['valid']} | Ditolak: {res['rejected']}")
 
     for item in res["imported_files"]:
-        print(f"  + {item['original_file']} -> {item['new_stem']}.jpg ({item['width']}x{item['height']}, GT=0)")
+        print(f"  + {item['original_file']} -> {item['new_stem']}.jpg ({item['width']}x{item['height']}, "
+              f"{'GT=0' if not item.get('pkl_boxes') else str(item['pkl_boxes']) + ' PKL asli'})")
     for rej in res["rejected_files"]:
         print(f"  - [SKIP] {rej['file']}: {rej['reason']}")
 

@@ -19,6 +19,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Clock,
   Download,
   FileText,
@@ -43,11 +44,14 @@ import {
 import { CAPACITY_STATUS_META } from '@/lib/formatters';
 import { dinasAnalyticsApi } from '@/services/dinasApi';
 import { cn } from '@/lib/utils';
+import { downloadAnalyticsPdf } from '@/lib/dinasAnalyticsPdf';
+import Reveal from '@/components/ui/Reveal';
 import rekapPindahMandiriUrl from '@/assets/images/Rekap Pindah Mandiri.webp';
 import rekapDirelokasikanUrl from '@/assets/images/Rekap Direlokasikan.webp';
 import rekapPenindakanUrl from '@/assets/images/Rekap Penindakan.webp';
 
 const STREET_COLORS = ['#0B3A93', '#F07C12', '#D9B80B', '#1E9E3A', '#4F46B5'];
+const STREET_PIE_PADDING = 3;
 const STREET_BADGE_GRADIENTS = [
   'from-[#0B3A93] to-[#1D5BD8]',
   'from-[#C2410C] to-[#F59E0B]',
@@ -107,18 +111,6 @@ function TrendTooltip({ active, payload }: Partial<TooltipContentProps<number, s
   );
 }
 
-function downloadTextFile(content: string, filename: string, mime: string) {
-  const blob = new Blob([`\uFEFF${content}`], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export default function DinasDashboardPage() {
   const { user } = useAuth();
   const [showHotspots, setShowHotspots] = useState(true);
@@ -126,6 +118,9 @@ export default function DinasDashboardPage() {
   const [isMapExpanded, setIsMapExpanded] = useState(false);
   const [peakFocus, setPeakFocus] = useState<number | null>(null);
   const [activeStreet, setActiveStreet] = useState(0);
+  const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement | null>(null);
+  const [peakHover, setPeakHover] = useState<number | null>(null);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -154,10 +149,57 @@ export default function DinasDashboardPage() {
     () => getCenteredWindow(peakHours, focusIndex, PEAK_WINDOW_SIZE),
     [peakHours, focusIndex],
   );
-  const focusedHour = peakHours[focusIndex];
+  // Bar aktif = yang sedang di-hover, kalau tidak ada pakai yang difokuskan (diklik).
+  // Hover tidak menggeser jendela jam (biar bar tidak "lari" dari kursor);
+  // klik baru memfokuskan & memusatkan jendela.
+  const peakHoverInWindow =
+    peakHover !== null &&
+    peakHover >= peakWindow.start &&
+    peakHover < peakWindow.start + peakWindow.items.length
+      ? peakHover
+      : null;
+  const peakActiveIndex = peakHoverInWindow ?? focusIndex;
+  const peakActiveHour = peakHours[peakActiveIndex];
+  const peakActivePos = useMemo(() => {
+    const n = peakWindow.items.length;
+    const i = peakActiveIndex - peakWindow.start;
+    const point = peakWindow.items[i];
+    if (!point || n === 0) return null;
+    const gap = 6; // px, sama dengan gap-1.5
+    const heightPct = Math.max(4, Math.round((point.count / peakMax) * 100));
+    return {
+      left: `calc((100% - ${(n - 1) * gap}px) * ${(i + 0.5) / n} + ${i * gap}px)`,
+      // 2rem = pt-8 (ruang untuk badge di atas bar tertinggi)
+      bottom: `calc((100% - 2rem) * ${heightPct / 100} + 6px)`,
+    };
+  }, [peakWindow, peakActiveIndex, peakMax]);
 
   const streets = useMemo(() => data?.topHotspotStreets ?? [], [data?.topHotspotStreets]);
-  const activeStreetData = streets[Math.min(activeStreet, Math.max(0, streets.length - 1))];
+  const activeStreetIndex = Math.min(activeStreet, Math.max(0, streets.length - 1));
+  const activeStreetData = streets[activeStreetIndex];
+  // Sudut tengah tiap slice (meniru perhitungan Recharts: mulai 0° di arah jam 3,
+  // berlawanan jarum jam, dengan paddingAngle di antara slice) supaya badge
+  // "N Laporan" bisa ditempatkan tepat di slice yang sedang aktif.
+  const streetMidAngles = useMemo(() => {
+    const total = streets.reduce((sum, s) => sum + (s.count || 0), 0);
+    const nonZero = streets.filter((s) => (s.count || 0) > 0).length;
+    if (total <= 0) return streets.map(() => 0);
+    const padding = nonZero > 1 ? STREET_PIE_PADDING : 0;
+    const usable = 360 - padding * nonZero;
+    let cursor = 0;
+    return streets.map((s, i) => {
+      const angle = ((s.count || 0) / total) * usable;
+      const start = i === 0 ? cursor : cursor + (angle > 0 ? padding : 0);
+      cursor = start + angle;
+      return start + angle / 2;
+    });
+  }, [streets]);
+  const activeStreetBadgePos = useMemo(() => {
+    const rad = ((streetMidAngles[activeStreetIndex] ?? 0) * Math.PI) / 180;
+    const r = 42; // % dari lebar box (outerRadius 92% x 50% ≈ 46%)
+    return { left: `${50 + r * Math.cos(rad)}%`, top: `${50 - r * Math.sin(rad)}%` };
+  }, [streetMidAngles, activeStreetIndex]);
+  const activeStreetColor = STREET_COLORS[activeStreetIndex % STREET_COLORS.length];
 
   // Inisialisasi Peta Penataan & Evaluasi (TANPA PIN CCTV)
   useEffect(() => {
@@ -308,16 +350,45 @@ export default function DinasDashboardPage() {
     };
   }, [isMapExpanded]);
 
-  const handleDownload = () => {
+  const handleDownload = (format: 'pdf' | 'csv') => {
+    setIsDownloadMenuOpen(false);
     if (!data) return;
     const stamp = new Date().toISOString().slice(0, 10);
-    const citySlug = (user?.region.city ?? 'wilayah').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    downloadTextFile(
-      buildAnalyticsCsv(data, agencyTitle),
-      `dasbor-analitik-${citySlug}-${stamp}.csv`,
-      'text/csv;charset=utf-8',
-    );
+    const city = user?.region.city ?? 'Wilayah';
+    const citySlug = city.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const baseName = `laporan-dasbor-analitik-${citySlug}-${stamp}`;
+    if (format === 'pdf') {
+      downloadAnalyticsPdf(data, { agencyName: agencyTitle, city, filename: `${baseName}.pdf` });
+      return;
+    }
+    const blob = new Blob([`﻿${buildAnalyticsCsv(data, agencyTitle, { city })}`], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${baseName}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+
+  useEffect(() => {
+    if (!isDownloadMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!downloadMenuRef.current?.contains(e.target as Node)) setIsDownloadMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsDownloadMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isDownloadMenuOpen]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
@@ -350,6 +421,7 @@ export default function DinasDashboardPage() {
       ) : (
         <div className="space-y-6 lg:space-y-8">
           {/* Hero + 4 KPI Strategis */}
+          <Reveal>
           <section
             data-tour="dinas-kpi"
             aria-label="Indikator Kinerja Utama"
@@ -364,14 +436,46 @@ export default function DinasDashboardPage() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/40 bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur transition hover:bg-white/25"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Unduh</span>
-                </button>
+                <div ref={downloadMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsDownloadMenuOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={isDownloadMenuOpen}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/40 bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur transition hover:bg-white/25"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Unduh</span>
+                    <ChevronDown
+                      className={cn('h-3.5 w-3.5 transition-transform', isDownloadMenuOpen && 'rotate-180')}
+                    />
+                  </button>
+                  {isDownloadMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-20 mt-2 w-52 origin-top-right animate-[patraPopIn_160ms_ease-out] overflow-hidden rounded-lg border border-slate-200 bg-white p-1 text-slate-700 shadow-lg"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleDownload('pdf')}
+                        className="flex w-full flex-col rounded-md px-3 py-2 text-left transition hover:bg-slate-50"
+                      >
+                        <span className="text-xs font-semibold text-primary">Dokumen PDF</span>
+                        <span className="text-[11px] text-slate-500">Laporan formal siap cetak</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleDownload('csv')}
+                        className="flex w-full flex-col rounded-md px-3 py-2 text-left transition hover:bg-slate-50"
+                      >
+                        <span className="text-xs font-semibold text-primary">Spreadsheet CSV</span>
+                        <span className="text-[11px] text-slate-500">Data tabel untuk Excel</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => void analyticsQuery.refetch()}
@@ -426,8 +530,10 @@ export default function DinasDashboardPage() {
               ))}
             </div>
           </section>
+          </Reveal>
 
           {/* Rekap Hasil Penanganan PKL (Tervalidasi) */}
+          <Reveal>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <h2 className="text-lg font-bold text-primary sm:text-xl">
               Rekap Hasil Penanganan PKL (Laporan Tervalidasi)
@@ -493,8 +599,10 @@ export default function DinasDashboardPage() {
               ))}
             </div>
           </section>
+          </Reveal>
 
           {/* Kapasitas Lokasi Binaan + Peta Penataan */}
+          <Reveal>
           <section
             data-tour="dinas-planning-map"
             className="grid grid-cols-1 gap-6 lg:grid-cols-5"
@@ -692,8 +800,10 @@ export default function DinasDashboardPage() {
               </div>
             </div>
           </section>
+          </Reveal>
 
           {/* Monitoring Kinerja Regu Patroli Satpol PP */}
+          <Reveal>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#062B78] to-[#0A47C2] px-5 py-4 text-white sm:px-6">
               <div>
@@ -766,8 +876,10 @@ export default function DinasDashboardPage() {
               </div>
             )}
           </section>
+          </Reveal>
 
           {/* Tren 30 Hari + Distribusi Jam Rawan */}
+          <Reveal>
           <section
             data-tour="dinas-charts"
             className="grid grid-cols-1 gap-6 lg:grid-cols-[1.45fr_1fr]"
@@ -840,11 +952,11 @@ export default function DinasDashboardPage() {
                 </button>
                 <div className="text-center">
                   <p className="text-2xl font-semibold text-primary">
-                    {focusedHour?.count ?? 0} Kejadian
+                    {peakActiveHour?.count ?? 0} Kejadian
                   </p>
                   <p className="text-[11px] text-primary/70">
-                    {focusedHour ? `Pukul ${focusedHour.label} WIB` : 'Belum ada data'}
-                    {focusIndex === peakIndex && (focusedHour?.count ?? 0) > 0 && ' • Puncak'}
+                    {peakActiveHour ? `Pukul ${peakActiveHour.label} WIB` : 'Belum ada data'}
+                    {peakActiveIndex === peakIndex && (peakActiveHour?.count ?? 0) > 0 && ' • Puncak'}
                   </p>
                 </div>
                 <button
@@ -858,45 +970,76 @@ export default function DinasDashboardPage() {
                 </button>
               </div>
 
-              <div className="mt-4 flex min-h-[170px] flex-1 items-end gap-1.5 sm:gap-2">
-                {peakWindow.items.map((point, i) => {
-                  const idx = peakWindow.start + i;
-                  const isFocus = idx === focusIndex;
-                  const heightPct = Math.max(4, Math.round((point.count / peakMax) * 100));
-                  return (
-                    <button
-                      key={point.hour}
-                      type="button"
-                      onClick={() => setPeakFocus(idx)}
-                      className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-                      aria-label={`Pukul ${point.label} WIB: ${point.count} kejadian`}
-                      aria-pressed={isFocus}
+              <div
+                className="mt-4 flex min-h-[170px] flex-1 flex-col"
+                onMouseLeave={() => setPeakHover(null)}
+              >
+                {/* Baris bar + badge melayang */}
+                <div className="relative flex min-h-[140px] flex-1 items-end gap-1.5 pt-8">
+                  {peakWindow.items.map((point, i) => {
+                    const idx = peakWindow.start + i;
+                    const isActive = idx === peakActiveIndex;
+                    const heightPct = Math.max(4, Math.round((point.count / peakMax) * 100));
+                    return (
+                      <button
+                        key={point.hour}
+                        type="button"
+                        onMouseEnter={() => setPeakHover(idx)}
+                        onFocus={() => setPeakHover(idx)}
+                        onClick={() => setPeakFocus(idx)}
+                        className="flex h-full min-w-0 flex-1 items-end rounded-t-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        aria-label={`Pukul ${point.label} WIB: ${point.count} kejadian`}
+                        aria-pressed={idx === focusIndex}
+                      >
+                        <span
+                          className={cn(
+                            'w-full rounded-t-sm bg-gradient-to-b transition-all duration-300 ease-out',
+                            isActive
+                              ? 'from-[#0B3A93] to-[#9EC1EB]'
+                              : 'from-[#9DB9E6] to-[#EEF3FB] opacity-80',
+                          )}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      </button>
+                    );
+                  })}
+                  {peakActivePos && peakActiveHour && (
+                    <span
+                      className="pointer-events-none absolute z-10 animate-[peakBadgeIn_250ms_ease-out] whitespace-nowrap rounded-full bg-[#0B3A93] px-2.5 py-1 text-[10px] font-semibold text-white shadow-md transition-[left,bottom] duration-300 ease-out"
+                      style={{
+                        left: peakActivePos.left,
+                        bottom: peakActivePos.bottom,
+                        transform: 'translateX(-50%)',
+                      }}
                     >
+                      {peakActiveHour.count} Kejadian
+                    </span>
+                  )}
+                </div>
+                {/* Baris label jam */}
+                <div className="mt-1.5 flex gap-1.5">
+                  {peakWindow.items.map((point, i) => {
+                    const idx = peakWindow.start + i;
+                    return (
                       <span
+                        key={point.hour}
                         className={cn(
-                          'w-full rounded-t-sm bg-gradient-to-b transition-all',
-                          isFocus
-                            ? 'from-[#0B3A93] to-[#9EC1EB]'
-                            : 'from-[#9DB9E6] to-[#EEF3FB] group-hover:from-[#6E95D8]',
-                        )}
-                        style={{ height: `${heightPct}%` }}
-                      />
-                      <span
-                        className={cn(
-                          'text-[9px] sm:text-[10px]',
-                          isFocus ? 'font-semibold text-primary' : 'text-slate-500',
+                          'min-w-0 flex-1 text-center text-[9px] transition-colors sm:text-[10px]',
+                          idx === peakActiveIndex ? 'font-semibold text-primary' : 'text-slate-500',
                         )}
                       >
                         {point.label}
                       </span>
-                    </button>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </section>
+          </Reveal>
 
           {/* 5 Ruas Jalan Paling Rawan */}
+          <Reveal>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-primary sm:text-xl">
@@ -948,7 +1091,7 @@ export default function DinasDashboardPage() {
                   ))}
                 </ol>
 
-                <div className="relative mx-auto h-[220px] w-[220px] sm:h-[240px] sm:w-[240px]">
+                <div className="relative mx-auto h-[220px] w-[220px] sm:h-[240px] sm:w-[240px] [&_*:focus]:outline-none [&_*:focus-visible]:outline-none">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -957,23 +1100,35 @@ export default function DinasDashboardPage() {
                         nameKey="address"
                         innerRadius="58%"
                         outerRadius="92%"
-                        paddingAngle={3}
+                        paddingAngle={STREET_PIE_PADDING}
                         cornerRadius={6}
                         stroke="none"
+                        rootTabIndex={-1}
                         onMouseEnter={(_, index) => setActiveStreet(index)}
+                        onClick={(_, index) => setActiveStreet(index)}
                       >
                         {streets.map((street, index) => (
                           <Cell
                             key={street.address}
                             fill={STREET_COLORS[index % STREET_COLORS.length]}
-                            opacity={activeStreet === index ? 1 : 0.8}
+                            opacity={activeStreetIndex === index ? 1 : 0.55}
+                            style={{ outline: 'none', cursor: 'pointer', transition: 'opacity 250ms ease' }}
                           />
                         ))}
                       </Pie>
                     </PieChart>
                   </ResponsiveContainer>
                   {activeStreetData && (
-                    <span className="pointer-events-none absolute bottom-6 left-0 rounded-full bg-primary px-2.5 py-1 text-[10px] font-semibold text-white shadow">
+                    <span
+                      className="pointer-events-none absolute animate-[streetBadgeIn_250ms_ease-out] whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-md transition-[left,top,background-color,color] duration-300 ease-out"
+                      style={{
+                        left: activeStreetBadgePos.left,
+                        top: activeStreetBadgePos.top,
+                        transform: 'translate(-50%, -50%)',
+                        backgroundColor: activeStreetColor,
+                        color: activeStreetColor === '#D9B80B' ? '#1f2937' : '#ffffff',
+                      }}
+                    >
                       {activeStreetData.count} Laporan
                     </span>
                   )}
@@ -981,6 +1136,7 @@ export default function DinasDashboardPage() {
               </div>
             )}
           </section>
+          </Reveal>
         </div>
       )}
     </div>

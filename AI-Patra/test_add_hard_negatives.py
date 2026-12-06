@@ -192,5 +192,30 @@ class TestAddHardNegatives(unittest.TestCase):
             self.assertEqual(empty_res["found"], 0)
 
 
+    def test_sidecar_label_keeps_real_pkl_and_rejects_bad_label(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ds = _make_dataset_skeleton(root)
+            src = root / "inbox"
+            src.mkdir()
+            _write_dummy_image(src / "mixed.jpg")
+            (src / "mixed.txt").write_text("0 0.5 0.6 0.1 0.2\n", encoding="utf-8")
+            _write_dummy_image(src / "badlbl.jpg")
+            (src / "badlbl.txt").write_text("1 0.5 0.5 0.1 0.1\n", encoding="utf-8")
+            _write_dummy_image(src / "pure_fp.jpg")
+            res = import_hard_negatives(
+                city="semarang", camera="cam_x", src_dir=src, dataset_dir=ds,
+                archive_dir=root / "archive", log_path=root / "log.csv", apply=True,
+                now=datetime(2026, 12, 5, 10, 0, 0),
+            )
+            self.assertEqual(res["imported"], 2)
+            self.assertEqual(res["rejected"], 1)
+            labels = sorted((ds / "train" / "labels").glob("*.txt"))
+            contents = sorted(l.read_text(encoding="utf-8") for l in labels)
+            self.assertEqual(contents, ["", "0 0.500000 0.600000 0.100000 0.200000\n"])
+            self.assertFalse((src / "mixed.txt").exists())
+            self.assertTrue((src / "badlbl.txt").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

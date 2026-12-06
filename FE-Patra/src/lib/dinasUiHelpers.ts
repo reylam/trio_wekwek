@@ -199,57 +199,117 @@ export function getCenteredWindow<T>(
   return { start, items: items.slice(start, start + safeSize) };
 }
 
+const CSV_SEP = ';';
+
 function csvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
   const str = String(value);
   // Netralkan formula injection spreadsheet (=, +, -, @) pada teks bebas.
-  const guarded = /^[=+\-@]/.test(str) && !/^-?\d+(\.\d+)?$/.test(str) ? `'${str}` : str;
-  return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
+  const guarded = str !== '-' && /^[=+\-@]/.test(str) && !/^-?\d+(\.\d+)?$/.test(str) ? `'${str}` : str;
+  return /[";\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
+}
+
+function csvDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map((v) => Number.parseInt(v, 10));
+  if (!y || !m || !d) return iso;
+  return `${d} ${ID_MONTHS[m - 1]?.slice(0, 3) ?? m} ${y}`;
+}
+
+/** Angka desimal gaya Indonesia (koma), mis. 53,8. */
+function csvDecimal(value: number | null | undefined): string {
+  return value === null || value === undefined || !Number.isFinite(value)
+    ? '-'
+    : String(Math.round(value * 10) / 10).replace('.', ',');
+}
+
+function csvMinutes(value: number | null | undefined): string | number {
+  return value === null || value === undefined || !Number.isFinite(value) ? '-' : Math.round(value);
 }
 
 /**
- * Menyusun CSV ringkasan Dasbor Analitik untuk tombol "Unduh" (sepenuhnya dari data kontrak).
+ * Menyusun CSV Dasbor Analitik untuk tombol "Unduh" (sepenuhnya dari data kontrak).
+ * Pemisah titik koma + baris `sep=;` agar langsung rapi dalam kolom di Excel (lokale Indonesia maupun Inggris).
  */
-export function buildAnalyticsCsv(data: DinasAnalyticsData, agencyName: string): string {
+export function buildAnalyticsCsv(
+  data: DinasAnalyticsData,
+  agencyName: string,
+  options: { city?: string; printedAt?: Date } = {},
+): string {
+  const printedAt = options.printedAt ?? new Date();
+  const p = getWibParts(printedAt);
+  const printedLabel = p
+    ? `${p.day} ${ID_MONTHS[p.month - 1]} ${p.year}, ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')} WIB`
+    : printedAt.toISOString();
+
   const rows: Array<Array<string | number | null>> = [];
-  rows.push(['Ringkasan Dasbor Analitik', agencyName]);
-  rows.push([]);
-  rows.push(['Indikator', 'Nilai']);
-  rows.push(['Total Laporan Masuk', data.kpi.totalIncomingReports]);
-  rows.push(['Tingkat Validasi (%)', data.kpi.validatedPercent]);
-  rows.push(['Rata-rata SLA Respons (menit)', data.kpi.avgResponseSlaMinutes]);
-  rows.push(['Arahan Relokasi', data.kpi.totalRelocationDirected]);
-  rows.push(['Pindah Mandiri (PKL)', data.actionSummary.educatedPklTotal]);
-  rows.push(['Direlokasikan (PKL)', data.actionSummary.relocatedPklTotal]);
-  rows.push(['Penindakan Lanjutan (PKL)', data.actionSummary.enforcedPklTotal]);
-  rows.push([]);
-  rows.push(['Tren Harian', 'Jumlah Laporan']);
-  for (const d of data.dailyTrend) rows.push([d.date, d.count]);
-  rows.push([]);
-  rows.push(['Ruas Jalan Paling Rawan', 'Jumlah', 'Tervalidasi']);
-  for (const s of data.topHotspotStreets) rows.push([s.address, s.count, s.validatedCount]);
-  rows.push([]);
-  rows.push([
+  const section = (title: string, header: string[]) => {
+    rows.push([]);
+    rows.push([title]);
+    rows.push(header);
+  };
+
+  rows.push(['LAPORAN DASBOR ANALITIK']);
+  rows.push(['Instansi', agencyName]);
+  if (options.city) rows.push(['Wilayah', options.city]);
+  rows.push(['Periode', '30 hari terakhir']);
+  rows.push(['Dicetak', printedLabel]);
+
+  section('I. INDIKATOR KINERJA UTAMA', ['Indikator', 'Nilai', 'Satuan']);
+  rows.push(['Total Laporan Masuk', data.kpi.totalIncomingReports, 'laporan']);
+  rows.push(['Tingkat Validasi', csvDecimal(data.kpi.validatedPercent), '%']);
+  rows.push(['Rata-rata SLA Respons', csvMinutes(data.kpi.avgResponseSlaMinutes), 'menit']);
+  rows.push(['Arahan Relokasi', data.kpi.totalRelocationDirected, 'penetapan']);
+
+  section('II. REKAP PENANGANAN PKL (LAPORAN TERVALIDASI)', ['Kategori', 'Jumlah', 'Satuan']);
+  rows.push(['Total PKL Aktual', data.actionSummary.totalActualPkl, 'pedagang']);
+  rows.push(['Pindah Mandiri', data.actionSummary.educatedPklTotal, 'pedagang']);
+  rows.push(['Direlokasikan', data.actionSummary.relocatedPklTotal, 'pedagang']);
+  rows.push(['Penindakan Lanjutan', data.actionSummary.enforcedPklTotal, 'pedagang']);
+
+  const cap = data.capacityOverview;
+  section('III. KAPASITAS LOKASI BINAAN', ['Uraian', 'Jumlah', 'Satuan']);
+  rows.push(['Jumlah Lokasi Binaan', cap.totalSites, 'lokasi']);
+  rows.push(['Kapasitas Maksimum', cap.totalMaxCapacity, 'lapak']);
+  rows.push(['Terisi', cap.totalOccupiedCapacity, 'lapak']);
+  rows.push(['Menunggu', cap.totalPendingCapacity, 'lapak']);
+  rows.push(['Tersedia', cap.totalAvailableCapacity, 'lapak']);
+  rows.push(['Lokasi Hampir Penuh', cap.nearFullSitesCount, 'lokasi']);
+  rows.push(['Lokasi Penuh', cap.fullSitesCount, 'lokasi']);
+  rows.push(['PKL Belum Tertampung', cap.unaccommodatedPklTotal, 'pedagang']);
+
+  section('IV. TREN LAPORAN HARIAN', ['Tanggal', 'Jumlah Laporan']);
+  for (const d of data.dailyTrend) rows.push([csvDate(d.date), d.count]);
+
+  section('V. DISTRIBUSI JAM RAWAN (WIB)', ['Pukul', 'Jumlah Kejadian']);
+  for (const h of data.peakHoursWib) rows.push([h.label, h.count]);
+
+  section('VI. RUAS JALAN PALING RAWAN', ['No', 'Ruas Jalan', 'Jumlah Laporan', 'Tervalidasi']);
+  data.topHotspotStreets.forEach((s, i) => rows.push([i + 1, s.address, s.count, s.validatedCount]));
+
+  section('VII. KINERJA REGU LAPANGAN', [
+    'No',
     'Regu',
-    'Total',
+    'Total Laporan',
     'Perlu Tindak',
     'Menunggu Validasi',
-    'Revisi',
+    'Perlu Revisi',
     'Tervalidasi',
     'Rata-rata SLA (menit)',
     'Tingkat Revisi (%)',
   ]);
-  for (const t of data.teamPerformance) {
+  data.teamPerformance.forEach((t, i) =>
     rows.push([
+      i + 1,
       t.teamName,
       t.totalReports,
       t.needActionCount,
       t.pendingValidationCount,
       t.needsRevisionCount,
       t.validatedCount,
-      t.avgResponseSlaMinutes,
-      t.revisionRatePercent,
-    ]);
-  }
-  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+      csvMinutes(t.avgResponseSlaMinutes),
+      csvDecimal(t.revisionRatePercent),
+    ]),
+  );
+
+  return [`sep=${CSV_SEP}`, ...rows.map((r) => r.map(csvCell).join(CSV_SEP))].join('\r\n');
 }
