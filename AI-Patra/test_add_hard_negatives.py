@@ -216,6 +216,131 @@ class TestAddHardNegatives(unittest.TestCase):
             self.assertFalse((src / "mixed.txt").exists())
             self.assertTrue((src / "badlbl.txt").exists())
 
+    def test_auto_drop_and_run_without_city_or_camera(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ds = _make_dataset_skeleton(root)
+            src = root / "inbox"
+            src.mkdir()
+            archive = root / "archive"
+            log_path = root / "curation" / "manual_fp_log.csv"
+
+            _write_dummy_image(src / "Screenshot_1.png", 1280, 720)
+            _write_dummy_image(src / "Screenshot_2.jpg", 960, 540)
+            (src / "Screenshot_2.txt").write_text("0 0.25 0.75 0.1 0.2\n", encoding="utf-8")
+
+            res = import_hard_negatives(
+                src_dir=src,
+                dataset_dir=ds,
+                archive_dir=archive,
+                log_path=log_path,
+                apply=True,
+                now=datetime(2026, 12, 6, 22, 30, 0),
+            )
+            self.assertEqual(res["status"], "applied")
+            self.assertEqual(res["city"], "umum")
+            self.assertEqual(res["camera"], "inbox")
+            self.assertEqual(res["camera_group"], "umum__manual_inbox")
+            self.assertEqual(res["imported"], 2)
+            self.assertEqual(res["rejected"], 0)
+
+            imgs = sorted((ds / "train" / "images").glob("*.jpg"))
+            self.assertEqual(
+                [p.stem for p in imgs],
+                [
+                    "umum__manual_inbox_20261206_223000",
+                    "umum__manual_inbox_20261206_223001",
+                ],
+            )
+            lbl1 = (ds / "train" / "labels" / "umum__manual_inbox_20261206_223000.txt").read_text(encoding="utf-8")
+            lbl2 = (ds / "train" / "labels" / "umum__manual_inbox_20261206_223001.txt").read_text(encoding="utf-8")
+            self.assertEqual(lbl1, "")
+            self.assertEqual(lbl2, "0 0.250000 0.750000 0.100000 0.200000\n")
+            self.assertEqual(list(src.iterdir()), [])
+
+    def test_auto_mixed_subfolders_and_filename_pattern(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ds = _make_dataset_skeleton(root)
+            src = root / "inbox"
+            (src / "semarang" / "gendingan").mkdir(parents=True)
+            (src / "tugu_muda").mkdir(parents=True)
+            archive = root / "archive"
+            log_path = root / "log.csv"
+
+            _write_dummy_image(src / "semarang" / "gendingan" / "malam.jpg")
+            _write_dummy_image(src / "tugu_muda" / "malam.png")
+            _write_dummy_image(src / "bandung__braga_01.jpg")
+
+            res = import_hard_negatives(
+                src_dir=src,
+                dataset_dir=ds,
+                archive_dir=archive,
+                log_path=log_path,
+                apply=True,
+                now=datetime(2026, 12, 6, 22, 35, 0),
+            )
+            self.assertEqual(res["status"], "applied")
+            self.assertEqual(res["camera_group"], "auto")
+            self.assertEqual(res["imported"], 3)
+            self.assertEqual(res["rejected"], 0)
+            self.assertEqual(list(src.iterdir()), [])
+
+            stems = {p.stem.rsplit("_", 2)[0] for p in (ds / "train" / "images").glob("*.jpg")}
+            self.assertEqual(
+                stems,
+                {
+                    "semarang__manual_gendingan",
+                    "umum__manual_tugu_muda",
+                    "bandung__manual_braga",
+                },
+            )
+            with log_path.open("r", encoding="utf-8", newline="") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(
+                {(r["city"], r["camera"]) for r in rows},
+                {("semarang", "gendingan"), ("umum", "tugu_muda"), ("bandung", "braga")},
+            )
+
+    def test_auto_mode_rejects_leaking_corrupt_and_bad_label_without_stopping_valid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ds = _make_dataset_skeleton(root)
+            src = root / "inbox"
+            (src / "semarang" / "bukit_sari").mkdir(parents=True)
+            (src / "semarang" / "gendingan").mkdir(parents=True)
+            archive = root / "archive"
+            log_path = root / "log.csv"
+
+            # Kamera bukit_sari sudah ada di test/ -> harus ditolak sebagai camera leakage
+            _write_dummy_image(ds / "test" / "images" / "semarang__manual_bukit_sari_20261205_110000.jpg")
+            _write_dummy_image(src / "semarang" / "bukit_sari" / "leak.jpg")
+            # File korup & label invalid di gendingan -> ditolak, tapi good.jpg tetap masuk
+            (src / "semarang" / "gendingan" / "corrupt.jpg").write_bytes(b"bad-bytes")
+            _write_dummy_image(src / "semarang" / "gendingan" / "badlbl.jpg")
+            (src / "semarang" / "gendingan" / "badlbl.txt").write_text("bad line\n", encoding="utf-8")
+            _write_dummy_image(src / "semarang" / "gendingan" / "good.jpg")
+
+            res = import_hard_negatives(
+                src_dir=src,
+                dataset_dir=ds,
+                archive_dir=archive,
+                log_path=log_path,
+                apply=True,
+                now=datetime(2026, 12, 6, 22, 40, 0),
+            )
+            self.assertEqual(res["found"], 4)
+            self.assertEqual(res["valid"], 1)
+            self.assertEqual(res["rejected"], 3)
+            self.assertEqual(res["imported"], 1)
+
+            rejected_by_file = {r["file"]: r["reason"] for r in res["rejected_files"]}
+            self.assertIn("camera leakage", rejected_by_file["semarang/bukit_sari/leak.jpg"])
+            self.assertIn("korup", rejected_by_file["semarang/gendingan/corrupt.jpg"])
+            self.assertIn("harus 5 angka", rejected_by_file["semarang/gendingan/badlbl.jpg"])
+            self.assertEqual(len(list((ds / "train" / "images").iterdir())), 1)
+            self.assertTrue((src / "semarang" / "bukit_sari" / "leak.jpg").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

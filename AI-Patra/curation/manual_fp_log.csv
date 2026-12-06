@@ -1,0 +1,3 @@
+timestamp,city,camera,original_file,new_stem,width,height,pkl_boxes
+2026-12-06T22:15:35,semarang,bukit_sari,bukit_sari_night.jpg,semarang__manual_bukit_sari_20261206_221535,640,480,0
+2026-12-06T22:15:49,semarang,pahlawan_180,pahlawan_180_night.jpg,semarang__manual_pahlawan_180_20261206_221549,1024,460,3

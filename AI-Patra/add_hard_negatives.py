@@ -7,8 +7,9 @@ lengkap dengan pengecekan gambar korup/resolusi minimum, anti camera-leakage vs 
 pengarsipan file asal, dan pencatatan audit CSV.
 
 Penggunaan:
-  python AI-Patra/add_hard_negatives.py --city semarang --camera bukit_sari          # dry-run
-  python AI-Patra/add_hard_negatives.py --city semarang --camera bukit_sari --apply  # terapkan
+  python AI-Patra/add_hard_negatives.py                                          # dry-run semua isi inbox
+  python AI-Patra/add_hard_negatives.py --apply                                  # impor semua sekaligus (tanpa perlu city/camera)
+  python AI-Patra/add_hard_negatives.py --city semarang --camera bukit_sari --apply  # mode spesifik 1 kamera
 """
 
 from __future__ import annotations
@@ -73,6 +74,35 @@ def collect_protected_camera_groups(dataset_dir: Path) -> set[str]:
     return protected
 
 
+def resolve_file_city_camera(
+    img_path: Path,
+    src_dir: Path,
+    default_city: str | None,
+    default_camera: str | None,
+) -> tuple[str, str]:
+    """Tentukan pasangan slug (city, camera) dari folder relatif, pola nama file, atau fallback aman."""
+    rel = img_path.relative_to(src_dir)
+    if len(rel.parts) >= 3:
+        raw_city = default_city if default_city is not None else rel.parts[0]
+        raw_camera = default_camera if default_camera is not None else rel.parts[1]
+        return slugify_city(raw_city), slugify_camera(raw_camera)
+
+    if len(rel.parts) == 2:
+        raw_city = default_city if default_city is not None else "umum"
+        raw_camera = default_camera if default_camera is not None else rel.parts[0]
+        return slugify_city(raw_city), slugify_camera(raw_camera)
+
+    if default_city is None and default_camera is None and "__" in img_path.stem:
+        city_part, rest = img_path.stem.split("__", 1)
+        cam_part = rest.split("_", 1)[0] if "_" in rest else rest
+        try:
+            return slugify_city(city_part), slugify_camera(cam_part)
+        except ValueError:
+            pass
+
+    return slugify_city(default_city or "umum"), slugify_camera(default_camera or "inbox")
+
+
 def _next_unique_stem(
     camera_group: str,
     ts: datetime,
@@ -94,6 +124,20 @@ def _archive_destination(archive_dir: Path, src_name: str, new_stem: str) -> Pat
         return dest
     src_path = Path(src_name)
     return archive_dir / f"{new_stem}_{src_path.stem}{src_path.suffix}"
+
+
+def _prune_empty_subdirs(src_dir: Path) -> None:
+    """Hapus subfolder kosong yang tersisa di dalam src_dir setelah impor (src_dir tetap utuh)."""
+    if not src_dir.is_dir():
+        return
+    subdirs = sorted(
+        (d for d in src_dir.rglob("*") if d.is_dir()),
+        key=lambda p: len(p.parts),
+        reverse=True,
+    )
+    for d in subdirs:
+        if not any(d.iterdir()):
+            d.rmdir()
 
 
 def read_sidecar_label(img_path: Path) -> tuple[str, str | None]:
@@ -139,8 +183,8 @@ def _append_csv_rows(log_path: Path, rows: list[dict[str, Any]]) -> None:
 
 
 def import_hard_negatives(
-    city: str,
-    camera: str,
+    city: str | None = None,
+    camera: str | None = None,
     src_dir: Path = DEFAULT_SRC_DIR,
     dataset_dir: Path = DEFAULT_DATASET_DIR,
     archive_dir: Path = DEFAULT_ARCHIVE_DIR,
@@ -150,29 +194,43 @@ def import_hard_negatives(
     min_height: int = 180,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Validasi dan impor screenshot FP bersih dari src_dir menjadi Hard Negative (GT=0) di train/."""
-    city_slug = slugify_city(city)
-    camera_slug = slugify_camera(camera)
-    camera_group = f"{city_slug}__manual_{camera_slug}"
-
+    """Validasi dan impor screenshot FP bersih dari src_dir menjadi sampel train/."""
+    explicit_mode = city is not None and camera is not None
+    default_city = slugify_city(city) if city is not None else None
+    default_camera = slugify_camera(camera) if camera is not None else None
     protected_groups = collect_protected_camera_groups(dataset_dir)
-    if camera_group in protected_groups:
-        raise ValueError(
-            f"Camera leakage terdeteksi: grup '{camera_group}' sudah ada di valid/ atau test/. "
-            "Gunakan nama kamera lain atau pisahkan split dengan benar."
+
+    if explicit_mode:
+        assert default_city is not None and default_camera is not None
+        explicit_group = f"{default_city}__manual_{default_camera}"
+        if explicit_group in protected_groups:
+            raise ValueError(
+                f"Camera leakage terdeteksi: grup '{explicit_group}' sudah ada di valid/ atau test/. "
+                "Gunakan nama kamera lain atau pisahkan split dengan benar."
+            )
+        src_files = (
+            sorted(p for p in src_dir.iterdir() if p.is_file() and p.suffix.lower() in IMG_EXTS)
+            if src_dir.is_dir()
+            else []
+        )
+    else:
+        explicit_group = (
+            f"{default_city}__manual_{default_camera}"
+            if (default_city and default_camera)
+            else "auto"
+        )
+        src_files = (
+            sorted(p for p in src_dir.rglob("*") if p.is_file() and p.suffix.lower() in IMG_EXTS)
+            if src_dir.is_dir()
+            else []
         )
 
-    src_files = (
-        sorted(p for p in src_dir.iterdir() if p.is_file() and p.suffix.lower() in IMG_EXTS)
-        if src_dir.is_dir()
-        else []
-    )
     if not src_files:
         return {
             "status": "empty",
-            "city": city_slug,
-            "camera": camera_slug,
-            "camera_group": camera_group,
+            "city": default_city or "auto",
+            "camera": default_camera or "auto",
+            "camera_group": explicit_group,
             "apply": apply,
             "found": 0,
             "valid": 0,
@@ -191,17 +249,41 @@ def import_hard_negatives(
     cur_ts = now or datetime.now()
     valid_items: list[dict[str, Any]] = []
     rejected_items: list[dict[str, str]] = []
+    seen_groups: set[tuple[str, str, str]] = set()
 
     for img_path in src_files:
+        rel_name = img_path.relative_to(src_dir).as_posix() if not explicit_mode else img_path.name
+        if explicit_mode:
+            assert default_city is not None and default_camera is not None
+            file_city, file_camera = default_city, default_camera
+            camera_group = explicit_group
+        else:
+            try:
+                file_city, file_camera = resolve_file_city_camera(
+                    img_path, src_dir, default_city, default_camera
+                )
+            except ValueError as exc:
+                rejected_items.append({"file": rel_name, "reason": str(exc)})
+                continue
+            camera_group = f"{file_city}__manual_{file_camera}"
+            if camera_group in protected_groups:
+                rejected_items.append(
+                    {
+                        "file": rel_name,
+                        "reason": f"camera leakage: grup '{camera_group}' sudah ada di valid/ atau test/",
+                    }
+                )
+                continue
+
         frame = cv2.imread(str(img_path))
         if frame is None:
-            rejected_items.append({"file": img_path.name, "reason": "file korup / tidak terbaca OpenCV"})
+            rejected_items.append({"file": rel_name, "reason": "file korup / tidak terbaca OpenCV"})
             continue
         height, width = frame.shape[:2]
         if width < min_width or height < min_height:
             rejected_items.append(
                 {
-                    "file": img_path.name,
+                    "file": rel_name,
                     "reason": f"resolusi terlalu kecil ({width}x{height} < {min_width}x{min_height})",
                 }
             )
@@ -209,13 +291,18 @@ def import_hard_negatives(
 
         label_text, label_err = read_sidecar_label(img_path)
         if label_err:
-            rejected_items.append({"file": img_path.name, "reason": label_err})
+            rejected_items.append({"file": rel_name, "reason": label_err})
             continue
 
         new_stem, cur_ts = _next_unique_stem(camera_group, cur_ts, existing_stems)
+        seen_groups.add((file_city, file_camera, camera_group))
         valid_items.append(
             {
                 "src_path": img_path,
+                "rel_name": rel_name,
+                "city": file_city,
+                "camera": file_camera,
+                "camera_group": camera_group,
                 "label_text": label_text,
                 "frame": frame,
                 "new_stem": new_stem,
@@ -251,9 +338,9 @@ def import_hard_negatives(
 
             row = {
                 "timestamp": run_iso,
-                "city": city_slug,
-                "camera": camera_slug,
-                "original_file": src_path.name,
+                "city": item["city"],
+                "camera": item["camera"],
+                "original_file": item["rel_name"],
                 "new_stem": new_stem,
                 "width": item["width"],
                 "height": item["height"],
@@ -263,20 +350,39 @@ def import_hard_negatives(
             imported_records.append(row)
 
         _append_csv_rows(log_path, csv_rows)
+        if not explicit_mode:
+            _prune_empty_subdirs(src_dir)
+
+    if explicit_mode:
+        assert default_city is not None and default_camera is not None
+        out_city, out_camera, out_group = default_city, default_camera, explicit_group
+    elif len(seen_groups) == 1:
+        out_city, out_camera, out_group = next(iter(seen_groups))
+    else:
+        out_city = default_city or "auto"
+        out_camera = default_camera or "auto"
+        out_group = "auto"
 
     return {
         "status": "applied" if apply else "dry_run",
-        "city": city_slug,
-        "camera": camera_slug,
-        "camera_group": camera_group,
+        "city": out_city,
+        "camera": out_camera,
+        "camera_group": out_group,
         "apply": apply,
         "found": len(src_files),
         "valid": len(valid_items),
         "rejected": len(rejected_items),
         "imported": len(imported_records),
         "imported_files": imported_records if apply else [
-            {"original_file": it["src_path"].name, "new_stem": it["new_stem"], "width": it["width"], "height": it["height"],
-             "pkl_boxes": it["label_text"].count("\n")}
+            {
+                "city": it["city"],
+                "camera": it["camera"],
+                "original_file": it["rel_name"],
+                "new_stem": it["new_stem"],
+                "width": it["width"],
+                "height": it["height"],
+                "pkl_boxes": it["label_text"].count("\n"),
+            }
             for it in valid_items
         ],
         "rejected_files": rejected_items,
@@ -285,10 +391,13 @@ def import_hard_negatives(
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Impor screenshot FP bersih dari manual_fp_inbox menjadi Hard Negative (GT=0) di train/"
+        description=(
+            "Impor screenshot bersih dari manual_fp_inbox ke dataset/train/ "
+            "(tanpa wajib --city/--camera, mendukung batch subfolder maupun file langsung)."
+        )
     )
-    p.add_argument("--city", required=True, help="Nama kota (mis. semarang, jakarta)")
-    p.add_argument("--camera", required=True, help="Nama/ID kamera (mis. bukit_sari)")
+    p.add_argument("--city", default=None, help="Opsional: nama kota default (mis. semarang)")
+    p.add_argument("--camera", default=None, help="Opsional: nama/ID kamera default (mis. bukit_sari)")
     p.add_argument("--src", type=Path, default=DEFAULT_SRC_DIR, help="Folder sumber screenshot bersih")
     p.add_argument("--dataset", type=Path, default=DEFAULT_DATASET_DIR, help="Root dataset YOLO")
     p.add_argument("--archive", type=Path, default=DEFAULT_ARCHIVE_DIR, help="Folder arsip file sumber")
@@ -322,20 +431,23 @@ def main() -> int:
         return 0
 
     mode = "APPLY" if args.apply else "DRY-RUN"
+    group_label = "multi-grup (otomatis)" if res["camera_group"] == "auto" else res["camera_group"]
     print(f"=== MANUAL HARD-NEGATIVE IMPORTER ({mode}) ===")
-    print(f"Grup kamera : {res['camera_group']}")
+    print(f"Grup kamera : {group_label}")
     print(f"Ditemukan   : {res['found']} file | Valid: {res['valid']} | Ditolak: {res['rejected']}")
 
     for item in res["imported_files"]:
-        print(f"  + {item['original_file']} -> {item['new_stem']}.jpg ({item['width']}x{item['height']}, "
-              f"{'GT=0' if not item.get('pkl_boxes') else str(item['pkl_boxes']) + ' PKL asli'})")
+        print(
+            f"  + {item['original_file']} -> {item['new_stem']}.jpg ({item['width']}x{item['height']}, "
+            f"{'GT=0' if not item.get('pkl_boxes') else str(item['pkl_boxes']) + ' PKL asli'})"
+        )
     for rej in res["rejected_files"]:
         print(f"  - [SKIP] {rej['file']}: {rej['reason']}")
 
     if not args.apply:
         print("\nMode dry-run: belum ada file yang dipindahkan/ditulis. Tambahkan --apply untuk menerapkan.")
     else:
-        print(f"\nSelesai! {res['imported']} Hard Negative ditambahkan ke {args.dataset / 'train'}.")
+        print(f"\nSelesai! {res['imported']} sampel ditambahkan ke {args.dataset / 'train'}.")
         print("Langkah berikutnya:")
         print("  1. python AI-Patra/prepare_dataset.py --verify")
         print("  2. python AI-Patra/kfold_camera.py full")

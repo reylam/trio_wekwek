@@ -1,2 +1,3 @@
 # Taruh screenshot frame CCTV bersih (tanpa overlay AI/ROI) di folder ini,
-# lalu jalankan: python AI-Patra/add_hard_negatives.py --city <kota> --camera <kamera> --apply
+# lalu jalankan sekaligus: .\AI-Patra\.venv\Scripts\python.exe AI-Patra/add_hard_negatives.py --apply
+# Opsional: taruh di subfolder <kota>/<kamera>/ jika ingin dipisah per kamera, atau sertakan <nama>.txt jika ada PKL.
