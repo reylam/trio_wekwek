@@ -32,6 +32,7 @@ import {
 import { cctvApi } from '@/services/api';
 import {
   getCameraTracker,
+  toRoiPolygons,
   type RawDetection,
 } from '@/services/yolo/roiAndTracker';
 import {
@@ -44,6 +45,7 @@ import type {
   CctvPlayerWithAIProps,
   CctvStreamStatus,
   NormalizedPolygon,
+  NormalizedSinglePolygon,
   TrackedObjectOverlay,
 } from '@/types';
 import { cn } from '@/lib/utils';
@@ -61,6 +63,77 @@ const INFERENCE_CONF_THRESH = 0.2;
 const TRACKER_BIRTH_CONF = 0.35;
 /** Inferensi hanya pada area ROI trotoar (+margin) agar PKL kecil tampil lebih besar */
 const ROI_CROP_INFERENCE = true;
+
+/** Preset cepat poligon ROI trotoar/bahu jalan (1-klik di Mode Edit ROI, mendukung 1 & 2 zona) */
+const ROI_TROTOAR_PRESETS: Array<{ label: string; polygons: NormalizedSinglePolygon[] }> = [
+  {
+    label: 'Bahu Kiri',
+    polygons: [
+      [
+        [0.0, 0.42],
+        [0.38, 0.42],
+        [0.28, 1.0],
+        [0.0, 1.0],
+      ],
+    ],
+  },
+  {
+    label: 'Bahu Kanan',
+    polygons: [
+      [
+        [0.62, 0.42],
+        [1.0, 0.42],
+        [1.0, 1.0],
+        [0.72, 1.0],
+      ],
+    ],
+  },
+  {
+    label: 'Trotoar Bawah',
+    polygons: [
+      [
+        [0.02, 0.52],
+        [0.98, 0.52],
+        [1.0, 1.0],
+        [0.0, 1.0],
+      ],
+    ],
+  },
+  {
+    label: '2 Sisi (Kiri+Kanan)',
+    polygons: [
+      [
+        [0.0, 0.42],
+        [0.34, 0.42],
+        [0.26, 1.0],
+        [0.0, 1.0],
+      ],
+      [
+        [0.66, 0.42],
+        [1.0, 0.42],
+        [1.0, 1.0],
+        [0.74, 1.0],
+      ],
+    ],
+  },
+  {
+    label: 'Bawah+Seberang',
+    polygons: [
+      [
+        [0.0, 0.72],
+        [1.0, 0.72],
+        [1.0, 1.0],
+        [0.0, 1.0],
+      ],
+      [
+        [0.08, 0.38],
+        [0.92, 0.38],
+        [0.92, 0.52],
+        [0.08, 0.52],
+      ],
+    ],
+  },
+];
 
 export interface ExtendedCctvPlayerProps extends CctvPlayerWithAIProps {
   onViewOnMap?: () => void;
@@ -96,7 +169,8 @@ export default function CctvPlayerWithAI({
     camera.roiPolygon ?? null,
   );
   const [isEditingRoi, setIsEditingRoi] = useState(false);
-  const [draftRoi, setDraftRoi] = useState<NormalizedPolygon>([]);
+  const [draftPolygons, setDraftPolygons] = useState<NormalizedSinglePolygon[]>([]);
+  const [draftRoi, setDraftRoi] = useState<NormalizedSinglePolygon>([]);
   const [isSavingRoi, setIsSavingRoi] = useState(false);
 
   const [telemetry, setTelemetry] = useState<CctvLiveTelemetry>({
@@ -113,7 +187,8 @@ export default function CctvPlayerWithAI({
   const showRoiRef = useRef(showRoi);
   const activeRoiRef = useRef<NormalizedPolygon | null>(activeRoi);
   const isEditingRoiRef = useRef(isEditingRoi);
-  const draftRoiRef = useRef<NormalizedPolygon>(draftRoi);
+  const draftPolygonsRef = useRef<NormalizedSinglePolygon[]>(draftPolygons);
+  const draftRoiRef = useRef<NormalizedSinglePolygon>(draftRoi);
   const tracksRef = useRef<TrackedObjectOverlay[]>([]);
   const streamStatusRef = useRef<CctvStreamStatus>(streamStatus);
   const corsRestrictedRef = useRef(corsRestricted);
@@ -126,6 +201,7 @@ export default function CctvPlayerWithAI({
   useEffect(() => {
     setActiveRoi(camera.roiPolygon ?? null);
     setIsEditingRoi(false);
+    setDraftPolygons([]);
     setDraftRoi([]);
     tracksRef.current = [];
   }, [camera.id, camera.roiPolygon]);
@@ -144,8 +220,9 @@ export default function CctvPlayerWithAI({
 
   useEffect(() => {
     isEditingRoiRef.current = isEditingRoi;
+    draftPolygonsRef.current = draftPolygons;
     draftRoiRef.current = draftRoi;
-  }, [isEditingRoi, draftRoi]);
+  }, [isEditingRoi, draftPolygons, draftRoi]);
 
   useEffect(() => {
     streamStatusRef.current = streamStatus;
@@ -427,9 +504,32 @@ export default function CctvPlayerWithAI({
       ctx.restore();
     };
 
-    // A. Mode Edit ROI interaktif
+    // A. Mode Edit ROI interaktif (mendukung multi-zona: draftPolygons + zona aktif draftRoi)
     if (isEditingRoiRef.current) {
+      const donePolys = draftPolygonsRef.current;
       const pts = draftRoiRef.current;
+
+      donePolys.forEach((poly, zIdx) => {
+        if (poly.length < 3) return;
+        ctx.save();
+        ctx.beginPath();
+        poly.forEach(([nx, ny], idx) => {
+          const px = nx * w;
+          const py = ny * h;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.20)';
+        ctx.fill();
+        ctx.strokeStyle = '#FB923C';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+        const topPt = poly.reduce((acc, p) => (p[1] < acc[1] ? p : acc), poly[0]!);
+        drawRoiLabel(topPt[0] * w, topPt[1] * h - 6, `ZONA ${zIdx + 1} (SIAP)`, 'rgba(234, 88, 12, 0.92)');
+      });
+
       if (pts.length > 0) {
         ctx.save();
         ctx.beginPath();
@@ -467,48 +567,58 @@ export default function CctvPlayerWithAI({
         });
         ctx.restore();
       }
+      const readyCount = donePolys.length + (pts.length >= 3 ? 1 : 0);
       drawRoiLabel(
         18,
         h - 24,
-        pts.length < 3
-          ? `MODE EDIT ROI: Klik minimal 3 titik area trotoar (${pts.length}/3)`
-          : `MODE EDIT ROI: ${pts.length} titik, klik "Simpan ROI" untuk menerapkan`,
+        readyCount === 0
+          ? `MODE EDIT ROI: Klik min. 3 titik atau pilih preset (${pts.length}/3)`
+          : `MODE EDIT ROI: ${readyCount} zona siap (${pts.length} titik aktif) • klik "+ Zona" untuk trotoar ke-2 atau "Simpan ROI"`,
         'rgba(185, 28, 28, 0.92)',
       );
     } else if (showRoiRef.current) {
-      // B. Visual ROI Trotoar (poligon kustom / full-frame)
-      const poly = activeRoiRef.current;
-      if (poly && poly.length >= 3) {
-        ctx.save();
-        ctx.beginPath();
-        poly.forEach(([nx, ny], idx) => {
-          const x = nx * w;
-          const y = ny * h;
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
-        ctx.fill();
-        ctx.strokeStyle = '#EF4444';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([10, 7]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        for (const [nx, ny] of poly) {
+      // B. Visual ROI Trotoar (1 atau multi poligon / full-frame)
+      const polys = toRoiPolygons(activeRoiRef.current);
+      if (polys.length > 0) {
+        polys.forEach((poly, zIdx) => {
+          const isSecond = zIdx % 2 === 1;
+          ctx.save();
           ctx.beginPath();
-          ctx.arc(nx * w, ny * h, 4.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#EF4444';
+          poly.forEach(([nx, ny], idx) => {
+            const x = nx * w;
+            const y = ny * h;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = isSecond ? 'rgba(249, 115, 22, 0.14)' : 'rgba(239, 68, 68, 0.14)';
           ctx.fill();
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = '#FFFFFF';
+          ctx.strokeStyle = isSecond ? '#F97316' : '#EF4444';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([10, 7]);
           ctx.stroke();
-        }
-        ctx.restore();
+          ctx.setLineDash([]);
 
-        const topPt = poly.reduce((acc, p) => (p[1] < acc[1] ? p : acc), poly[0]!);
-        drawRoiLabel(topPt[0] * w, topPt[1] * h - 6, 'ROI TROTOAR', 'rgba(220, 38, 38, 0.9)');
+          for (const [nx, ny] of poly) {
+            ctx.beginPath();
+            ctx.arc(nx * w, ny * h, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = isSecond ? '#F97316' : '#EF4444';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          const topPt = poly.reduce((acc, p) => (p[1] < acc[1] ? p : acc), poly[0]!);
+          const lbl = polys.length > 1 ? `ROI TROTOAR ${zIdx + 1}` : 'ROI TROTOAR';
+          drawRoiLabel(
+            topPt[0] * w,
+            topPt[1] * h - 6,
+            lbl,
+            isSecond ? 'rgba(234, 88, 12, 0.9)' : 'rgba(220, 38, 38, 0.9)',
+          );
+        });
       } else {
         const pad = 18;
         ctx.save();
@@ -757,7 +867,7 @@ export default function CctvPlayerWithAI({
   // Redraw overlay langsung ketika toggle visual AI/ROI atau draft titik ROI berubah
   useEffect(() => {
     drawOverlay(tracksRef.current);
-  }, [aiEnabled, showRoi, activeRoi, isEditingRoi, draftRoi, drawOverlay]);
+  }, [aiEnabled, showRoi, activeRoi, isEditingRoi, draftPolygons, draftRoi, drawOverlay]);
 
   // Sync status fullscreen
   useEffect(() => {
@@ -781,11 +891,21 @@ export default function CctvPlayerWithAI({
       await cctvApi.updateRoi(camera.id, polygon);
       setActiveRoi(polygon);
       setIsEditingRoi(false);
+      setDraftPolygons([]);
       setDraftRoi([]);
       setShowRoi(true);
     } finally {
       setIsSavingRoi(false);
     }
+  };
+
+  const buildDraftRoiPayload = (): NormalizedPolygon | null => {
+    const all: NormalizedSinglePolygon[] = [
+      ...draftPolygons,
+      ...(draftRoi.length >= 3 ? [draftRoi] : []),
+    ];
+    if (all.length === 0) return null;
+    return all.length === 1 ? all[0]! : all;
   };
 
   const toggleFullscreen = async () => {
@@ -822,7 +942,8 @@ export default function CctvPlayerWithAI({
     }
   };
 
-  const hasRoi = Boolean(activeRoi && activeRoi.length >= 3);
+  const hasRoi = toRoiPolygons(activeRoi).length > 0;
+  const draftReadyZones = draftPolygons.length + (draftRoi.length >= 3 ? 1 : 0);
   const canCapture = streamStatus === 'LIVE_HLS' && !corsRestricted;
 
   return (
@@ -958,20 +1079,62 @@ export default function CctvPlayerWithAI({
 
           {/* Top-Right ROI Drawing Controls saat Mode Edit ROI aktif */}
           {isEditingRoi && (
-            <div className="animate-patra-enter absolute right-2.5 top-2.5 z-20 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-950/85 p-1.5 shadow-lg backdrop-blur-sm sm:right-4 sm:top-4 sm:p-2">
+            <div className="animate-patra-enter absolute right-2.5 top-2.5 z-20 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center justify-end gap-1.5 rounded-xl bg-slate-950/85 p-1.5 shadow-lg backdrop-blur-sm sm:right-4 sm:top-4 sm:p-2">
+              {ROI_TROTOAR_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  disabled={isSavingRoi}
+                  onClick={() => {
+                    if (preset.polygons.length > 1) {
+                      setDraftPolygons(preset.polygons.slice(0, -1));
+                      setDraftRoi(preset.polygons[preset.polygons.length - 1]!);
+                    } else {
+                      setDraftPolygons([]);
+                      setDraftRoi(preset.polygons[0]!);
+                    }
+                  }}
+                  title={`Terapkan preset ${preset.label} (tinggal klik Simpan ROI)`}
+                  className="inline-flex items-center rounded-lg bg-sky-700/90 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-sky-600 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {draftPolygons.length < 3 && (
+                <button
+                  type="button"
+                  disabled={draftRoi.length < 3 || isSavingRoi}
+                  onClick={() => {
+                    setDraftPolygons((prev) => [...prev, draftRoi]);
+                    setDraftRoi([]);
+                  }}
+                  title="Kunci zona ini lalu gambar poligon trotoar terpisah lainnya (maks 4 zona)"
+                  className="inline-flex items-center rounded-lg bg-orange-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-orange-500 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
+                >
+                  + Zona {draftPolygons.length + 2}
+                </button>
+              )}
               <button
                 type="button"
-                disabled={draftRoi.length < 3 || isSavingRoi}
-                onClick={() => void handleSaveRoi(draftRoi)}
+                disabled={draftReadyZones === 0 || isSavingRoi}
+                onClick={() => void handleSaveRoi(buildDraftRoiPayload())}
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
               >
                 <Check className="h-3.5 w-3.5" />
-                Simpan ROI
+                Simpan ROI{draftReadyZones > 1 ? ` (${draftReadyZones})` : ''}
               </button>
               <button
                 type="button"
-                disabled={draftRoi.length === 0 || isSavingRoi}
-                onClick={() => setDraftRoi((prev) => prev.slice(0, -1))}
+                disabled={(draftRoi.length === 0 && draftPolygons.length === 0) || isSavingRoi}
+                onClick={() => {
+                  if (draftRoi.length > 0) {
+                    setDraftRoi((prev) => prev.slice(0, -1));
+                  } else if (draftPolygons.length > 0) {
+                    const last = draftPolygons[draftPolygons.length - 1]!;
+                    setDraftPolygons((prev) => prev.slice(0, -1));
+                    setDraftRoi(last);
+                  }
+                }}
                 className="inline-flex items-center gap-1 rounded-lg bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-600 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -992,6 +1155,7 @@ export default function CctvPlayerWithAI({
                 disabled={isSavingRoi}
                 onClick={() => {
                   setIsEditingRoi(false);
+                  setDraftPolygons([]);
                   setDraftRoi([]);
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700 sm:px-2.5 sm:py-1.5 sm:text-xs"
@@ -1024,9 +1188,11 @@ export default function CctvPlayerWithAI({
               onClick={() => {
                 if (isEditingRoi) {
                   setIsEditingRoi(false);
+                  setDraftPolygons([]);
                   setDraftRoi([]);
                 } else {
                   setShowRoi(true);
+                  setDraftPolygons([]);
                   setDraftRoi([]);
                   setIsEditingRoi(true);
                 }

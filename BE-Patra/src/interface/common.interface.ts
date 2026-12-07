@@ -75,15 +75,24 @@ export interface SiteCapacityMetrics {
 }
 
 export type NormalizedPoint = [number, number];
-export type NormalizedPolygon = NormalizedPoint[];
+export type NormalizedSinglePolygon = NormalizedPoint[];
+/** Mendukung 1 poligon (`[[x,y],...]`) maupun multi-poligon terpisah (`[[[x,y],...], [[x,y],...]]`, mis. 2 sisi trotoar). */
+export type NormalizedPolygon = NormalizedSinglePolygon | NormalizedSinglePolygon[];
 
 export const normalizedPointSchema = z.tuple([
   z.number().min(0).max(1),
   z.number().min(0).max(1),
 ]);
-export const normalizedPolygonSchema = z
+export const normalizedSinglePolygonSchema = z
   .array(normalizedPointSchema)
   .min(3, 'Poligon ROI minimal memiliki 3 titik ternormalisasi (0..1).');
+export const normalizedPolygonSchema = z.union([
+  normalizedSinglePolygonSchema,
+  z
+    .array(normalizedSinglePolygonSchema)
+    .min(1, 'Multi-poligon ROI minimal memiliki 1 poligon.')
+    .max(4, 'Maksimal 4 poligon ROI per kamera.'),
+]);
 
 export type GeoLngLat = [number, number];
 export const geoLngLatSchema = z.tuple([

@@ -2,7 +2,9 @@
 // Single Source of Truth: .agent/rules/data_contract.md Section 5
 
 export type NormalizedPoint = [number, number]; // [x, y] dalam rentang 0..1
-export type NormalizedPolygon = NormalizedPoint[];
+export type NormalizedSinglePolygon = NormalizedPoint[];
+/** Mendukung 1 poligon (`[[x,y],...]`) maupun multi-poligon terpisah (`[[[x,y],...], [[x,y],...]]`). */
+export type NormalizedPolygon = NormalizedSinglePolygon | NormalizedSinglePolygon[];
 
 export type TrackerLifecycleState =
   | 'OBSERVING'

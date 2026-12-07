@@ -180,21 +180,32 @@ def point_in_polygon(px: float, py: float, polygon: list[list[float]]) -> bool:
     return inside
 
 
+def extract_roi_polygons(roi_polygon: Any) -> list[list[list[float]]]:
+    """Normalisasi 1 poligon (`[[x,y],...]`) atau multi-poligon (`[[[x,y],...], ...]`) ke list poligon valid."""
+    if not isinstance(roi_polygon, list) or not roi_polygon:
+        return []
+    first = roi_polygon[0]
+    if isinstance(first, list) and len(first) == 2 and isinstance(first[0], (int, float)):
+        return [roi_polygon] if len(roi_polygon) >= 3 else []
+    return [p for p in roi_polygon if isinstance(p, list) and len(p) >= 3]
+
+
 def filter_detections_by_roi(
     detections: list[Detection],
     orig_w: int,
     orig_h: int,
     roi_polygon: Any,
 ) -> list[Detection]:
-    """Pertahankan deteksi yang titik dasar-tengahnya (bottom-center) berada di dalam ROI trotoar."""
-    if not isinstance(roi_polygon, list) or len(roi_polygon) < 3:
+    """Pertahankan deteksi yang titik dasar-tengahnya (bottom-center) berada di salah satu poligon ROI trotoar."""
+    polys = extract_roi_polygons(roi_polygon)
+    if not polys:
         return detections
     matched: list[Detection] = []
     for det in detections:
         bc_x, bc_y = det.bottom_center
         nx = bc_x / max(1.0, float(orig_w))
         ny = bc_y / max(1.0, float(orig_h))
-        if point_in_polygon(nx, ny, roi_polygon):
+        if any(point_in_polygon(nx, ny, poly) for poly in polys):
             matched.append(det)
     return matched
 
@@ -210,12 +221,13 @@ def render_evidence_jpeg(
     vis = frame_bgr.copy()
     h, w = vis.shape[:2]
 
-    if isinstance(roi_polygon, list) and len(roi_polygon) >= 3:
+    for idx, poly in enumerate(extract_roi_polygons(roi_polygon)):
         pts = np.array(
-            [[int(round(float(p[0]) * w)), int(round(float(p[1]) * h))] for p in roi_polygon],
+            [[int(round(float(p[0]) * w)), int(round(float(p[1]) * h))] for p in poly],
             dtype=np.int32,
         )
-        cv2.polylines(vis, [pts], isClosed=True, color=(235, 166, 115), thickness=2)
+        color = (235, 166, 115) if idx % 2 == 0 else (80, 145, 255)
+        cv2.polylines(vis, [pts], isClosed=True, color=color, thickness=2)
 
     for det in detections:
         x1, y1, x2, y2 = int(round(det.x1)), int(round(det.y1)), int(round(det.x2)), int(round(det.y2))

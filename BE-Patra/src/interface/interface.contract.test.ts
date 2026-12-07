@@ -87,6 +87,41 @@ test('cctvCatalogRawItemSchema parses exact indonesia_sources.py object and reje
 
   // Normal null ROI (full-frame fallback)
   assert.equal(updateCctvRoiSchema.safeParse({ roiPolygon: null }).success, true);
+
+  // Multi-polygon ROI (2 sisi trotoar terpisah: dekat + seberang)
+  const multiRoi = updateCctvRoiSchema.safeParse({
+    roiPolygon: [
+      [
+        [0.0, 0.55],
+        [0.4, 0.55],
+        [0.35, 1.0],
+        [0.0, 1.0],
+      ],
+      [
+        [0.6, 0.45],
+        [1.0, 0.45],
+        [1.0, 1.0],
+        [0.65, 1.0],
+      ],
+    ],
+  });
+  assert.equal(multiRoi.success, true);
+
+  // Edge case multi-polygon dengan salah satu poligon < 3 titik harus ditolak
+  const badMultiRoi = updateCctvRoiSchema.safeParse({
+    roiPolygon: [
+      [
+        [0.0, 0.55],
+        [0.4, 0.55],
+        [0.35, 1.0],
+      ],
+      [
+        [0.6, 0.45],
+        [1.0, 0.45],
+      ],
+    ],
+  });
+  assert.equal(badMultiRoi.success, false);
 });
 
 test('zone & relocation schemas validate polygon points, coordinates, and disallow empty updates', () => {

@@ -11,6 +11,7 @@
 
 import type {
   NormalizedPolygon,
+  NormalizedSinglePolygon,
   TrackedObjectOverlay,
   TrackerLifecycleState,
 } from '@/types';
@@ -23,26 +24,29 @@ export interface RawDetection {
 
 type BBox = { x1: number; y1: number; x2: number; y2: number };
 
-/**
- * Ray-casting point-in-polygon pada koordinat ternormalisasi 0..1.
- * Jika roiPolygon kosong/null atau < 3 titik -> otomatis FULL_FRAME (true).
- */
-export function isBottomCenterInRoi(
-  bbox: BBox,
+/** Normalisasi format 1 poligon (`[[x,y],...]`) atau multi-poligon (`[[[x,y],...], ...]`) ke array poligon valid. */
+export function toRoiPolygons(
   roiPolygon: NormalizedPolygon | null | undefined,
-): boolean {
-  if (!roiPolygon || roiPolygon.length < 3) {
-    return true;
+): NormalizedSinglePolygon[] {
+  if (!Array.isArray(roiPolygon) || roiPolygon.length === 0) return [];
+  const first = roiPolygon[0];
+  if (!Array.isArray(first)) return [];
+  // Format 1 poligon: elemen pertama adalah [number, number]
+  if (typeof first[0] === 'number') {
+    const single = roiPolygon as NormalizedSinglePolygon;
+    return single.length >= 3 ? [single] : [];
   }
+  // Format multi-poligon: elemen pertama adalah NormalizedSinglePolygon
+  return (roiPolygon as NormalizedSinglePolygon[]).filter(
+    (poly) => Array.isArray(poly) && poly.length >= 3,
+  );
+}
 
-  const px = (bbox.x1 + bbox.x2) / 2;
-  const py = bbox.y2;
-
+function pointInSinglePolygon(px: number, py: number, poly: NormalizedSinglePolygon): boolean {
   let inside = false;
-  for (let i = 0, j = roiPolygon.length - 1; i < roiPolygon.length; j = i++) {
-    const [xi, yi] = roiPolygon[i]!;
-    const [xj, yj] = roiPolygon[j]!;
-
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]!;
+    const [xj, yj] = poly[j]!;
     const intersect =
       yi > py !== yj > py &&
       px < ((xj - xi) * (py - yi)) / (yj - yi || Number.EPSILON) + xi;
@@ -50,22 +54,42 @@ export function isBottomCenterInRoi(
       inside = !inside;
     }
   }
-
   return inside;
 }
 
-/** Bounding box ternormalisasi dari poligon ROI (null bila ROI tidak valid -> full frame). */
+/**
+ * Ray-casting point-in-polygon pada koordinat ternormalisasi 0..1 (mendukung 1 atau multi poligon).
+ * Jika roiPolygon kosong/null atau tidak ada poligon >= 3 titik -> otomatis FULL_FRAME (true).
+ */
+export function isBottomCenterInRoi(
+  bbox: BBox,
+  roiPolygon: NormalizedPolygon | null | undefined,
+): boolean {
+  const polys = toRoiPolygons(roiPolygon);
+  if (polys.length === 0) {
+    return true;
+  }
+
+  const px = (bbox.x1 + bbox.x2) / 2;
+  const py = bbox.y2;
+  return polys.some((poly) => pointInSinglePolygon(px, py, poly));
+}
+
+/** Bounding box gabungan ternormalisasi dari seluruh poligon ROI (null bila ROI kosong -> full frame). */
 export function getRoiBounds(roiPolygon: NormalizedPolygon | null | undefined): BBox | null {
-  if (!roiPolygon || roiPolygon.length < 3) return null;
+  const polys = toRoiPolygons(roiPolygon);
+  if (polys.length === 0) return null;
   let x1 = 1;
   let y1 = 1;
   let x2 = 0;
   let y2 = 0;
-  for (const [x, y] of roiPolygon) {
-    x1 = Math.min(x1, x);
-    y1 = Math.min(y1, y);
-    x2 = Math.max(x2, x);
-    y2 = Math.max(y2, y);
+  for (const poly of polys) {
+    for (const [x, y] of poly) {
+      x1 = Math.min(x1, x);
+      y1 = Math.min(y1, y);
+      x2 = Math.max(x2, x);
+      y2 = Math.max(y2, y);
+    }
   }
   if (x2 - x1 <= 0 || y2 - y1 <= 0) return null;
   return {

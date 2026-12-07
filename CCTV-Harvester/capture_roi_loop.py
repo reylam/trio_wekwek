@@ -156,13 +156,13 @@ def parse_manual_roi(raw: str) -> list[list[float]] | None:
 
 def apply_roi_to_frame(
     frame: np.ndarray,
-    roi_polygon: list[list[float]] | None,
+    roi_polygon: Any,
     mode: str = "crop",
     margin_ratio: float = 0.03,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Terapkan ROI polygon ternormalisasi (0..1) pada frame CCTV."""
+    """Terapkan 1 atau multi poligon ROI ternormalisasi (0..1) pada frame CCTV."""
     h, w = frame.shape[:2]
-    if mode == "full" or not roi_polygon or len(roi_polygon) < 3:
+    if mode == "full" or not isinstance(roi_polygon, list) or not roi_polygon:
         return frame, {
             "mode": "full",
             "applied": False,
@@ -170,14 +170,32 @@ def apply_roi_to_frame(
             "orig_size": [w, h],
         }
 
-    pts_px = np.array(
-        [[int(round(max(0.0, min(1.0, float(p[0]))) * w)), int(round(max(0.0, min(1.0, float(p[1]))) * h))] for p in roi_polygon],
-        dtype=np.int32,
-    )
+    # Normalisasi 1 poligon [[x,y],...] maupun multi-poligon [[[x,y],...], ...]
+    first = roi_polygon[0]
+    if isinstance(first, list) and len(first) == 2 and isinstance(first[0], (int, float)):
+        polys = [roi_polygon] if len(roi_polygon) >= 3 else []
+    else:
+        polys = [p for p in roi_polygon if isinstance(p, list) and len(p) >= 3]
+
+    if not polys:
+        return frame, {
+            "mode": "full",
+            "applied": False,
+            "crop_box_px": [0, 0, w, h],
+            "orig_size": [w, h],
+        }
+
+    pts_list = [
+        np.array(
+            [[int(round(max(0.0, min(1.0, float(p[0]))) * w)), int(round(max(0.0, min(1.0, float(p[1]))) * h))] for p in poly],
+            dtype=np.int32,
+        )
+        for poly in polys
+    ]
 
     if mode == "mask":
         mask = np.zeros((h, w), dtype=np.uint8)
-        cv2.fillPoly(mask, [pts_px], 255)
+        cv2.fillPoly(mask, pts_list, 255)
         masked = cv2.bitwise_and(frame, frame, mask=mask)
         return masked, {
             "mode": "mask",
@@ -187,9 +205,10 @@ def apply_roi_to_frame(
             "orig_size": [w, h],
         }
 
-    # Mode "crop": potong frame ke bounding box poligon ROI + margin aman
-    xs = pts_px[:, 0]
-    ys = pts_px[:, 1]
+    # Mode "crop": potong frame ke bounding box gabungan seluruh poligon ROI + margin aman
+    all_pts = np.vstack(pts_list)
+    xs = all_pts[:, 0]
+    ys = all_pts[:, 1]
     pad_x = int(round(w * margin_ratio))
     pad_y = int(round(h * margin_ratio))
     x1 = max(0, int(xs.min()) - pad_x)

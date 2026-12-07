@@ -30,6 +30,7 @@ AI-Patra/.audit_cache/
 _legacy_ref/
 
 # Standalone CCTV Harvester & Hugging Face Worker secrets/outputs
+AI-Patra/.env
 CCTV-Harvester/.env
 CCTV-Harvester/.state/
 CCTV-Harvester/output/

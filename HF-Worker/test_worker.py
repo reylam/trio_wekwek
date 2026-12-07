@@ -26,6 +26,14 @@ class TestHfWorker(unittest.TestCase):
         self.assertEqual(len(inside), 1)
         self.assertAlmostEqual(inside[0].score, 0.88, places=2)
 
+        # Multi-polygon ROI (2 zona terpisah: bawah + seberang atas -> keduanya harus lolos)
+        multi_roi = [
+            [[0.0, 0.7], [1.0, 0.7], [1.0, 1.0], [0.0, 1.0]],
+            [[0.0, 0.1], [1.0, 0.1], [1.0, 0.35], [0.0, 0.35]],
+        ]
+        inside_multi = filter_detections_by_roi(dets, 640, 640, multi_roi)
+        self.assertEqual(len(inside_multi), 2)
+
     def test_decode_ignores_confuser_classes_non_zero(self) -> None:
         # Format end2end: cls 0 lolos, cls 6 (becak) & cls 1 (barrier) dibuang
         raw_e2e = np.array([[[100, 200, 200, 300, 0.82, 0], [300, 200, 400, 300, 0.94, 6]]], dtype=np.float32)
