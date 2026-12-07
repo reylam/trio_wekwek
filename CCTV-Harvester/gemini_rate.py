@@ -26,7 +26,8 @@ import requests
 from config import DEFAULT_STATE_DIR, load_dotenv_file
 
 WINDOW_SEC = 60.0
-DEFAULT_MAX_RPM = 14
+# Default hemat/anti-burst: 8 RPM (jeda min 7.5 detik antar request), jauh di bawah kuota 15 RPM.
+DEFAULT_MAX_RPM = 8
 _LOG_PATH = DEFAULT_STATE_DIR / "gemini_rate_log.json"
 _LOCK_PATH = DEFAULT_STATE_DIR / "gemini_rate_log.lock"
 _thread_lock = threading.Lock()

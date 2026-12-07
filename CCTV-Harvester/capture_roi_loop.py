@@ -39,7 +39,13 @@ from urllib.request import Request, urlopen
 import cv2
 import numpy as np
 
-from config import DEFAULT_CATALOG_PATH, DEFAULT_STATE_DIR
+from config import (
+    DEFAULT_CATALOG_PATH,
+    DEFAULT_EXCLUDE_CITIES,
+    DEFAULT_STATE_DIR,
+    NON_JAKARTA_CITY_PRIORITY,
+    parse_exclude_cities,
+)
 from frame_budget import add_budget_args, budget_from_args
 from quality_filter import assess_frame_quality
 
@@ -58,6 +64,12 @@ def parse_args() -> argparse.Namespace:
         help="Folder staging screenshot & state internal (default: CCTV-Harvester/.state)",
     )
     parser.add_argument("--city", type=str, default="", help="Filter nama kota/kamera (substring)")
+    parser.add_argument(
+        "--exclude-city",
+        type=str,
+        default=",".join(DEFAULT_EXCLUDE_CITIES),
+        help="Kota yang dilewati (koma-terpisah, default: 'jakarta' agar dataset menyebar; isi '' untuk ikutkan semua)",
+    )
     parser.add_argument(
         "--max-cameras",
         type=int,
@@ -326,16 +338,16 @@ def save_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def load_cameras(catalog_path: Path, city_filter: str) -> list[dict[str, Any]]:
+def load_cameras(
+    catalog_path: Path,
+    city_filter: str,
+    exclude_cities: tuple[str, ...] = DEFAULT_EXCLUDE_CITIES,
+) -> list[dict[str, Any]]:
     raw = json.loads(catalog_path.read_text(encoding="utf-8"))
     cameras = raw.get("cameras", []) if isinstance(raw, dict) else raw
     q = city_filter.strip().lower()
-    city_priority = {
-        "Kota Jakarta Pusat": 0,
-        "Kota Semarang": 1,
-        "Kota Bandung": 2,
-        "Kota Yogyakarta": 3,
-    }
+    # Jika user eksplisit meminta kota tertentu lewat --city, jangan tolak kota tersebut oleh exclude default
+    excludes = tuple(ex for ex in exclude_cities if ex and ex not in q)
     filtered = [
         c
         for c in cameras
@@ -343,8 +355,9 @@ def load_cameras(catalog_path: Path, city_filter: str) -> list[dict[str, Any]]:
         and c.get("stream_type") == "hls"
         and c.get("stream_url")
         and (not q or q in str(c.get("city", "")).lower() or q in str(c.get("name", "")).lower())
+        and not any(ex in str(c.get("city", "")).lower() for ex in excludes)
     ]
-    filtered.sort(key=lambda c: (city_priority.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
+    filtered.sort(key=lambda c: (NON_JAKARTA_CITY_PRIORITY.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
     return filtered
 
 
@@ -378,7 +391,7 @@ def select_round_cameras(
 def main() -> int:
     args = parse_args()
     manual_roi = parse_manual_roi(args.roi) if args.roi else None
-    cameras = load_cameras(args.catalog, args.city)
+    cameras = load_cameras(args.catalog, args.city, exclude_cities=parse_exclude_cities(args.exclude_city))
     if not cameras:
         print("Tidak ada kamera HLS yang cocok dengan filter.")
         return 1

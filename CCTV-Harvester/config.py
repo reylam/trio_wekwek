@@ -11,26 +11,116 @@ DEFAULT_CATALOG_PATH = REPO_ROOT / "AI-Patra" / "cctv_catalog" / "cctv_snapshot.
 DEFAULT_OUTPUT_DIR = HARVESTER_ROOT / "output"
 DEFAULT_STATE_DIR = HARVESTER_ROOT / ".state"
 
-# Pemetaan 1 kelas YOLO identik dengan AI-Patra/dataset/data.yaml (khusus Gerobak)
+# Pemetaan 7 kelas YOLO identik dengan AI-Patra/prepare_dataset.py:
+# Kelas 0 = target PKL; kelas 1..6 = confuser non-PKL (diabaikan FE & HF-Worker saat inferensi).
 YOLO_CLASS_NAMES: list[str] = [
     "Gerobak",
+    "traffic_barrier",
+    "street_furniture",
+    "motorcycle_rider",
+    "light_glare",
+    "roadside_pole_box",
+    "becak",
 ]
+PKL_CLASS_ID = 0
 
 CLASS_NAME_TO_ID: dict[str, int] = {
     name.lower(): idx for idx, name in enumerate(YOLO_CLASS_NAMES)
 }
 
-# Alias tambahan bila Gemini mengembalikan variasi ejaan
+# Alias tambahan bila Gemini mengembalikan variasi ejaan (Indonesia / Inggris / slash)
 CLASS_ALIASES: dict[str, int] = {
+    # 0: Gerobak PKL
     "gerobak": 0,
     "gerobak pkl": 0,
     "gerobak dorong": 0,
     "cart": 0,
+    # 1: traffic_barrier
+    "traffic_barrier": 1,
+    "traffic-barrier": 1,
+    "traffic barrier": 1,
+    "water barrier": 1,
+    "water-barrier": 1,
+    "road barrier": 1,
+    "separator": 1,
+    "separator jalan": 1,
+    "pembatas jalan": 1,
+    "traffic cone": 1,
+    "cone": 1,
+    # 2: street_furniture
+    "street_furniture": 2,
+    "street-furniture": 2,
+    "street furniture": 2,
+    "bangku taman": 2,
+    "tong sampah": 2,
+    "pos satpam": 2,
+    "pos polisi": 2,
+    # 3: motorcycle_rider
+    "motorcycle_rider": 3,
+    "motorcycle-rider": 3,
+    "motorcycle rider": 3,
+    "motorcycle": 3,
+    "sepeda motor": 3,
+    "sepeda-motor": 3,
+    "motor": 3,
+    "pemotor": 3,
+    # 4: light_glare / road_reflection
+    "light_glare": 4,
+    "light-glare": 4,
+    "light glare": 4,
+    "light_glare/road_reflection": 4,
+    "light-glare/road-reflection": 4,
+    "road_reflection": 4,
+    "road-reflection": 4,
+    "road reflection": 4,
+    "glare": 4,
+    "silau": 4,
+    # 5: roadside_pole_box
+    "roadside_pole_box": 5,
+    "roadside-pole-box": 5,
+    "roadside pole box": 5,
+    "rambu": 5,
+    "rambu lalu lintas": 5,
+    "traffic sign": 5,
+    "tiang rambu": 5,
+    "panel box": 5,
+    "utility box": 5,
+    # 6: becak
+    "becak": 6,
+    "bentor": 6,
+    "becak motor": 6,
+    "pedicab": 6,
 }
 
 # Warna BGR per kelas untuk gambar preview bounding box
 CLASS_COLORS_BGR: dict[int, tuple[int, int, int]] = {
-    0: (40, 40, 235),  # Gerobak
+    0: (40, 40, 235),    # Gerobak (merah - target PKL)
+    1: (0, 140, 255),    # traffic_barrier (oranye)
+    2: (180, 180, 40),   # street_furniture (toska)
+    3: (230, 130, 40),   # motorcycle_rider (biru)
+    4: (0, 220, 235),    # light_glare (kuning)
+    5: (210, 70, 190),   # roadside_pole_box (ungu)
+    6: (60, 195, 70),    # becak (hijau)
+}
+
+# Default penyebaran kota: hindari Jakarta karena dataset sudah dominan Jakarta (~60%)
+DEFAULT_EXCLUDE_CITIES: tuple[str, ...] = ("jakarta",)
+NON_JAKARTA_CITY_PRIORITY: dict[str, int] = {
+    "Kota Yogyakarta": 0,
+    "Kota Semarang": 1,
+    "Kota Bandung": 2,
+    "Kota Denpasar & Bali": 3,
+    "Kota Bogor": 4,
+    "Kota Magelang": 5,
+    "Kota Pekalongan": 6,
+    "Kota Samarinda": 7,
+    "Kota Banjarmasin": 8,
+    "Kota Palembang": 9,
+    "Kota Pekanbaru": 10,
+    "Kota Padang": 11,
+    "Kota Mataram": 12,
+    "Kota Banda Aceh": 13,
+    "Kota Tasikmalaya": 14,
 }
 
 # Ambang batas pre-check kualitas gambar (sebelum panggil Gemini)
@@ -88,13 +178,32 @@ def get_gemini_model_chain(primary_override: str | None = None) -> list[str]:
 
 
 def resolve_class_id(label: str, single_class: bool = False) -> int | None:
-    """Konversi nama kelas dari Gemini ke ID YOLO (0..1, atau 0 jika single_class)."""
-    norm = label.strip().lower().replace("_", "-")
-    if norm in CLASS_NAME_TO_ID:
-        return 0 if single_class else CLASS_NAME_TO_ID[norm]
-    if norm in CLASS_ALIASES:
-        return 0 if single_class else CLASS_ALIASES[norm]
-    for alias, cid in CLASS_ALIASES.items():
-        if alias in norm:
-            return 0 if single_class else cid
-    return None
+    """Konversi nama kelas dari Gemini ke ID YOLO (0..6; jika single_class hanya loloskan kelas 0 Gerobak)."""
+    raw = label.strip().lower()
+    variants = (raw, raw.replace("_", " "), raw.replace("-", " "), raw.replace("_", "-"))
+    matched: int | None = None
+    for v in variants:
+        if v in CLASS_NAME_TO_ID:
+            matched = CLASS_NAME_TO_ID[v]
+            break
+        if v in CLASS_ALIASES:
+            matched = CLASS_ALIASES[v]
+            break
+    if matched is None:
+        # Substring fallback hanya untuk kata kunci panjang agar tidak salah cocok (mis. "gerobak sampah")
+        if "sampah" in raw and "gerobak" in raw:
+            return None
+        for alias, cid in CLASS_ALIASES.items():
+            if len(alias) >= 5 and alias in variants[1]:
+                matched = cid
+                break
+    if matched is None:
+        return None
+    if single_class:
+        return PKL_CLASS_ID if matched == PKL_CLASS_ID else None
+    return matched
+
+
+def parse_exclude_cities(raw: str) -> tuple[str, ...]:
+    """Parse argumen `--exclude-city` (koma-terpisah) menjadi tuple lowercase bersih."""
+    return tuple(p.strip().lower() for p in raw.split(",") if p.strip())

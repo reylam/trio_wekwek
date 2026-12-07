@@ -28,7 +28,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from prepare_dataset import DATASET_DIR, IMG_EXTS, extract_camera_group
+from prepare_dataset import CLASS_NAMES, DATASET_DIR, IMG_EXTS, extract_camera_group, write_data_yaml
 
 AI_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = AI_ROOT.parent
@@ -62,19 +62,34 @@ def list_pairs(root: Path) -> list[tuple[Path, Path]]:
 
 
 def valid_label(lbl: Path) -> bool:
-    """Label YOLO 5 kolom, kelas 0 (Gerobak), koordinat 0..1. File kosong/tidak ada = negatif (valid)."""
+    """Label YOLO 5 kolom, kelas 0..6 (0=Gerobak, 1..6=confuser), koordinat 0..1. Kosong = negatif (valid)."""
     if not lbl.exists():
         return True
     for ln in lbl.read_text(encoding="utf-8").splitlines():
         parts = ln.split()
         if not parts:
             continue
-        if len(parts) != 5 or parts[0] != "0":
+        if len(parts) != 5:
             return False
-        vals = [float(v) for v in parts[1:]]
-        if any(v < 0 or v > 1 for v in vals) or vals[2] <= 0 or vals[3] <= 0:
+        try:
+            cls_id = int(parts[0])
+            vals = [float(v) for v in parts[1:]]
+        except ValueError:
+            return False
+        if cls_id not in CLASS_NAMES or any(v < 0 or v > 1 for v in vals) or vals[2] <= 0 or vals[3] <= 0:
             return False
     return True
+
+
+def has_pkl_box(lbl: Path) -> bool:
+    """True bila file label memuat minimal 1 box kelas 0 (Gerobak PKL)."""
+    if not lbl.exists():
+        return False
+    for ln in lbl.read_text(encoding="utf-8").splitlines():
+        parts = ln.split()
+        if parts and parts[0] == "0":
+            return True
+    return False
 
 
 def spread_pick(stems: list[str], k: int, taken_ts: list[datetime]) -> list[str]:
@@ -134,7 +149,7 @@ def main() -> int:
             if img.stem in existing_stems:
                 rejected["sudah_ada"] += 1
                 continue
-            if kind == "pkl" and not (lbl.exists() and lbl.read_text(encoding="utf-8").strip()):
+            if kind == "pkl" and not has_pkl_box(lbl):
                 rejected["pkl_tanpa_label"] += 1
                 continue
             if not valid_label(lbl):
@@ -200,7 +215,8 @@ def main() -> int:
             else:
                 target_lbl.write_text("", encoding="utf-8")
             w.writerow([now, cam, img.name, kind, str(img.parent.parent)])
-    print(f"[OK] {len(plan)} gambar disalin ke dataset/train/. Log: {LOG_PATH}")
+    write_data_yaml(DATASET_DIR)
+    print(f"[OK] {len(plan)} gambar disalin ke dataset/train/ & data.yaml disinkronkan. Log: {LOG_PATH}")
     print("Berikutnya: python AI-Patra/prepare_dataset.py --verify ; python AI-Patra/kfold_camera.py make")
     return 0
 

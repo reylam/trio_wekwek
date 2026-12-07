@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from capture_roi_loop import apply_roi_to_frame, parse_manual_roi, select_round_cameras
+from capture_roi_loop import apply_roi_to_frame, load_cameras, parse_manual_roi, select_round_cameras
 from gemini_labeler import SYSTEM_PROMPT, box2d_to_yolo, parse_gemini_response
 from label_with_gemini import build_roboflow_coco, export_labeled_record
 from monitor_cctv import ensure_output_dirs
@@ -54,14 +55,18 @@ class TestCctvHarvester(unittest.TestCase):
         {
           "camera_quality": "good",
           "quality_reason": "Jalan dan trotoar tampak jelas",
-          "scene_summary": "Terlihat gerobak dan lapak emperan di sisi kiri jalan",
+          "scene_summary": "Terlihat gerobak, becak, barrier, motor, rambu, dan silau lampu",
           "has_pkl": true,
           "detections": [
             {"label": "Gerobak", "confidence": 0.91, "box_2d": [500, 200, 750, 400], "note": "gerobak bakso"},
-            {"label": "Lapak", "confidence": 0.80, "box_2d": [450, 500, 700, 800], "note": "emperan trotoar"},
-            {"label": "Tenda PKL", "confidence": 0.85, "box_2d": [400, 450, 650, 750], "note": "terpal harus diabaikan"},
-            {"label": "Sepeda-motor", "confidence": 0.92, "box_2d": [320, 120, 520, 320], "note": "motor harus diabaikan"},
+            {"label": "traffic_barrier", "confidence": 0.86, "box_2d": [550, 420, 700, 560], "note": "water barrier"},
+            {"label": "street_furniture", "confidence": 0.81, "box_2d": [520, 580, 680, 680], "note": "tong sampah"},
+            {"label": "Sepeda-motor", "confidence": 0.92, "box_2d": [320, 120, 520, 320], "note": "motor pinggir jalan"},
+            {"label": "light_glare/road_reflection", "confidence": 0.78, "box_2d": [650, 100, 820, 250], "note": "silau aspal"},
+            {"label": "roadside_pole_box", "confidence": 0.84, "box_2d": [200, 750, 520, 830], "note": "tiang rambu"},
+            {"label": "becak", "confidence": 0.89, "box_2d": [480, 680, 720, 850], "note": "becak jogja"},
             {"label": "Mobil", "confidence": 0.95, "box_2d": [300, 100, 500, 300], "note": "harus diabaikan"},
+            {"label": "Gerobak sampah", "confidence": 0.90, "box_2d": [400, 400, 550, 550], "note": "harus diabaikan"},
             {"label": "Gerobak", "confidence": 0.20, "box_2d": [100, 100, 200, 200], "note": "conf rendah"}
           ]
         }
@@ -69,9 +74,19 @@ class TestCctvHarvester(unittest.TestCase):
         parsed = parse_gemini_response(raw, model_used="gemini-3.5-flash-lite", min_conf=0.45)
         self.assertEqual(parsed.camera_quality, "good")
         self.assertTrue(parsed.has_pkl)
-        self.assertEqual(len(parsed.detections), 1)
-        self.assertEqual(parsed.detections[0].class_id, 0)  # Gerobak (Emperan/Lapak diabaikan)
+        self.assertEqual([d.class_id for d in parsed.detections], [0, 1, 2, 3, 4, 5, 6])
         self.assertTrue(parsed.detections[0].to_yolo_line().startswith("0 0.300000 0.625000"))
+
+        # Mode single_class: HANYA kelas 0 (Gerobak) yang lolos; confuser 1..6 TIDAK boleh jadi kelas 0
+        parsed_single = parse_gemini_response(raw, model_used="gemini-3.5-flash-lite", min_conf=0.45, single_class=True)
+        self.assertEqual(len(parsed_single.detections), 1)
+        self.assertEqual(parsed_single.detections[0].class_id, 0)
+
+        # Frame hanya berisi confuser (becak + barrier, 0 Gerobak) -> has_pkl harus False
+        conf_only_raw = """{"camera_quality":"good","quality_reason":"ok","scene_summary":"becak saja","has_pkl":true,"detections":[{"label":"becak","confidence":0.9,"box_2d":[400,400,700,700]}]}"""
+        parsed_conf = parse_gemini_response(conf_only_raw, model_used="gemini-3.5-flash-lite", min_conf=0.45)
+        self.assertFalse(parsed_conf.has_pkl)
+        self.assertEqual([d.class_id for d in parsed_conf.detections], [6])
 
     def test_roi_crop_and_roboflow_coco_export(self) -> None:
         frame = np.zeros((720, 1280, 3), dtype=np.uint8)
@@ -94,7 +109,7 @@ class TestCctvHarvester(unittest.TestCase):
             ],
             single_class=False,
         )
-        self.assertEqual(len(coco["categories"]), 1)
+        self.assertEqual(len(coco["categories"]), 7)
         self.assertEqual(len(coco["images"]), 1)
         self.assertEqual(coco["annotations"][0]["bbox"], [400.0, 150.0, 200.0, 200.0])
 
@@ -144,14 +159,23 @@ class TestCctvHarvester(unittest.TestCase):
                 "camera_quality": "good",
                 "detections": [
                     {
-                        "class_id": 1,
+                        "class_id": 0,
                         "class_name": "Gerobak",
                         "confidence": 0.92,
                         "cx": 0.5,
                         "cy": 0.5,
                         "w": 0.3,
                         "h": 0.4,
-                    }
+                    },
+                    {
+                        "class_id": 6,
+                        "class_name": "becak",
+                        "confidence": 0.85,
+                        "cx": 0.2,
+                        "cy": 0.6,
+                        "w": 0.15,
+                        "h": 0.2,
+                    },
                 ],
             }
 
@@ -208,6 +232,24 @@ class TestCctvHarvester(unittest.TestCase):
             self.assertTrue((neg_dir / "images" / "cam_empty.jpg").exists())
             self.assertTrue((neg_dir / "labels" / "cam_empty.txt").exists())
 
+            # Edge case 1b: confuser-only frame (0 PKL, ada becak) masuk ke neg_dir + preview, BUKAN dataset_pkl
+            conf_path = root / "cam_becak_only.jpg"
+            cv2.imwrite(str(conf_path), frame)
+            conf_record = {
+                "camera_quality": "good",
+                "detections": [
+                    {"class_id": 6, "class_name": "becak", "confidence": 0.88, "cx": 0.5, "cy": 0.5, "w": 0.2, "h": 0.2}
+                ],
+            }
+            self.assertEqual(
+                export_labeled_record(conf_path, frame, conf_record, out_dir, neg_dir=neg_dir, include_empty=True),
+                "empty",
+            )
+            self.assertFalse((out_dir / "images" / "cam_becak_only.jpg").exists())
+            self.assertTrue((neg_dir / "images" / "cam_becak_only.jpg").exists())
+            self.assertTrue((neg_dir / "labels" / "cam_becak_only.txt").read_text(encoding="utf-8").startswith("6 "))
+            self.assertTrue((neg_dir / "previews" / "cam_becak_only.jpg").exists())
+
             # Edge case 2: bad quality frame writes nothing anywhere
             bad_path = root / "cam_bad.jpg"
             cv2.imwrite(str(bad_path), frame)
@@ -234,9 +276,36 @@ class TestCctvHarvester(unittest.TestCase):
             self.assertTrue((dirs["dataset_pkl"] / "data.yaml").is_file())
             self.assertTrue(state_dir.is_dir())
 
+    def test_load_cameras_excludes_jakarta_by_default_and_spreads_cities(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cat = Path(tmp) / "catalog.json"
+            cat.write_text(
+                json.dumps(
+                    {
+                        "cameras": [
+                            {"id": "jkt-1", "city": "Kota Jakarta Pusat", "stream_type": "hls", "stream_url": "http://a.m3u8"},
+                            {"id": "smg-1", "city": "Kota Semarang", "stream_type": "hls", "stream_url": "http://b.m3u8"},
+                            {"id": "jog-1", "city": "Kota Yogyakarta", "stream_type": "hls", "stream_url": "http://c.m3u8"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            # Default: Jakarta dilewati, Yogyakarta prioritas teratas
+            cams = load_cameras(cat, "")
+            self.assertEqual([c["id"] for c in cams], ["jog-1", "smg-1"])
+            # Jika user eksplisit minta --city Jakarta, tetap dilayani
+            jkt = load_cameras(cat, "Jakarta")
+            self.assertEqual([c["id"] for c in jkt], ["jkt-1"])
+
     def test_system_prompt_excludes_known_fp_classes(self) -> None:
         prompt_lower = SYSTEM_PROMPT.lower()
         for kw in (
+            "traffic_barrier",
+            "street_furniture",
+            "motorcycle_rider",
+            "light_glare",
+            "roadside_pole_box",
             "becak",
             "bentor",
             "pickup",

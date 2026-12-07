@@ -102,15 +102,21 @@ def decode_onnx_output(
     pad_top: int,
     conf_thresh: float = 0.30,
     iou_nms: float = 0.45,
+    target_class_id: int | None = 0,
 ) -> list[Detection]:
-    """Mendukung format end2end [1, N, 6] maupun raw head [1, 4+nc, 8400]."""
+    """Mendukung format end2end [1, N, 6] maupun raw head [1, 4+nc, 8400].
+    Secara default hanya meloloskan kelas 0 (Gerobak/PKL) agar kelas confuser 1..N diabaikan.
+    """
     arr = np.squeeze(raw_out, axis=0)
     candidates: list[Detection] = []
 
     if arr.ndim == 2 and arr.shape[1] == 6:
         for row in arr:
             score = float(row[4])
+            cls_id = int(round(float(row[5])))
             if score < conf_thresh:
+                continue
+            if target_class_id is not None and cls_id != target_class_id:
                 continue
             x1 = max(0.0, min(float(orig_w), (float(row[0]) - pad_left) / scale))
             y1 = max(0.0, min(float(orig_h), (float(row[1]) - pad_top) / scale))
@@ -118,7 +124,7 @@ def decode_onnx_output(
             y2 = max(0.0, min(float(orig_h), (float(row[3]) - pad_top) / scale))
             if x2 <= x1 or y2 <= y1:
                 continue
-            candidates.append(Detection(x1, y1, x2, y2, score, int(round(float(row[5])))))
+            candidates.append(Detection(x1, y1, x2, y2, score, cls_id))
         return candidates
 
     if arr.ndim == 2 and arr.shape[0] < arr.shape[1]:
@@ -129,6 +135,8 @@ def decode_onnx_output(
         if cls_scores.size == 0:
             continue
         cls_id = int(np.argmax(cls_scores))
+        if target_class_id is not None and cls_id != target_class_id:
+            continue
         score = float(cls_scores[cls_id])
         if score < conf_thresh:
             continue

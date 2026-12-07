@@ -117,3 +117,34 @@ test('parseYoloOutput memetakan koordinat ROI-crop ke frame penuh lewat cropOffs
   assert.ok(Math.abs((dets[0]?.bboxNorm.x2 ?? 0) - (800 + 48) / 1280) < 1e-4);
   assert.ok(Math.abs((dets[0]?.bboxNorm.y2 ?? 0) - (450 + 27) / 720) < 1e-4);
 });
+
+test('parseYoloOutput hanya meloloskan kelas 0 (PKL) dan membuang kelas confuser 1..6 di Format A & B', () => {
+  // Format A [1, 3, 6]: cls 0 lolos, cls 1 (traffic_barrier) & cls 6 (becak) dibuang
+  const end2end = new Float32Array([
+    128, 192, 256, 320, 0.78, 0,
+    300, 192, 428, 320, 0.91, 1,
+    440, 192, 568, 320, 0.95, 6,
+  ]);
+  const detsA = parseYoloOutput(end2end, [1, 3, 6], 640, 640, 1, 0, 0, 0.25, 0.45);
+  assert.equal(detsA.length, 1);
+  assert.equal(detsA[0]?.confidence, 0.78);
+
+  // Format B [1, 4+7, 3]: anchor 0 pemenang cls 0; anchor 1 pemenang cls 6 (becak=0.88 > pkl=0.40); anchor 2 pemenang cls 1
+  const n = 3;
+  const nc = 7;
+  const raw = new Float32Array((4 + nc) * n);
+  // Anchor 0: PKL murni
+  raw[0] = 160; raw[n + 0] = 320; raw[2 * n + 0] = 96; raw[3 * n + 0] = 96;
+  raw[4 * n + 0] = 0.72; // cls 0
+  // Anchor 1: Becak (cls 6 menang atas cls 0 -> harus dibuang!)
+  raw[1] = 320; raw[n + 1] = 320; raw[2 * n + 1] = 96; raw[3 * n + 1] = 96;
+  raw[4 * n + 1] = 0.40; // cls 0
+  raw[(4 + 6) * n + 1] = 0.88; // cls 6 (becak)
+  // Anchor 2: Traffic barrier (cls 1)
+  raw[2] = 480; raw[n + 2] = 320; raw[2 * n + 2] = 96; raw[3 * n + 2] = 96;
+  raw[(4 + 1) * n + 2] = 0.85; // cls 1
+
+  const detsB = parseYoloOutput(raw, [1, 4 + nc, n], 640, 640, 1, 0, 0, 0.25, 0.45);
+  assert.equal(detsB.length, 1);
+  assert.equal(detsB[0]?.confidence, 0.72);
+});

@@ -263,6 +263,9 @@ def load_split_dataset(dataset_dir: Path, split: str) -> list[dict[str, Any]]:
                 if parsed is None:
                     continue
                 cls_id, cx, cy, bw, bh = parsed
+                # Evaluasi PATRA hanya mengukur performa deteksi PKL (kelas 0); kelas 1..N adalah confuser.
+                if cls_id != 0:
+                    continue
                 x1 = max(0.0, (cx - bw / 2.0) * w)
                 y1 = max(0.0, (cy - bh / 2.0) * h)
                 x2 = min(float(w), (cx + bw / 2.0) * w)
@@ -320,8 +323,8 @@ def decode_onnx_with_scores(
     scores: list[float] = []
 
     if arr.ndim == 2 and arr.shape[1] == 6:
-        # Format End-to-End NMS built-in: [N, 6] -> x1, y1, x2, y2, score, cls
-        mask = arr[:, 4] >= conf_thresh
+        # Format End-to-End NMS built-in: [N, 6] -> x1, y1, x2, y2, score, cls (hanya kelas 0 = PKL)
+        mask = (arr[:, 4] >= conf_thresh) & (np.rint(arr[:, 5]).astype(np.int32) == 0)
         for row in arr[mask]:
             x1 = max(0.0, min(float(orig_w), (float(row[0]) - pad_left) / scale))
             y1 = max(0.0, min(float(orig_h), (float(row[1]) - pad_top) / scale))
@@ -352,8 +355,10 @@ def decode_onnx_with_scores(
         arr = arr.T
 
     cls_scores = arr[:, 4:]
-    max_scores = np.max(cls_scores, axis=1)
-    keep_mask = max_scores >= conf_thresh
+    best_cls = np.argmax(cls_scores, axis=1)
+    max_scores = cls_scores[np.arange(len(cls_scores)), best_cls]
+    # Hanya loloskan anchor di mana kelas 0 (Gerobak/PKL) menang atas semua confuser 1..N
+    keep_mask = (best_cls == 0) & (max_scores >= conf_thresh)
     filtered_rows = arr[keep_mask]
     filtered_scores = max_scores[keep_mask]
 

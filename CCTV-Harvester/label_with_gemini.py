@@ -36,6 +36,7 @@ from config import (
     CLASS_COLORS_BGR,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_STATE_DIR,
+    PKL_CLASS_ID,
     YOLO_CLASS_NAMES,
     get_gemini_api_key,
     get_gemini_model_chain,
@@ -76,8 +77,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--delay-sec",
         type=float,
-        default=5.0,
-        help="Jeda antar panggilan Gemini API dalam detik (default: 5.0 detik agar aman dari rate limit)",
+        default=7.5,
+        help="Jeda antar panggilan Gemini API dalam detik (default: 7.5 detik / ~8 RPM agar anti-burst)",
     )
     parser.add_argument(
         "--min-conf",
@@ -100,7 +101,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--single-class",
         action="store_true",
-        help="Ekspor sebagai 1 kelas (0: PKL) alih-alih 2 kelas (Emperan, Gerobak) PATRA",
+        help="Hanya simpan kelas 0 (Gerobak/PKL) dan abaikan kelas confuser 1..6",
     )
     parser.add_argument(
         "--include-empty",
@@ -159,7 +160,9 @@ def draw_visualization_from_record(frame: np.ndarray, record: dict[str, Any], ti
     header_h = 30
     banner = np.full((header_h, w, 3), (20, 28, 42), dtype=np.uint8)
     quality = str(record.get("camera_quality") or "good").upper()
-    status_txt = f"{title[:48]} | {quality} | PKL={len(detections)}"
+    pkl_n = sum(1 for d in detections if int(d.get("class_id", -1)) == PKL_CLASS_ID)
+    conf_n = len(detections) - pkl_n
+    status_txt = f"{title[:44]} | {quality} | PKL={pkl_n} CONF={conf_n}"
     cv2.putText(
         banner,
         status_txt,
@@ -196,7 +199,8 @@ def export_labeled_record(
         return "bad"
 
     dets = record.get("detections") or []
-    if dets:
+    has_pkl = any(int(d.get("class_id", -1)) == PKL_CLASS_ID for d in dets)
+    if has_pkl:
         images_dir = out_dir / "images"
         labels_dir = out_dir / "labels"
         previews_dir = out_dir / "previews"
@@ -230,7 +234,22 @@ def export_labeled_record(
         dst_neg = neg_images_dir / img_path.name
         if img_path.resolve() != dst_neg.resolve():
             shutil.copy2(img_path, dst_neg)
-        (neg_labels_dir / f"{img_path.stem}.txt").write_text("", encoding="utf-8")
+        yolo_lines = [
+            f"{int(d['class_id'])} {float(d['cx']):.6f} {float(d['cy']):.6f} {float(d['w']):.6f} {float(d['h']):.6f}"
+            for d in dets
+        ]
+        (neg_labels_dir / f"{img_path.stem}.txt").write_text(
+            ("\n".join(yolo_lines) + "\n") if yolo_lines else "",
+            encoding="utf-8",
+        )
+        # Jika ada box confuser (1..6), simpan juga preview di neg_dir/previews untuk audit visual
+        if dets:
+            neg_prev_dir = neg_dir / "previews"
+            neg_prev_dir.mkdir(parents=True, exist_ok=True)
+            prev_path = neg_prev_dir / f"{img_path.stem}.jpg"
+            if overwrite_preview or not prev_path.exists():
+                vis = draw_visualization_from_record(frame, record, img_path.stem)
+                cv2.imwrite(str(prev_path), vis, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
     return "empty"
 
@@ -423,9 +442,11 @@ def main() -> int:
             }
             json_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
 
+            pkl_n = sum(1 for d in analysis.detections if d.class_id == PKL_CLASS_ID)
+            conf_n = len(analysis.detections) - pkl_n
             print(
                 f"  [{idx:03d}/{len(image_files)}] LABELED | {img_path.name} -> "
-                f"quality={analysis.camera_quality}, PKL={len(analysis.detections)} ({analysis.model_used})"
+                f"quality={analysis.camera_quality}, PKL={pkl_n}, confuser={conf_n} ({analysis.model_used})"
             )
 
         bucket = export_labeled_record(

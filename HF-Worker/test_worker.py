@@ -26,6 +26,24 @@ class TestHfWorker(unittest.TestCase):
         self.assertEqual(len(inside), 1)
         self.assertAlmostEqual(inside[0].score, 0.88, places=2)
 
+    def test_decode_ignores_confuser_classes_non_zero(self) -> None:
+        # Format end2end: cls 0 lolos, cls 6 (becak) & cls 1 (barrier) dibuang
+        raw_e2e = np.array([[[100, 200, 200, 300, 0.82, 0], [300, 200, 400, 300, 0.94, 6]]], dtype=np.float32)
+        dets_e2e = decode_onnx_output(raw_e2e, 640, 640, 1.0, 0, 0, conf_thresh=0.30)
+        self.assertEqual(len(dets_e2e), 1)
+        self.assertEqual(dets_e2e[0].class_id, 0)
+
+        # Format raw [1, 4+7, 12]: anchor 0 = Gerobak (cls 0), anchor 1 = Becak (cls 6 menang atas cls 0)
+        raw_head = np.zeros((1, 11, 12), dtype=np.float32)
+        raw_head[0, 0:4, 0] = [150, 250, 80, 80]
+        raw_head[0, 4, 0] = 0.75
+        raw_head[0, 0:4, 1] = [400, 250, 80, 80]
+        raw_head[0, 4, 1] = 0.40
+        raw_head[0, 10, 1] = 0.90  # cls 6 (becak)
+        dets_raw = decode_onnx_output(raw_head, 640, 640, 1.0, 0, 0, conf_thresh=0.30)
+        self.assertEqual(len(dets_raw), 1)
+        self.assertAlmostEqual(dets_raw[0].score, 0.75, places=2)
+
     def test_decide_write_action_only_writes_on_new_or_increase(self) -> None:
         now = datetime.now(timezone.utc)
         self.assertEqual(decide_write_action(0, None, None, 30, now), "SKIP_ZERO")

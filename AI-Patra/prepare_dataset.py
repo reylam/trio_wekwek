@@ -36,7 +36,28 @@ IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 
 CLASS_NAMES = {
     0: "Gerobak",
+    1: "traffic_barrier",
+    2: "street_furniture",
+    3: "motorcycle_rider",
+    4: "light_glare",
+    5: "roadside_pole_box",
+    6: "becak",
 }
+PKL_CLASS_ID = 0
+
+
+def active_class_names(dataset_dir: Path) -> dict[int, str]:
+    """Kembalikan {0: 'Gerobak'} jika dataset hanya berisi kelas 0, atau seluruh 7 kelas bila ada confuser."""
+    for sp in SPLITS:
+        lbl_dir = dataset_dir / sp / "labels"
+        if not lbl_dir.exists():
+            continue
+        for p in lbl_dir.glob("*.txt"):
+            for ln in p.read_text(encoding="utf-8").splitlines():
+                parts = ln.split()
+                if parts and int(float(parts[0])) > 0:
+                    return dict(CLASS_NAMES)
+    return {0: CLASS_NAMES[0]}
 
 
 def extract_camera_group(stem: str) -> str:
@@ -277,7 +298,8 @@ def stratified_camera_group_split(
     return best_assign
 
 
-def write_data_yaml(dataset_dir: Path) -> None:
+def write_data_yaml(dataset_dir: Path, class_names: dict[int, str] | None = None) -> None:
+    names = class_names or active_class_names(dataset_dir)
     yaml_text = "\n".join(
         [
             "# PATRA | High-Angle PKL Detection Dataset (Camera-Grouped Split, 0% Leakage)",
@@ -286,9 +308,9 @@ def write_data_yaml(dataset_dir: Path) -> None:
             "val: valid/images",
             "test: test/images",
             "",
-            f"nc: {len(CLASS_NAMES)}",
+            f"nc: {len(names)}",
             "names:",
-            *[f"  {k}: {v}" for k, v in CLASS_NAMES.items()],
+            *[f"  {k}: {v}" for k, v in sorted(names.items())],
             "",
         ]
     )
@@ -386,7 +408,9 @@ def verify_dataset(dataset_dir: Path) -> bool:
             all_ok = False
 
         cls_summary = ", ".join(
-            f"{CLASS_NAMES[c]}:{cls_boxes[c]}" for c in sorted(CLASS_NAMES)
+            f"{CLASS_NAMES[c]}:{cls_boxes[c]}"
+            for c in sorted(CLASS_NAMES)
+            if c == 0 or cls_boxes[c] > 0
         )
         print(
             f"[{sp.upper():5s}] images={len(imgs):3d} | cameras={len(cams):2d} | bg={bg_count:2d} "

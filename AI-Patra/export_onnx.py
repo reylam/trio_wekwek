@@ -106,7 +106,15 @@ def main() -> int:
 
     h, w = args.imgsz
     print(f"[1/3] Export `{args.weights}` -> ONNX (opset={args.opset}, static {h}x{w}, simplify={not args.no_simplify})...")
-    exported = YOLO(str(args.weights)).export(
+    yolo_model = YOLO(str(args.weights))
+    raw_names = getattr(yolo_model, "names", None)
+    if isinstance(raw_names, dict) and raw_names:
+        class_list = [str(raw_names[k]) for k in sorted(raw_names)]
+    elif isinstance(raw_names, list) and raw_names:
+        class_list = [str(x) for x in raw_names]
+    else:
+        class_list = ["Gerobak"]
+    exported = yolo_model.export(
         format="onnx",
         imgsz=[h, w],
         opset=args.opset,
@@ -131,7 +139,8 @@ def main() -> int:
         "input": {"height": h, "width": w},
         "format": info.get("format", "unknown"),
         "output_shape": info.get("output_shape"),
-        "classes": ["PKL"],
+        "classes": class_list,
+        "target_class_id": 0,
         "letterbox_pad_value": 114,
         "source_weights": args.weights.name,
     }

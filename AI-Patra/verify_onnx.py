@@ -137,10 +137,11 @@ def parse_onnx_output(
     scores = []
 
     if arr.ndim == 2 and arr.shape[1] == 6:
-        # Format End-to-End: [N, 6] -> x1, y1, x2, y2, score, cls
+        # Format End-to-End: [N, 6] -> x1, y1, x2, y2, score, cls (hanya kelas 0 = PKL)
         for row in arr:
             score = float(row[4])
-            if score < conf_thresh:
+            cls_id = int(round(float(row[5])))
+            if cls_id != 0 or score < conf_thresh:
                 continue
             x1 = (float(row[0]) - pad_left) / scale
             y1 = (float(row[1]) - pad_top) / scale
@@ -163,8 +164,9 @@ def parse_onnx_output(
 
     for row in arr:
         cls_scores = row[4:]
-        score = float(np.max(cls_scores))
-        if score < conf_thresh:
+        cls_id = int(np.argmax(cls_scores))
+        score = float(cls_scores[cls_id])
+        if cls_id != 0 or score < conf_thresh:
             continue
         cx, cy, bw, bh = float(row[0]), float(row[1]), float(row[2]), float(row[3])
         x1 = (cx - bw / 2.0 - pad_left) / scale
@@ -235,9 +237,9 @@ def main() -> int:
             continue
         orig_h, orig_w = img_bgr.shape[:2]
 
-        # 1. PyTorch inference
+        # 1. PyTorch inference (filter hanya kelas 0 = PKL untuk parity multi-class)
         pt_res = pt_model.predict(
-            source=img_bgr, imgsz=[in_h, in_w], conf=args.conf, iou=args.iou_nms, verbose=False
+            source=img_bgr, imgsz=[in_h, in_w], conf=args.conf, iou=args.iou_nms, classes=[0], verbose=False
         )[0]
         pt_boxes = (
             pt_res.boxes.xyxy.cpu().numpy()

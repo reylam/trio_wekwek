@@ -26,7 +26,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from prepare_dataset import CLASS_NAMES, DATASET_DIR, IMG_EXTS, extract_camera_group
+from prepare_dataset import DATASET_DIR, IMG_EXTS, active_class_names, extract_camera_group
 
 AI_ROOT = Path(__file__).resolve().parent
 FOLDS_DIR = AI_ROOT / "folds"
@@ -34,10 +34,14 @@ RUNS_DIR = AI_ROOT / "runs"
 
 
 def count_boxes(img: Path) -> int:
+    """Hitung jumlah box PKL (kelas 0) untuk penyeimbangan fold antar kamera."""
     lbl = img.parent.parent / "labels" / f"{img.stem}.txt"
     if not lbl.exists():
         return 0
-    return sum(1 for ln in lbl.read_text(encoding="utf-8").splitlines() if ln.strip())
+    return sum(
+        1 for ln in lbl.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and ln.split()[0] == "0"
+    )
 
 
 def make_folds(k: int, seed: int, splits: tuple[str, ...]) -> int:
@@ -71,7 +75,8 @@ def make_folds(k: int, seed: int, splits: tuple[str, ...]) -> int:
         fold_imgs[i] += groups[c]
         fold_cams[i].append(c)
 
-    names = ", ".join(f"'{CLASS_NAMES[i]}'" for i in sorted(CLASS_NAMES))
+    class_names = active_class_names(DATASET_DIR)
+    names = ", ".join(f"'{class_names[i]}'" for i in sorted(class_names))
     test_dir = (DATASET_DIR / "test" / "images").resolve().as_posix()
     print(f"{'fold':5s} {'img':>4s} {'box':>4s} {'cam':>4s} {'bg':>4s}")
     for i in range(k):
@@ -86,7 +91,7 @@ def make_folds(k: int, seed: int, splits: tuple[str, ...]) -> int:
                 f"train: {(d / 'train.txt').resolve().as_posix()}",
                 f"val: {(d / 'val.txt').resolve().as_posix()}",
                 f"test: {test_dir}",
-                f"nc: {len(CLASS_NAMES)}",
+                f"nc: {len(class_names)}",
                 f"names: [{names}]",
                 "",
             ]),
@@ -125,14 +130,15 @@ def make_full(splits: tuple[str, ...]) -> int:
     d.mkdir(parents=True, exist_ok=True)
     (d / "train.txt").write_text("\n".join(p.resolve().as_posix() for p in imgs) + "\n", encoding="utf-8")
     (d / "val.txt").write_text("\n".join(p.resolve().as_posix() for p in val_imgs) + "\n", encoding="utf-8")
-    names = ", ".join(f"'{CLASS_NAMES[i]}'" for i in sorted(CLASS_NAMES))
+    class_names = active_class_names(DATASET_DIR)
+    names = ", ".join(f"'{class_names[i]}'" for i in sorted(class_names))
     (d / "data.yaml").write_text(
         "\n".join([
             f"# Model final: train = {'+'.join(splits)} | val = valid (OPTIMISTIS, hanya monitor) | test = test",
             f"train: {(d / 'train.txt').resolve().as_posix()}",
             f"val: {(d / 'val.txt').resolve().as_posix()}",
             f"test: {(DATASET_DIR / 'test' / 'images').resolve().as_posix()}",
-            f"nc: {len(CLASS_NAMES)}",
+            f"nc: {len(class_names)}",
             f"names: [{names}]",
             "",
         ]),

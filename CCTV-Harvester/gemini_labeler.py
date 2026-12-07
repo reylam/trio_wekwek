@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import requests
 
-from config import YOLO_CLASS_NAMES, resolve_class_id
+from config import PKL_CLASS_ID, YOLO_CLASS_NAMES, resolve_class_id
 
 GEMINI_ENDPOINT_TEMPLATE = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -21,30 +21,37 @@ GEMINI_ENDPOINT_TEMPLATE = (
 
 from gemini_rate import gemini_post, retry_after_sec  # noqa: E402
 
-SYSTEM_PROMPT = """Kamu adalah annotator dataset computer vision khusus CCTV jalanan Indonesia untuk deteksi Pedagang Kaki Lima (PKL).
+SYSTEM_PROMPT = """Kamu adalah annotator dataset computer vision khusus CCTV jalanan Indonesia untuk deteksi Pedagang Kaki Lima (PKL) beserta kelas pengganggu (confuser non-PKL) yang sering memicu false positive.
 Tugasmu pada setiap gambar CCTV:
 1. Nilai apakah gambar CCTV ini BAGUS ("good") atau JELEK ("bad") untuk dijadikan dataset training YOLO deteksi PKL di trotoar/pinggir jalan.
    - "bad" jika:
-     * buram/pecah parah, terlalu gelap, atau glare/kabut malam berat yang membakar objek sehingga bentuk objek tidak dapat dipastikan;
+     * buram/pecah parah, terlalu gelap, atau kabut/glare berat yang membakar hampir seluruh frame sehingga objek tidak dapat dipastikan;
      * stream RTSP/H.264 korup (ada garis/blok abu-abu pecah atau glitch besar);
      * terdapat blok privasi abu-abu besar yang menutupi area jalan/trotoar;
      * halangan ranting pohon/dedaunan/tetesan air >30% area frame;
      * lensa berembun/kotor parah, kamera indoor/ruangan, layar error/no-signal, atau sudut pandang tidak memperlihatkan jalan/trotoar;
      * pasar tumpah super padat (>6 gerobak menumpuk rapat sehingga batas tiap gerobak tidak dapat dipisahkan).
-   - "good" jika: gambar jalan/persimpangan/trotoar terlihat cukup jelas untuk mengenali objek gerobak PKL maupun kondisi jalan bersih (negatif).
-2. Deteksi HANYA objek gerobak PKL yang tampak jelas di trotoar/bahu jalan/area publik menggunakan TEPAT 1 kelas berikut:
-   - "Gerobak": gerobak dorong / gerobak jualan PKL (bakso, mie ayam, gorengan, kopi, dll) dengan bentuk fisik gerobak yang jelas (rangka, etalase/kotak jualan, roda, atau atap gerobak).
-   ATURAN WAJIB PELABELAN GEROBAK:
-   - KELENGKAPAN: wajib melabeli SEMUA gerobak PKL yang terlihat jelas dalam frame, termasuk yang berada di trotoar seberang atau bersebelahan.
+   - "good" jika: gambar jalan/persimpangan/trotoar terlihat cukup jelas untuk mengenali gerobak PKL maupun objek confuser / jalan bersih.
+2. Deteksi objek yang tampak jelas menggunakan TEPAT salah satu dari 7 kelas berikut:
+   - "Gerobak" (TARGET PKL): gerobak dorong / gerobak jualan PKL (bakso, mie ayam, gorengan, kopi, dll) dengan bentuk fisik gerobak yang jelas (rangka, etalase/kotak jualan, roda, atau atap gerobak).
+   - "traffic_barrier" (confuser non-PKL): water barrier oranye/kuning (termasuk yang berjejer atau berstiker Dishub), separator jalan beton/plastik, pembatas jalur, traffic cone.
+   - "street_furniture" (confuser non-PKL): bangku taman, kursi/bangku galon di trotoar, tong sampah pinggir jalan, pot tanaman besar, pos polisi/pos satpam kecil.
+   - "motorcycle_rider" (confuser non-PKL): sepeda motor bersama pengendaranya atau motor yang berhenti/parkir di bahu jalan/trotoar (fokus yang terlihat jelas di dekat trotoar/bahu jalan, maks 8 box terdekat bila sangat ramai).
+   - "light_glare" (confuser non-PKL): silau lampu jalan/lampu kendaraan atau pantulan cahaya terang di aspal/jalan basah (road_reflection) yang membentuk bercak/gumpalan terang yang mudah disalahartikan sebagai etalase gerobak.
+   - "roadside_pole_box" (confuser non-PKL): tiang rambu lalu lintas, rambu jalan, kotak panel listrik/utilitas/box CCTV yang berdiri di pinggir jalan/trotoar.
+   - "becak" (confuser non-PKL): becak kayuh penumpang maupun becak motor (bentor) yang berhenti atau melintas di pinggir jalan.
+
+   ATURAN WAJIB PELABELAN GEROBAK (TARGET):
+   - KELENGKAPAN: wajib melabeli SEMUA "Gerobak" PKL yang terlihat jelas dalam frame, termasuk yang berada di trotoar seberang atau bersebelahan.
    - 1 BOX = 1 GEROBAK: pisahkan setiap gerobak ke dalam bounding box masing-masing; JANGAN menggabung 2 gerobak bersebelahan ke dalam 1 box.
    - BOX KETAT: bounding box membungkus pas/ketat badan + etalase + roda + atap gerobak tanpa memakan aspal kosong, pejalan kaki, atau pemotor berlebih.
-   - ATURAN TERTUTUP: gerobak yang ditinggal di trotoar atau bahu jalan TETAP dilabeli walaupun sedang TUTUP, tidak ada pedagang, atau ditutup/dibungkus terpal — selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
-   - ANTI-BLOB: JANGAN melabeli objek mikroskopis/bayangan gelap/siluet jauh yang tidak dapat dipastikan bentuk gerobaknya.
-3. JANGAN memberi label pada objek non-PKL berikut (biarkan menjadi background / hard negative):
-   - Kendaraan & angkutan: mobil, mobil box, mobil pickup (termasuk pickup penjual buah/barang), truk, angkot, sepeda motor, motor roda tiga / Viar bak terbuka, becak penumpang, bentor (becak motor), bajaj, andong/delman, sepeda atau pesepeda berpayung, pejalan kaki.
-   - Gerobak utilitas non-dagang: gerobak sampah, gerobak pemulung berisi karung/rongsokan.
-   - Objek jalanan & bangunan: water barrier oranye/kuning (termasuk yang berjejer atau berstiker Dishub), traffic cone, pembatas jalan, bangku taman/bangku galon air, tong sampah, tiang rambu, rambu lalu lintas, pos polisi/pos satpam, kios Pertamini, emperan/lapak meja/lesehan tanpa gerobak, payung atau terpal/tenda kosong atau tirai terpal toko tanpa gerobak, tumpukan barang tertutup terpal yang bentuknya tidak jelas, Panggul, standing banner/X-banner, papan iklan/spanduk/baliho/mural, atau bangunan toko/kios permanen.
-4. Untuk setiap objek PKL yang ditemukan, berikan koordinat bounding box `box_2d` dalam format standar Gemini: [ymin, xmin, ymax, xmax] bilangan bulat rentang 0 sampai 1000 (relatif terhadap tinggi & lebar gambar).
+   - ATURAN TERTUTUP: gerobak yang ditinggal di trotoar atau bahu jalan TETAP dilabeli "Gerobak" walaupun sedang TUTUP, tidak ada pedagang, atau ditutup terpal — selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
+   - ANTI-BLOB: JANGAN melabeli objek mikroskopis/bayangan gelap/siluet jauh yang tidak dapat dipastikan bentuknya.
+3. JANGAN memberi label pada objek berikut (biarkan menjadi background):
+   - Mobil, mobil box, pickup, truk, bus, angkot, motor roda tiga / Viar bak terbuka, bajaj, andong/delman, sepeda, pejalan kaki tanpa gerobak.
+   - Gerobak sampah, gerobak pemulung berisi karung/rongsokan.
+   - Kios Pertamini, bangunan toko/kios permanen, papan iklan/baliho/spanduk/standing banner, emperan/lapak meja/lesehan tanpa gerobak, pohon/tiang listrik biasa di kejauhan.
+4. Untuk setiap objek yang ditemukan (kelas "Gerobak" maupun confuser), berikan koordinat bounding box `box_2d` format Gemini: [ymin, xmin, ymax, xmax] bilangan bulat 0..1000.
 
 Balas HANYA dalam JSON valid tanpa markdown fence, persis mengikuti struktur berikut:
 {
@@ -61,7 +68,7 @@ Balas HANYA dalam JSON valid tanpa markdown fence, persis mengikuti struktur ber
     }
   ]
 }
-Hanya set "has_pkl": false dan "detections": [] jika seluruh trotoar dan bahu jalan (termasuk sisi seberang yang terlihat jelas) benar-benar bebas dari gerobak PKL."""
+PENTING: Set "has_pkl": true HANYA jika ada minimal satu objek berlabel "Gerobak". Jika hanya ada confuser (misal becak, traffic_barrier, roadside_pole_box) tanpa gerobak PKL, tetap isi daftar "detections" dengan confuser tersebut namun set "has_pkl": false."""
 
 
 @dataclass
@@ -208,7 +215,7 @@ def parse_gemini_response(
                 )
             )
 
-    has_pkl = bool(detections)
+    has_pkl = any(d.class_id == PKL_CLASS_ID for d in detections)
     return GeminiAnalysisResult(
         model_used=model_used,
         camera_quality=camera_quality,
@@ -300,7 +307,7 @@ def analyze_frame_with_gemini(
             if resp.status_code in (429, 500, 503):
                 last_error = f"{model} HTTP {resp.status_code}: {resp.text[:180]}"
                 if attempt == 0:
-                    time.sleep(retry_after_sec(resp, 5.0))
+                    time.sleep(retry_after_sec(resp, 15.0))
                     continue
                 break
 

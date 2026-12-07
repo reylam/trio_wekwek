@@ -40,10 +40,10 @@ RUNS_DIR = AI_ROOT / "runs"
 
 # Nilai preset menimpa default argparse HANYA untuk argumen yang tidak diketik user.
 PRESETS: dict[str, dict] = {
-    # Rekomendasi utama: train square 960 (mosaic), export rect 544x960 untuk browser.
-    # Jadwal pendek terbukti di 5-fold kamera: 30 ep + mosaic s/d akhir = 0.365±0.045 mAP50,
-    # vs 80 ep + close_mosaic 15 = 0.269±0.022 (overfit mulai ~ep 15; close_mosaic memperparah).
+    # Baseline stabil untuk dataset kecil (<500 box): 30 ep, freeze backbone 10 layer, mosaic s/d akhir.
     "v5_960": dict(imgsz=960, batch=8, epochs=30, close_mosaic=0, name="v5_yolo26n_960"),
+    # Preset lanjutan untuk dataset lebih besar (>=500 box / multi-class confuser): partial unfreeze + 50 ep.
+    "v12_960": dict(imgsz=960, batch=8, epochs=50, freeze=4, close_mosaic=10, name="v12_yolo26n_960"),
     # Baseline pembanding di resolusi lama.
     "v5_640": dict(imgsz=640, batch=16, epochs=30, close_mosaic=0, name="v5_yolo26n_640"),
     # Teacher besar (offline, untuk pseudo-label 594 stream HLS) | TIDAK untuk browser.
@@ -87,7 +87,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--name", type=str, default="v5_yolo26n_960", help="Nama folder eksperimen di runs/")
     p.add_argument("--eval-split", type=str, choices=("valid", "test", "none"), default="valid")
     p.add_argument("--no-copy-best", action="store_true", help="Jangan timpa AI-Patra/model/best.pt")
-    p.add_argument("--multi-cls", action="store_true", help="Latih 2 kelas (Emperan/Gerobak) terpisah")
+    p.add_argument("--multi-cls", action="store_true", help="Latih multi-kelas (otomatis aktif jika data.yaml nc > 1)")
+    p.add_argument("--force-single-cls", action="store_true", help="Paksa single_cls=True walau data.yaml nc > 1 (hati-hati: menggabungkan semua kelas jadi 0)")
     p.add_argument("--skip-audit", action="store_true", help="Lewati audit integritas dataset")
 
     args = p.parse_args()
@@ -106,6 +107,20 @@ def parse_args() -> argparse.Namespace:
 
 def defaults_lr0(parser: argparse.ArgumentParser) -> float:
     return next(a.default for a in parser._actions if a.dest == "lr0")
+
+
+def read_yaml_nc(data_yaml: Path) -> int:
+    """Baca `nc:` dari data.yaml tanpa bergantung pada PyYAML agar multi-class confuser tidak pernah terkolaps."""
+    if not data_yaml.exists():
+        return 1
+    for line in data_yaml.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if s.startswith("nc:"):
+            try:
+                return int(s.split(":", 1)[1].strip())
+            except ValueError:
+                return 1
+    return 1
 
 
 def is_standard_layout(data_yaml: Path) -> bool:
@@ -138,7 +153,18 @@ def main() -> int:
         print("[ERR] Package `ultralytics` belum terpasang. Jalankan: pip install -r AI-Patra/requirements.txt")
         return 1
 
-    single_cls = not args.multi_cls
+    yaml_nc = read_yaml_nc(args.data)
+    if yaml_nc > 1 and not args.force_single_cls:
+        single_cls = False
+    else:
+        single_cls = not args.multi_cls
+    if yaml_nc > 1 and single_cls:
+        print("[WARN] --force-single-cls aktif pada data.yaml dengan nc > 1: semua kelas confuser akan digabung ke kelas 0!")
+    if is_standard_layout(args.data) and not args.no_copy_best:
+        print(
+            "[WARN] Training memakai dataset/data.yaml (hanya split train, tanpa valid) sambil menimpa model/best.pt.\n"
+            "       Untuk model final gunakan `python AI-Patra/kfold_camera.py full` lalu `--data AI-Patra/folds/full/data.yaml`."
+        )
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     model_path = resolve_model_path(args.model)

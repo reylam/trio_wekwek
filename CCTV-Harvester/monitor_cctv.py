@@ -37,11 +37,15 @@ from capture_roi_loop import select_round_cameras
 from config import (
     CLASS_COLORS_BGR,
     DEFAULT_CATALOG_PATH,
+    DEFAULT_EXCLUDE_CITIES,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_STATE_DIR,
+    NON_JAKARTA_CITY_PRIORITY,
+    PKL_CLASS_ID,
     YOLO_CLASS_NAMES,
     get_gemini_api_key,
     get_gemini_model_chain,
+    parse_exclude_cities,
 )
 from frame_budget import FrameBudget, add_budget_args, budget_from_args
 from gemini_labeler import GeminiAnalysisResult, analyze_frame_with_gemini
@@ -74,13 +78,19 @@ def parse_args() -> argparse.Namespace:
         "--city",
         type=str,
         default="",
-        help="Filter nama kota (substring, mis. 'Semarang', 'Jakarta', 'Bandung')",
+        help="Filter nama kota (substring, mis. 'Yogyakarta', 'Semarang', 'Bandung')",
+    )
+    parser.add_argument(
+        "--exclude-city",
+        type=str,
+        default=",".join(DEFAULT_EXCLUDE_CITIES),
+        help="Kota yang dilewati (koma-terpisah, default: 'jakarta' agar dataset menyebar; isi '' untuk ikutkan semua)",
     )
     parser.add_argument(
         "--max-cameras",
         type=int,
-        default=25,
-        help="Maksimal kamera yang diperiksa per putaran (default: 25)",
+        default=15,
+        help="Maksimal kamera yang diperiksa per putaran (default: 15 agar anti-burst)",
     )
     parser.add_argument(
         "--min-conf",
@@ -97,8 +107,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--workers",
         type=int,
-        default=6,
-        help="Jumlah thread paralel saat mengambil frame HLS CCTV (default: 6)",
+        default=4,
+        help="Jumlah thread paralel saat mengambil frame HLS CCTV (default: 4)",
     )
     parser.add_argument(
         "--no-rotate",
@@ -114,7 +124,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--single-class",
         action="store_true",
-        help="Simpan semua PKL sebagai 1 kelas (0: PKL). Default: 2 kelas (Emperan, Gerobak) sesuai data.yaml PATRA.",
+        help="Hanya simpan kelas 0 (Gerobak/PKL) dan abaikan kelas confuser 1..6.",
+    )
+    parser.add_argument(
+        "--include-negatives",
+        action="store_true",
+        help="Ikut simpan frame bagus 0-PKL (termasuk label confuser 1..6 + preview) ke .state/dataset_negatif_bersih/",
     )
     parser.add_argument(
         "--skip-known-bad",
@@ -124,8 +139,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--delay-sec",
         type=float,
-        default=0.8,
-        help="Jeda antar panggilan Gemini API dalam detik untuk menjaga rate limit (default: 0.8)",
+        default=7.5,
+        help="Jeda antar panggilan Gemini API dalam detik untuk menjaga rate limit (default: 7.5 detik / ~8 RPM)",
     )
     parser.add_argument(
         "--loop",
@@ -246,23 +261,18 @@ def save_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def load_cameras(catalog_path: Path, city_filter: str) -> list[dict[str, Any]]:
+def load_cameras(
+    catalog_path: Path,
+    city_filter: str,
+    exclude_cities: tuple[str, ...] = DEFAULT_EXCLUDE_CITIES,
+) -> list[dict[str, Any]]:
     if not catalog_path.exists():
         raise FileNotFoundError(f"Katalog CCTV tidak ditemukan: {catalog_path}")
     raw = json.loads(catalog_path.read_text(encoding="utf-8"))
     cameras = raw.get("cameras", []) if isinstance(raw, dict) else raw
 
-    city_priority = {
-        "Kota Jakarta Pusat": 0,
-        "Kota Semarang": 1,
-        "Kota Bandung": 2,
-        "Kota Yogyakarta": 3,
-        "Kota Jakarta Selatan": 4,
-        "Kota Jakarta Barat": 5,
-        "Kota Jakarta Timur": 6,
-    }
-
     q = city_filter.strip().lower()
+    excludes = tuple(ex for ex in exclude_cities if ex and ex not in q)
     filtered = [
         c
         for c in cameras
@@ -270,8 +280,9 @@ def load_cameras(catalog_path: Path, city_filter: str) -> list[dict[str, Any]]:
         and c.get("stream_type") == "hls"
         and c.get("stream_url")
         and (not q or q in str(c.get("city", "")).lower() or q in str(c.get("name", "")).lower())
+        and not any(ex in str(c.get("city", "")).lower() for ex in excludes)
     ]
-    filtered.sort(key=lambda c: (city_priority.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
+    filtered.sort(key=lambda c: (NON_JAKARTA_CITY_PRIORITY.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
     return filtered
 
 
@@ -422,6 +433,8 @@ def run_scan_round(
             continue
 
         # Kamera dinyatakan BAGUS | catat status di state internal (tanpa simpan sampel non-PKL)
+        pkl_count = sum(1 for d in analysis.detections if d.class_id == PKL_CLASS_ID)
+        conf_count = len(analysis.detections) - pkl_count
         quality_report["cctv_bagus"][cam_id] = {
             "id": cam_id,
             "name": cam_name,
@@ -432,13 +445,14 @@ def run_scan_round(
             "scene_summary": analysis.scene_summary,
             "metrics": qres.to_dict(),
             "last_has_pkl": analysis.has_pkl,
-            "last_pkl_count": len(analysis.detections),
+            "last_pkl_count": pkl_count,
+            "last_confuser_count": conf_count,
             "model_used": analysis.model_used,
             "checked_at": now_iso,
         }
         quality_report["cctv_jelek"].pop(cam_id, None)
 
-        if analysis.has_pkl and analysis.detections:
+        if analysis.has_pkl and pkl_count > 0:
             stats["good_pkl"] += 1
             img_path = dirs["pkl_images"] / f"{base_stem}.jpg"
             lbl_path = dirs["pkl_labels"] / f"{base_stem}.txt"
@@ -458,7 +472,7 @@ def run_scan_round(
             )
             print(
                 f"  [{stats['checked']:02d}] PKL TERDETEKSI   | {cam_city} | {cam_name} "
-                f"-> {len(analysis.detections)} objek [{classes_found}]"
+                f"-> PKL={pkl_count}, confuser={conf_count} [{classes_found}]"
                 + (f" | frame {budget.frames_of(cam_id)}/{budget.max_frames}" if budget.enabled else "")
             )
             manifest.append(
@@ -476,11 +490,32 @@ def run_scan_round(
             )
         else:
             stats["good_clean"] += 1
-            budget.record_attempt(cam_id, None)
-            print(
-                f"  [{stats['checked']:02d}] BAGUS (0 PKL)    | {cam_city} | {cam_name} "
-                f"-> dilewati (hanya simpan PKL)"
-            )
+            if getattr(args, "include_negatives", False):
+                neg_root = dirs["state"] / "dataset_negatif_bersih"
+                for sub in ("images", "labels", "previews"):
+                    (neg_root / sub).mkdir(parents=True, exist_ok=True)
+                cv2.imwrite(str(neg_root / "images" / f"{base_stem}.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, 94])
+                (neg_root / "labels" / f"{base_stem}.txt").write_text(
+                    ("\n".join(d.to_yolo_line() for d in analysis.detections) + "\n") if analysis.detections else "",
+                    encoding="utf-8",
+                )
+                if analysis.detections:
+                    cv2.imwrite(
+                        str(neg_root / "previews" / f"{base_stem}.jpg"),
+                        draw_yolo_preview(frame, analysis),
+                        [cv2.IMWRITE_JPEG_QUALITY, 90],
+                    )
+                budget.record_attempt(cam_id, base_stem)
+                print(
+                    f"  [{stats['checked']:02d}] NEGATIF/CONFUSER | {cam_city} | {cam_name} "
+                    f"-> 0 PKL, confuser={conf_count} (disimpan ke dataset_negatif_bersih)"
+                )
+            else:
+                budget.record_attempt(cam_id, None)
+                print(
+                    f"  [{stats['checked']:02d}] BAGUS (0 PKL)    | {cam_city} | {cam_name} "
+                    f"-> dilewati (confuser={conf_count}; tambah --include-negatives untuk simpan)"
+                )
 
         # Simpan progres bertahap setiap kamera bagus supaya aman jika dihentikan Ctrl+C
         quality_report["updated_at"] = now_iso
@@ -525,7 +560,7 @@ def main() -> int:
     api_key = get_gemini_api_key()
     model_chain = get_gemini_model_chain(args.model or None)
     dirs = ensure_output_dirs(args.out_dir, single_class=args.single_class, state_dir=args.state_dir)
-    cameras = load_cameras(args.catalog, args.city)
+    cameras = load_cameras(args.catalog, args.city, exclude_cities=parse_exclude_cities(args.exclude_city))
 
     if not cameras:
         print("Tidak ada kamera HLS yang cocok dengan filter.")

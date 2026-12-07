@@ -128,25 +128,30 @@ export function parseYoloOutput(
   const d2 = dims[2] ?? 0;
 
   // Format A: End-to-End NMS built-in [1, N, 6] -> (x1, y1, x2, y2, score, cls)
+  // Hanya kelas 0 (Gerobak/PKL) yang diloloskan; kelas 1..N adalah confuser non-PKL.
   if (dims.length === 3 && d2 === 6) {
     for (let i = 0; i < d1; i++) {
       const off = i * 6;
       const score = data[off + 4];
+      const clsId = data[off + 5];
       const rx1 = data[off];
       const ry1 = data[off + 1];
       const rx2 = data[off + 2];
       const ry2 = data[off + 3];
       if (
         score === undefined ||
+        clsId === undefined ||
         rx1 === undefined ||
         ry1 === undefined ||
         rx2 === undefined ||
         ry2 === undefined ||
         !Number.isFinite(score) ||
+        !Number.isFinite(clsId) ||
         !Number.isFinite(rx1) ||
         !Number.isFinite(ry1) ||
         !Number.isFinite(rx2) ||
         !Number.isFinite(ry2) ||
+        Math.round(clsId) !== 0 ||
         score < confThresh
       ) {
         continue;
@@ -177,16 +182,19 @@ export function parseYoloOutput(
     const numClasses = numAttrs - 4;
 
     for (let i = 0; i < numAnchors; i++) {
-      let maxScore = 0;
+      let maxScore = -1;
+      let bestClass = -1;
       for (let c = 0; c < numClasses; c++) {
         const s = channelsFirst
           ? data[(4 + c) * numAnchors + i]
           : data[i * numAttrs + 4 + c];
         if (s !== undefined && Number.isFinite(s) && s > maxScore) {
           maxScore = s;
+          bestClass = c;
         }
       }
-      if (!Number.isFinite(maxScore) || maxScore < confThresh) continue;
+      // Hanya loloskan bila kelas pemenang (argmax) adalah 0 (Gerobak/PKL); abaikan confuser 1..N
+      if (bestClass !== 0 || !Number.isFinite(maxScore) || maxScore < confThresh) continue;
 
       const cx = channelsFirst ? data[i] : data[i * numAttrs];
       const cy = channelsFirst ? data[numAnchors + i] : data[i * numAttrs + 1];
