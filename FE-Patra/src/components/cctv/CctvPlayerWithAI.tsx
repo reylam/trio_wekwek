@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import Hls from 'hls.js';
 import {
   AlertTriangle,
@@ -64,77 +64,6 @@ const TRACKER_BIRTH_CONF = 0.35;
 /** Inferensi hanya pada area ROI trotoar (+margin) agar PKL kecil tampil lebih besar */
 const ROI_CROP_INFERENCE = true;
 
-/** Preset cepat poligon ROI trotoar/bahu jalan (1-klik di Mode Edit ROI, mendukung 1 & 2 zona) */
-const ROI_TROTOAR_PRESETS: Array<{ label: string; polygons: NormalizedSinglePolygon[] }> = [
-  {
-    label: 'Bahu Kiri',
-    polygons: [
-      [
-        [0.0, 0.42],
-        [0.38, 0.42],
-        [0.28, 1.0],
-        [0.0, 1.0],
-      ],
-    ],
-  },
-  {
-    label: 'Bahu Kanan',
-    polygons: [
-      [
-        [0.62, 0.42],
-        [1.0, 0.42],
-        [1.0, 1.0],
-        [0.72, 1.0],
-      ],
-    ],
-  },
-  {
-    label: 'Trotoar Bawah',
-    polygons: [
-      [
-        [0.02, 0.52],
-        [0.98, 0.52],
-        [1.0, 1.0],
-        [0.0, 1.0],
-      ],
-    ],
-  },
-  {
-    label: '2 Sisi (Kiri+Kanan)',
-    polygons: [
-      [
-        [0.0, 0.42],
-        [0.34, 0.42],
-        [0.26, 1.0],
-        [0.0, 1.0],
-      ],
-      [
-        [0.66, 0.42],
-        [1.0, 0.42],
-        [1.0, 1.0],
-        [0.74, 1.0],
-      ],
-    ],
-  },
-  {
-    label: 'Bawah+Seberang',
-    polygons: [
-      [
-        [0.0, 0.72],
-        [1.0, 0.72],
-        [1.0, 1.0],
-        [0.0, 1.0],
-      ],
-      [
-        [0.08, 0.38],
-        [0.92, 0.38],
-        [0.92, 0.52],
-        [0.08, 0.52],
-      ],
-    ],
-  },
-];
-
 export interface ExtendedCctvPlayerProps extends CctvPlayerWithAIProps {
   onViewOnMap?: () => void;
 }
@@ -169,9 +98,10 @@ export default function CctvPlayerWithAI({
     camera.roiPolygon ?? null,
   );
   const [isEditingRoi, setIsEditingRoi] = useState(false);
-  const [draftPolygons, setDraftPolygons] = useState<NormalizedSinglePolygon[]>([]);
-  const [draftRoi, setDraftRoi] = useState<NormalizedSinglePolygon>([]);
+  const [editZones, setEditZones] = useState<NormalizedSinglePolygon[]>([]);
+  const [selectedZoneIdx, setSelectedZoneIdx] = useState(0);
   const [isSavingRoi, setIsSavingRoi] = useState(false);
+  const [roiError, setRoiError] = useState<string | null>(null);
 
   const [telemetry, setTelemetry] = useState<CctvLiveTelemetry>({
     streamStatus: 'INITIALIZING',
@@ -187,8 +117,10 @@ export default function CctvPlayerWithAI({
   const showRoiRef = useRef(showRoi);
   const activeRoiRef = useRef<NormalizedPolygon | null>(activeRoi);
   const isEditingRoiRef = useRef(isEditingRoi);
-  const draftPolygonsRef = useRef<NormalizedSinglePolygon[]>(draftPolygons);
-  const draftRoiRef = useRef<NormalizedSinglePolygon>(draftRoi);
+  const editZonesRef = useRef<NormalizedSinglePolygon[]>(editZones);
+  const selectedZoneIdxRef = useRef(selectedZoneIdx);
+  const draggingVertexRef = useRef<{ zoneIdx: number; ptIdx: number } | null>(null);
+  const didDragRef = useRef(false);
   const tracksRef = useRef<TrackedObjectOverlay[]>([]);
   const streamStatusRef = useRef<CctvStreamStatus>(streamStatus);
   const corsRestrictedRef = useRef(corsRestricted);
@@ -201,8 +133,9 @@ export default function CctvPlayerWithAI({
   useEffect(() => {
     setActiveRoi(camera.roiPolygon ?? null);
     setIsEditingRoi(false);
-    setDraftPolygons([]);
-    setDraftRoi([]);
+    setEditZones([]);
+    setSelectedZoneIdx(0);
+    setRoiError(null);
     tracksRef.current = [];
   }, [camera.id, camera.roiPolygon]);
 
@@ -220,9 +153,9 @@ export default function CctvPlayerWithAI({
 
   useEffect(() => {
     isEditingRoiRef.current = isEditingRoi;
-    draftPolygonsRef.current = draftPolygons;
-    draftRoiRef.current = draftRoi;
-  }, [isEditingRoi, draftPolygons, draftRoi]);
+    editZonesRef.current = editZones;
+    selectedZoneIdxRef.current = selectedZoneIdx;
+  }, [isEditingRoi, editZones, selectedZoneIdx]);
 
   useEffect(() => {
     streamStatusRef.current = streamStatus;
@@ -504,33 +437,15 @@ export default function CctvPlayerWithAI({
       ctx.restore();
     };
 
-    // A. Mode Edit ROI interaktif (mendukung multi-zona: draftPolygons + zona aktif draftRoi)
+    // A. Mode Edit ROI interaktif (memuat ROI yang sudah ada; bisa pilih zona & geser titik langsung)
     if (isEditingRoiRef.current) {
-      const donePolys = draftPolygonsRef.current;
-      const pts = draftRoiRef.current;
+      const zones = editZonesRef.current;
+      const selIdx = Math.min(selectedZoneIdxRef.current, Math.max(0, zones.length - 1));
 
-      donePolys.forEach((poly, zIdx) => {
-        if (poly.length < 3) return;
-        ctx.save();
-        ctx.beginPath();
-        poly.forEach(([nx, ny], idx) => {
-          const px = nx * w;
-          const py = ny * h;
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(249, 115, 22, 0.20)';
-        ctx.fill();
-        ctx.strokeStyle = '#FB923C';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.restore();
-        const topPt = poly.reduce((acc, p) => (p[1] < acc[1] ? p : acc), poly[0]!);
-        drawRoiLabel(topPt[0] * w, topPt[1] * h - 6, `ZONA ${zIdx + 1} (SIAP)`, 'rgba(234, 88, 12, 0.92)');
-      });
-
-      if (pts.length > 0) {
+      zones.forEach((pts, zIdx) => {
+        if (pts.length === 0) return;
+        const isSelected = zIdx === selIdx;
+        const isSecond = zIdx % 2 === 1;
         ctx.save();
         ctx.beginPath();
         pts.forEach(([nx, ny], idx) => {
@@ -541,12 +456,16 @@ export default function CctvPlayerWithAI({
         });
         if (pts.length >= 3) {
           ctx.closePath();
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.18)';
+          ctx.fillStyle = isSelected
+            ? isSecond
+              ? 'rgba(249, 115, 22, 0.24)'
+              : 'rgba(239, 68, 68, 0.22)'
+            : 'rgba(148, 163, 184, 0.14)';
           ctx.fill();
         }
-        ctx.strokeStyle = '#F87171';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = isSelected ? (isSecond ? '#FB923C' : '#F87171') : '#CBD5E1';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.setLineDash(isSelected ? [8, 5] : [6, 6]);
         ctx.stroke();
         ctx.setLineDash([]);
 
@@ -554,28 +473,33 @@ export default function CctvPlayerWithAI({
           const px = nx * w;
           const py = ny * h;
           ctx.beginPath();
-          ctx.arc(px, py, 7, 0, Math.PI * 2);
-          ctx.fillStyle = '#DC2626';
+          ctx.arc(px, py, isSelected ? 8 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? (isSecond ? '#EA580C' : '#DC2626') : '#64748B';
           ctx.fill();
           ctx.lineWidth = 2;
           ctx.strokeStyle = '#FFFFFF';
           ctx.stroke();
 
-          ctx.fillStyle = '#FFFFFF';
-          ctx.font = '700 10px "JetBrains Mono", monospace';
-          ctx.fillText(String(idx + 1), px - 3, py + 3.5);
+          if (isSelected) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '700 10px "JetBrains Mono", monospace';
+            ctx.fillText(String(idx + 1), px - 3, py + 3.5);
+          }
         });
         ctx.restore();
-      }
-      const readyCount = donePolys.length + (pts.length >= 3 ? 1 : 0);
-      drawRoiLabel(
-        18,
-        h - 24,
-        readyCount === 0
-          ? `MODE EDIT ROI: Klik min. 3 titik atau pilih preset (${pts.length}/3)`
-          : `MODE EDIT ROI: ${readyCount} zona siap (${pts.length} titik aktif) • klik "+ Zona" untuk trotoar ke-2 atau "Simpan ROI"`,
-        'rgba(185, 28, 28, 0.92)',
-      );
+
+        const topPt = pts.reduce((acc, p) => (p[1] < acc[1] ? p : acc), pts[0]!);
+        drawRoiLabel(
+          topPt[0] * w,
+          topPt[1] * h - 8,
+          isSelected ? `ROI ${zIdx + 1}` : `ROI ${zIdx + 1}`,
+          isSelected
+            ? isSecond
+              ? 'rgba(234, 88, 12, 0.94)'
+              : 'rgba(220, 38, 38, 0.94)'
+            : 'rgba(51, 65, 85, 0.85)',
+        );
+      });
     } else if (showRoiRef.current) {
       // B. Visual ROI Trotoar (1 atau multi poligon / full-frame)
       const polys = toRoiPolygons(activeRoiRef.current);
@@ -867,7 +791,7 @@ export default function CctvPlayerWithAI({
   // Redraw overlay langsung ketika toggle visual AI/ROI atau draft titik ROI berubah
   useEffect(() => {
     drawOverlay(tracksRef.current);
-  }, [aiEnabled, showRoi, activeRoi, isEditingRoi, draftPolygons, draftRoi, drawOverlay]);
+  }, [aiEnabled, showRoi, activeRoi, isEditingRoi, editZones, selectedZoneIdx, drawOverlay]);
 
   // Sync status fullscreen
   useEffect(() => {
@@ -876,36 +800,148 @@ export default function CctvPlayerWithAI({
     return () => document.removeEventListener('fullscreenchange', handler);
   }, []);
 
-  const handleOverlayClick = (e: MouseEvent<HTMLCanvasElement>) => {
+  const getCanvasNormCoords = (clientX: number, clientY: number, canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const nx = Number(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)).toFixed(4));
+    const ny = Number(Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)).toFixed(4));
+    return { nx, ny, rect };
+  };
+
+  const findNearbyVertex = (
+    clientX: number,
+    clientY: number,
+    rect: DOMRect,
+  ): { zoneIdx: number; ptIdx: number } | null => {
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const hitRadius = 16;
+    const zones = editZonesRef.current;
+    // Prioritaskan titik pada zona yang sedang dipilih terlebih dahulu
+    const order = [
+      selectedZoneIdxRef.current,
+      ...zones.map((_, i) => i).filter((i) => i !== selectedZoneIdxRef.current),
+    ];
+    for (const zIdx of order) {
+      const pts = zones[zIdx];
+      if (!pts) continue;
+      for (let ptIdx = 0; ptIdx < pts.length; ptIdx++) {
+        const [nx, ny] = pts[ptIdx]!;
+        if (Math.hypot(nx * rect.width - px, ny * rect.height - py) <= hitRadius) {
+          return { zoneIdx: zIdx, ptIdx };
+        }
+      }
+    }
+    return null;
+  };
+
+  const handleOverlayPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!isEditingRoi || e.button !== 0) return;
+    const coords = getCanvasNormCoords(e.clientX, e.clientY, e.currentTarget);
+    if (!coords) return;
+    const hit = findNearbyVertex(e.clientX, e.clientY, coords.rect);
+    if (hit) {
+      draggingVertexRef.current = hit;
+      didDragRef.current = false;
+      setSelectedZoneIdx(hit.zoneIdx);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } else {
+      draggingVertexRef.current = null;
+      didDragRef.current = false;
+    }
+  };
+
+  const handleOverlayPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!isEditingRoi || !draggingVertexRef.current) return;
+    const coords = getCanvasNormCoords(e.clientX, e.clientY, e.currentTarget);
+    if (!coords) return;
+    const { zoneIdx, ptIdx } = draggingVertexRef.current;
+    didDragRef.current = true;
+    setEditZones((prev) =>
+      prev.map((pts, zi) =>
+        zi === zoneIdx
+          ? pts.map((pt, pi) => (pi === ptIdx ? ([coords.nx, coords.ny] as [number, number]) : pt))
+          : pts,
+      ),
+    );
+  };
+
+  const handleOverlayPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!isEditingRoi || e.button !== 0) return;
+    if (draggingVertexRef.current) {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      draggingVertexRef.current = null;
+      return;
+    }
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
+    const coords = getCanvasNormCoords(e.clientX, e.clientY, e.currentTarget);
+    if (!coords) return;
+    setEditZones((prev) => {
+      const next = prev.length > 0 ? [...prev] : [[]];
+      const idx = Math.min(selectedZoneIdxRef.current, next.length - 1);
+      next[idx] = [...(next[idx] ?? []), [coords.nx, coords.ny]];
+      return next;
+    });
+  };
+
+  const handleOverlayContextMenu = (e: MouseEvent<HTMLCanvasElement>) => {
     if (!isEditingRoi) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = Number(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)).toFixed(4));
-    const ny = Number(Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)).toFixed(4));
-    setDraftRoi((prev) => [...prev, [nx, ny]]);
+    e.preventDefault();
+    const coords = getCanvasNormCoords(e.clientX, e.clientY, e.currentTarget);
+    if (!coords) return;
+    const hit = findNearbyVertex(e.clientX, e.clientY, coords.rect);
+    if (!hit) return;
+    setEditZones((prev) =>
+      prev.map((pts, zi) => (zi === hit.zoneIdx ? pts.filter((_, pi) => pi !== hit.ptIdx) : pts)),
+    );
+  };
+
+  const toggleEditRoi = () => {
+    setRoiError(null);
+    if (isEditingRoi) {
+      setIsEditingRoi(false);
+      setEditZones([]);
+      setSelectedZoneIdx(0);
+    } else {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+      const existing = toRoiPolygons(activeRoi).map((poly) =>
+        poly.map(([x, y]) => [x, y] as [number, number]),
+      );
+      setShowRoi(true);
+      setEditZones(existing.length > 0 ? existing : [[]]);
+      setSelectedZoneIdx(0);
+      setIsEditingRoi(true);
+    }
   };
 
   const handleSaveRoi = async (polygon: NormalizedPolygon | null) => {
     setIsSavingRoi(true);
+    setRoiError(null);
     try {
       await cctvApi.updateRoi(camera.id, polygon);
       setActiveRoi(polygon);
       setIsEditingRoi(false);
-      setDraftPolygons([]);
-      setDraftRoi([]);
+      setEditZones([]);
+      setSelectedZoneIdx(0);
       setShowRoi(true);
+    } catch (err) {
+      setRoiError(err instanceof Error ? err.message : 'Gagal menyimpan ROI ke server.');
     } finally {
       setIsSavingRoi(false);
     }
   };
 
   const buildDraftRoiPayload = (): NormalizedPolygon | null => {
-    const all: NormalizedSinglePolygon[] = [
-      ...draftPolygons,
-      ...(draftRoi.length >= 3 ? [draftRoi] : []),
-    ];
-    if (all.length === 0) return null;
-    return all.length === 1 ? all[0]! : all;
+    const valid = editZones.filter((pts) => pts.length >= 3);
+    if (valid.length === 0) return null;
+    return valid.length === 1 ? valid[0]! : valid;
   };
 
   const toggleFullscreen = async () => {
@@ -942,8 +978,11 @@ export default function CctvPlayerWithAI({
     }
   };
 
-  const hasRoi = toRoiPolygons(activeRoi).length > 0;
-  const draftReadyZones = draftPolygons.length + (draftRoi.length >= 3 ? 1 : 0);
+  const activeRoiPolygons = toRoiPolygons(activeRoi);
+  const hasRoi = activeRoiPolygons.length > 0;
+  const safeSelectedZoneIdx = Math.min(selectedZoneIdx, Math.max(0, editZones.length - 1));
+  const selectedZonePts = editZones[safeSelectedZoneIdx] ?? [];
+  const draftReadyZones = editZones.filter((pts) => pts.length >= 3).length;
   const canCapture = streamStatus === 'LIVE_HLS' && !corsRestricted;
 
   return (
@@ -991,9 +1030,12 @@ export default function CctvPlayerWithAI({
               ref={overlayCanvasRef}
               width={960}
               height={540}
-              onClick={handleOverlayClick}
+              onPointerDown={handleOverlayPointerDown}
+              onPointerMove={handleOverlayPointerMove}
+              onPointerUp={handleOverlayPointerUp}
+              onContextMenu={handleOverlayContextMenu}
               className={cn(
-                'absolute inset-0 h-full w-full',
+                'absolute inset-0 h-full w-full touch-none',
                 isEditingRoi ? 'z-10 cursor-crosshair' : 'pointer-events-none',
               )}
             />
@@ -1038,8 +1080,9 @@ export default function CctvPlayerWithAI({
             </div>
           )}
 
-          {/* Top-Left Stream & AI Model Status Pill */}
-          <div className="absolute left-2.5 top-2.5 z-20 flex flex-wrap items-center gap-1.5 sm:left-4 sm:top-4 sm:gap-2">
+          {/* Top-Left Stream & AI Model Status Pill (disembunyikan saat Edit ROI agar 100% video bebas hambatan) */}
+          {!isEditingRoi && (
+            <div className="absolute left-2.5 top-2.5 z-20 flex flex-wrap items-center gap-1.5 sm:left-4 sm:top-4 sm:gap-2">
             {streamStatus === 'INITIALIZING' && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm sm:px-3 sm:py-1 sm:text-xs">
                 <Loader2 className="h-3 w-3 animate-spin text-accent sm:h-3.5 sm:w-3.5" />
@@ -1073,130 +1116,38 @@ export default function CctvPlayerWithAI({
                   : 'Model ONNX Error'}
             </span>
             <span className="hidden rounded-full bg-slate-900/75 px-2.5 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-sm sm:inline-flex">
-              {hasRoi ? `ROI Trotoar (${activeRoi?.length} titik)` : 'Area Penuh (Full-Frame)'}
+              {hasRoi
+                ? activeRoiPolygons.length > 1
+                  ? `ROI Trotoar (${activeRoiPolygons.length} zona)`
+                  : `ROI Trotoar (${activeRoiPolygons[0]!.length} titik)`
+                : 'Area Penuh (Full-Frame)'}
             </span>
           </div>
-
-          {/* Top-Right ROI Drawing Controls saat Mode Edit ROI aktif */}
-          {isEditingRoi && (
-            <div className="animate-patra-enter absolute right-2.5 top-2.5 z-20 flex max-w-[calc(100%-1.25rem)] flex-wrap items-center justify-end gap-1.5 rounded-xl bg-slate-950/85 p-1.5 shadow-lg backdrop-blur-sm sm:right-4 sm:top-4 sm:p-2">
-              {ROI_TROTOAR_PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  disabled={isSavingRoi}
-                  onClick={() => {
-                    if (preset.polygons.length > 1) {
-                      setDraftPolygons(preset.polygons.slice(0, -1));
-                      setDraftRoi(preset.polygons[preset.polygons.length - 1]!);
-                    } else {
-                      setDraftPolygons([]);
-                      setDraftRoi(preset.polygons[0]!);
-                    }
-                  }}
-                  title={`Terapkan preset ${preset.label} (tinggal klik Simpan ROI)`}
-                  className="inline-flex items-center rounded-lg bg-sky-700/90 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-sky-600 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
-                >
-                  {preset.label}
-                </button>
-              ))}
-              {draftPolygons.length < 3 && (
-                <button
-                  type="button"
-                  disabled={draftRoi.length < 3 || isSavingRoi}
-                  onClick={() => {
-                    setDraftPolygons((prev) => [...prev, draftRoi]);
-                    setDraftRoi([]);
-                  }}
-                  title="Kunci zona ini lalu gambar poligon trotoar terpisah lainnya (maks 4 zona)"
-                  className="inline-flex items-center rounded-lg bg-orange-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-orange-500 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
-                >
-                  + Zona {draftPolygons.length + 2}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={draftReadyZones === 0 || isSavingRoi}
-                onClick={() => void handleSaveRoi(buildDraftRoiPayload())}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
-              >
-                <Check className="h-3.5 w-3.5" />
-                Simpan ROI{draftReadyZones > 1 ? ` (${draftReadyZones})` : ''}
-              </button>
-              <button
-                type="button"
-                disabled={(draftRoi.length === 0 && draftPolygons.length === 0) || isSavingRoi}
-                onClick={() => {
-                  if (draftRoi.length > 0) {
-                    setDraftRoi((prev) => prev.slice(0, -1));
-                  } else if (draftPolygons.length > 0) {
-                    const last = draftPolygons[draftPolygons.length - 1]!;
-                    setDraftPolygons((prev) => prev.slice(0, -1));
-                    setDraftRoi(last);
-                  }
-                }}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-600 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Undo
-              </button>
-              {hasRoi && (
-                <button
-                  type="button"
-                  disabled={isSavingRoi}
-                  onClick={() => void handleSaveRoi(null)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-amber-500 disabled:opacity-50 sm:px-2.5 sm:py-1.5 sm:text-xs"
-                >
-                  Full-Frame
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={isSavingRoi}
-                onClick={() => {
-                  setIsEditingRoi(false);
-                  setDraftPolygons([]);
-                  setDraftRoi([]);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700 sm:px-2.5 sm:py-1.5 sm:text-xs"
-              >
-                <X className="h-3.5 w-3.5" />
-                Batal
-              </button>
-            </div>
           )}
 
-          {/* Mobile Compact Fullscreen Corner Button (matching Inspect - Mobile.png) */}
-          <button
-            type="button"
-            onClick={() => void toggleFullscreen()}
-            aria-label={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
-            className="absolute bottom-2.5 right-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-lg bg-[#9EC1EB]/85 text-primary shadow backdrop-blur-sm transition hover:bg-[#9EC1EB] md:hidden"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-4 w-4" />
-            ) : (
-              <Maximize2 className="h-4 w-4" />
-            )}
-          </button>
+          {/* Mobile Compact Fullscreen Corner Button (disembunyikan saat Edit ROI) */}
+          {!isEditingRoi && (
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-label={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+              className="absolute bottom-2.5 right-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-lg bg-[#9EC1EB]/85 text-primary shadow backdrop-blur-sm transition hover:bg-[#9EC1EB] md:hidden"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+          )}
 
-          {/* Desktop Bottom-Right Floating Controls */}
-          <div className="absolute bottom-4 right-4 z-20 hidden flex-wrap items-center gap-2 md:flex">
+          {/* Desktop Bottom-Right Floating Controls (disembunyikan saat Edit ROI agar sudut bawah video bebas diklik) */}
+          {!isEditingRoi && (
+            <div className="absolute bottom-4 right-4 z-20 hidden flex-wrap items-center gap-2 md:flex">
             {/* Edit ROI Trotoar Button */}
             <button
               type="button"
-              onClick={() => {
-                if (isEditingRoi) {
-                  setIsEditingRoi(false);
-                  setDraftPolygons([]);
-                  setDraftRoi([]);
-                } else {
-                  setShowRoi(true);
-                  setDraftPolygons([]);
-                  setDraftRoi([]);
-                  setIsEditingRoi(true);
-                }
-              }}
+              onClick={toggleEditRoi}
               className={cn(
                 'flex h-[52px] min-w-[76px] flex-col items-center justify-center rounded-xl px-3 shadow-md backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 active:translate-y-0',
                 isEditingRoi
@@ -1289,9 +1240,137 @@ export default function CctvPlayerWithAI({
               </span>
             </button>
           </div>
+          )}
         </div>
 
-        {/* Integrated Mobile Bottom Toggle Bar (matching Pemantauan CCTV (Satpol PP) Inspect - Mobile.png) */}
+        {/* Docked Edit ROI Bar tepat di bawah video (0% menutupi frame CCTV, selaras palet PATRA) */}
+        {isEditingRoi && (
+          <div className="animate-patra-enter border-t border-primary/15 bg-[#EAF2FC] px-3.5 py-2.5 text-primary sm:px-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {editZones.map((pts, idx) => {
+                  const active = idx === safeSelectedZoneIdx;
+                  return (
+                    <button
+                      key={`roi-zone-${idx}`}
+                      type="button"
+                      disabled={isSavingRoi}
+                      onClick={() => setSelectedZoneIdx(idx)}
+                      title={`Pilih & edit ROI ${idx + 1} (${pts.length} titik)`}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-50',
+                        active
+                          ? 'bg-primary text-white shadow-sm'
+                          : 'bg-white text-primary ring-1 ring-primary/20 hover:bg-primary/5',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'h-2 w-2 rounded-full',
+                          idx % 2 === 1 ? 'bg-orange-400' : 'bg-red-500',
+                          active && 'ring-2 ring-white/80',
+                        )}
+                      />
+                      ROI {idx + 1} ({pts.length})
+                    </button>
+                  );
+                })}
+                {editZones.length < 4 && (
+                  <button
+                    type="button"
+                    disabled={isSavingRoi}
+                    onClick={() => {
+                      const nextIdx = editZones.length;
+                      setEditZones((prev) => [...prev, []]);
+                      setSelectedZoneIdx(nextIdx);
+                    }}
+                    title="Tambah zona ROI trotoar terpisah (maks 4 zona)"
+                    className="inline-flex items-center rounded-full border border-dashed border-primary/40 bg-white/80 px-3 py-1 text-xs font-semibold text-primary transition hover:bg-white disabled:opacity-50"
+                  >
+                    + ROI {editZones.length + 1}
+                  </button>
+                )}
+                {(editZones.length > 1 || selectedZonePts.length > 0) && (
+                  <button
+                    type="button"
+                    disabled={isSavingRoi}
+                    onClick={() => {
+                      if (editZones.length > 1) {
+                        setEditZones((prev) => prev.filter((_, i) => i !== safeSelectedZoneIdx));
+                        setSelectedZoneIdx((prev) => Math.max(0, prev - 1));
+                      } else {
+                        setEditZones([[]]);
+                      }
+                    }}
+                    className="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 disabled:opacity-50"
+                  >
+                    {editZones.length > 1 ? `Hapus ROI ${safeSelectedZoneIdx + 1}` : 'Reset'}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={selectedZonePts.length === 0 || isSavingRoi}
+                  onClick={() => {
+                    setEditZones((prev) =>
+                      prev.map((pts, i) => (i === safeSelectedZoneIdx ? pts.slice(0, -1) : pts)),
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/20 transition hover:bg-primary/5 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Undo
+                </button>
+                {hasRoi && (
+                  <button
+                    type="button"
+                    disabled={isSavingRoi}
+                    onClick={() => void handleSaveRoi(null)}
+                    className="inline-flex items-center rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-300 transition hover:bg-amber-50 disabled:opacity-50"
+                  >
+                    Full-Frame
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isSavingRoi}
+                  onClick={toggleEditRoi}
+                  className="inline-flex items-center gap-1 rounded-xl bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:bg-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={draftReadyZones === 0 || isSavingRoi}
+                  onClick={() => void handleSaveRoi(buildDraftRoiPayload())}
+                  className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary/90 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Simpan ROI{draftReadyZones > 1 ? ` (${draftReadyZones})` : ''}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-primary/75">
+              <span>
+                {selectedZonePts.length < 3
+                  ? `Edit ROI ${safeSelectedZoneIdx + 1}: klik minimal 3 titik di atas video (${selectedZonePts.length}/3).`
+                  : `Edit ROI ${safeSelectedZoneIdx + 1}: geser titik untuk ubah • klik area kosong tambah titik • klik kanan titik untuk hapus.`}
+              </span>
+              {roiError && (
+                <span className="rounded-lg bg-red-100 px-2 py-0.5 font-semibold text-red-700 ring-1 ring-red-200">
+                  {roiError}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Integrated Mobile Bottom Toggle Bar (disembunyikan saat Edit ROI agar tidak dobel bar) */}
+        {!isEditingRoi && (
         <div className="flex items-center justify-between gap-2 bg-[#9EC1EB] px-3 py-2.5 text-primary md:hidden">
           <button
             type="button"
@@ -1339,16 +1418,7 @@ export default function CctvPlayerWithAI({
 
           <button
             type="button"
-            onClick={() => {
-              if (isEditingRoi) {
-                setIsEditingRoi(false);
-                setDraftRoi([]);
-              } else {
-                setShowRoi(true);
-                setDraftRoi([]);
-                setIsEditingRoi(true);
-              }
-            }}
+            onClick={toggleEditRoi}
             aria-label="Atur ROI Trotoar"
             title={isEditingRoi ? 'Batal Edit ROI' : 'Atur ROI Trotoar'}
             className={cn(
@@ -1361,6 +1431,7 @@ export default function CctvPlayerWithAI({
             <Pencil className="h-3.5 w-3.5" />
           </button>
         </div>
+        )}
       </div>
 
       {/* Status Alert Banner & 2-Column Action Buttons (matching Inspect - Mobile.png) */}
