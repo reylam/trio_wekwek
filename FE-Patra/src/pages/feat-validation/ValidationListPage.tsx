@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -36,11 +36,11 @@ type ValidationTabKey =
   | 'VALIDATED'
   | 'NEEDS_REVISION';
 
-const VALIDATION_TABS: Array<{ key: ValidationTabKey; label: string }> = [
-  { key: 'PENDING_VALIDATION', label: 'Menunggu Validasi' },
-  { key: 'RELOCATION_QUEUE', label: 'Pengajuan Relokasi' },
-  { key: 'VALIDATED', label: 'Tervalidasi' },
-  { key: 'NEEDS_REVISION', label: 'Ditolak / Revisi' },
+const VALIDATION_TABS: Array<{ key: ValidationTabKey; label: string; short: string }> = [
+  { key: 'PENDING_VALIDATION', label: 'Menunggu Validasi', short: 'Menunggu' },
+  { key: 'RELOCATION_QUEUE', label: 'Pengajuan Relokasi', short: 'Relokasi' },
+  { key: 'VALIDATED', label: 'Tervalidasi', short: 'Tervalidasi' },
+  { key: 'NEEDS_REVISION', label: 'Ditolak / Revisi', short: 'Revisi' },
 ];
 
 const INACTIVE_FOLDER_FILLS = ['#E5F0FE', '#CAE0FC', '#AED0FA'];
@@ -51,6 +51,20 @@ const FOLDER_TAB_FIRST_PATH =
 const FOLDER_TAB_MIDDLE_PATH =
   'M 0 54 Q 4 54 7 46 L 16 14 Q 20 2 32 2 L 128 2 Q 140 2 144 14 L 153 46 Q 156 54 160 54 Z';
 
+function TabCount({ value, selected }: { value: number | undefined; selected: boolean }) {
+  if (value === undefined) return null;
+  return (
+    <span
+      className={cn(
+        'inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition-colors',
+        selected ? 'bg-white/25 text-current md:bg-primary/10 md:text-primary' : 'bg-primary/10 text-primary',
+      )}
+    >
+      {value}
+    </span>
+  );
+}
+
 export default function ValidationListPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -60,13 +74,13 @@ export default function ValidationListPage() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [page, setPage] = useState(1);
 
-  const queryParams = (() => {
+  const buildQueryParams = (tab: ValidationTabKey, pageNo: number, pageSize: number) => {
     const base = {
       search: appliedSearch || undefined,
-      page,
-      pageSize: 10,
+      page: pageNo,
+      pageSize,
     };
-    if (activeTab === 'RELOCATION_QUEUE') {
+    if (tab === 'RELOCATION_QUEUE') {
       return {
         ...base,
         relocationRequested: true,
@@ -75,14 +89,32 @@ export default function ValidationListPage() {
     }
     return {
       ...base,
-      statuses: [activeTab] as ReportStatus[],
+      statuses: [tab] as ReportStatus[],
     };
-  })();
+  };
+  const queryParams = buildQueryParams(activeTab, page, 10);
+
+  // Jumlah laporan per tab (ikut pencarian) untuk lencana di tiap tab
+  const tabCountQueries = useQueries({
+    queries: VALIDATION_TABS.map((tab) => ({
+      queryKey: ['dinas', 'reports', 'count', getUserScopeKey(user), tab.key, appliedSearch],
+      queryFn: () => dinasReportApi.list(buildQueryParams(tab.key, 1, 1)),
+      enabled: Boolean(user),
+      staleTime: 30_000,
+    })),
+  });
 
   const reportsQuery = useQuery({
     queryKey: ['dinas', 'reports', 'list', getUserScopeKey(user), activeTab, appliedSearch, page],
     queryFn: () => dinasReportApi.list(queryParams),
     placeholderData: (prev) => prev,
+  });
+
+  const tabCounts = VALIDATION_TABS.map((tab, i) => {
+    const total = tabCountQueries[i]?.data?.pagination.totalItems;
+    return tab.key === activeTab && reportsQuery.data
+      ? reportsQuery.data.pagination.totalItems
+      : total;
   });
 
   // Gunakan endpoint analitik yang sudah ada untuk memetakan teamId -> Nama Tim & Kecamatan
@@ -133,39 +165,11 @@ export default function ValidationListPage() {
       <DinasTopHeader />
 
       <section data-tour="dinas-validation-panel">
-        {/* Baris Tab Folder (md+) / Grid Pill (Mobile) + Pencarian */}
+        {/* Baris Tab Folder + Pencarian */}
         <div className="flex flex-col-reverse gap-3 xl:flex-row xl:items-end xl:justify-between xl:gap-4">
-          {/* Mobile Tab Grid (< md) */}
+          {/* Tab Folder: 4 tab selalu terlihat penuh (label ringkas + angka bertumpuk di HP) */}
           <div
-            className="mb-3 grid grid-cols-2 gap-2 md:hidden"
-            role="tablist"
-            aria-label="Filter status validasi"
-          >
-            {VALIDATION_TABS.map((tab) => {
-              const isSelected = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleTabChange(tab.key)}
-                  className={cn(
-                    'rounded-2xl px-3 py-2.5 text-center text-xs font-semibold transition',
-                    isSelected
-                      ? 'bg-primary text-white shadow-sm'
-                      : 'border border-accent/60 bg-[#E5EFFD]/70 text-primary/80 hover:bg-[#CCE0FA]',
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Desktop Folder-Style Tabs (md+) */}
-          <div
-            className="hidden items-end gap-0 md:flex"
+            className="flex items-end gap-0 pt-2"
             role="tablist"
             aria-label="Filter status validasi"
           >
@@ -185,9 +189,9 @@ export default function ValidationListPage() {
                   onClick={() => handleTabChange(tab.key)}
                   style={{ zIndex: isSelected ? 30 : 20 - Math.abs(idx - activeIdx) }}
                   className={cn(
-                    'group relative -mb-px flex h-[52px] min-w-[132px] items-center justify-center text-center text-xs leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 lg:min-w-[140px]',
+                    'group relative -mb-px flex h-[52px] min-w-0 flex-1 items-center justify-center text-center text-xs leading-tight transition md:min-w-[140px] md:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 lg:min-w-[140px]',
                     idx > 0 && '-ml-3.5',
-                    idx === 0 ? 'pl-4 pr-6' : 'px-5',
+                    idx === 0 ? 'pl-2 pr-4 md:pl-4 md:pr-6' : 'px-3 md:px-5',
                     isSelected
                       ? 'font-semibold text-primary drop-shadow-[0_-2px_6px_rgba(15,23,42,0.08)]'
                       : 'font-medium text-[#6B7E9E] hover:text-primary',
@@ -204,7 +208,13 @@ export default function ValidationListPage() {
                       fill={fillColor}
                     />
                   </svg>
-                  <span className="relative z-10">{tab.label}</span>
+                  <span className="relative z-10 flex flex-col items-center gap-0.5 md:flex-row md:gap-1.5">
+                    <span className="whitespace-nowrap">
+                      <span className="md:hidden">{tab.short}</span>
+                      <span className="hidden md:inline">{tab.label}</span>
+                    </span>
+                    <TabCount value={tabCounts[idx]} selected={isSelected} />
+                  </span>
                 </button>
               );
             })}
@@ -265,7 +275,7 @@ export default function ValidationListPage() {
         <div
           className={cn(
             'relative z-10 rounded-2xl bg-white p-4 shadow-[0_10px_35px_-15px_rgba(15,23,42,0.14)] sm:p-6',
-            activeTab === 'PENDING_VALIDATION' && 'md:rounded-tl-none',
+            activeTab === 'PENDING_VALIDATION' && 'rounded-tl-none',
           )}
         >
           {reportsQuery.isLoading ? (
