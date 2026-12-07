@@ -22,6 +22,7 @@ AI-Patra/folds/
 AI-Patra/evaluation_results/
 AI-Patra/dataset/**/*.cache
 AI-Patra/.audit_cache/
+AI-Patra/dataset_quarantine/label_backup_*/
 
 # Logs
 *.log

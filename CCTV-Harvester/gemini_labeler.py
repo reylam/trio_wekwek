@@ -248,6 +248,7 @@ def analyze_frame_with_gemini(
     camera_meta: dict[str, Any] | None = None,
     min_conf: float = 0.45,
     single_class: bool = False,
+    target_class_ids: set[int] | None = None,
     timeout_sec: int = 35,
 ) -> GeminiAnalysisResult:
     """Kirim frame ke Gemini Vision dengan auto-fallback antar model jika terjadi 429/503/timeout."""
@@ -258,6 +259,13 @@ def analyze_frame_with_gemini(
             f"\nKonteks lokasi kamera: {camera_meta.get('name', '-')} "
             f"({camera_meta.get('city', '-')}, {camera_meta.get('facility_category', 'Jalan Umum')})."
         )
+    if target_class_ids:
+        target_names = ", ".join(YOLO_CLASS_NAMES[i] for i in sorted(target_class_ids) if 0 <= i < len(YOLO_CLASS_NAMES))
+        if target_names:
+            cam_hint += (
+                f"\nPrioritas panen sesi ini: periksa dengan sangat teliti keberadaan [{target_names}] "
+                "(tetap labeli semua kelas 0..6 lain yang tampak jelas agar anotasi lengkap)."
+            )
 
     payload = {
         "contents": [

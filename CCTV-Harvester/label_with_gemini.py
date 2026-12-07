@@ -40,6 +40,7 @@ from config import (
     YOLO_CLASS_NAMES,
     get_gemini_api_key,
     get_gemini_model_chain,
+    parse_target_classes,
     resolve_external_work_dir,
 )
 from gemini_labeler import GeminiAnalysisResult, analyze_frame_with_gemini
@@ -110,6 +111,12 @@ def parse_args() -> argparse.Namespace:
         "--single-class",
         action="store_true",
         help="Hanya simpan kelas 0 (Gerobak/PKL) dan abaikan kelas confuser 1..6",
+    )
+    parser.add_argument(
+        "--target-classes",
+        type=str,
+        default="",
+        help="Panen khusus kelas tertentu (koma-terpisah, mis. 'becak' atau 'Gerobak,becak' atau '0,6'). Tetap simpan anotasi lengkap 0..6.",
     )
     parser.add_argument(
         "--include-empty",
@@ -198,17 +205,28 @@ def export_labeled_record(
     neg_dir: Path | None = None,
     include_empty: bool = False,
     overwrite_preview: bool = False,
+    target_class_ids: set[int] | None = None,
 ) -> str:
-    """Simpan hasil pelabelan ke `dataset_pkl` khusus frame PKL, atau ke `neg_dir` jika 0-PKL.
+    """Simpan hasil pelabelan ke `dataset_pkl` (jika ada PKL) atau `neg_dir` (jika 0-PKL + cocok target/include_empty).
 
-    Mengembalikan bucket hasil: `"bad"`, `"pkl"`, atau `"empty"`.
+    Mengembalikan bucket hasil: `"bad"`, `"pkl"`, `"target"`, atau `"empty"`.
     """
     if record.get("camera_quality") == "bad":
         return "bad"
 
     dets = record.get("detections") or []
-    has_pkl = any(int(d.get("class_id", -1)) == PKL_CLASS_ID for d in dets)
-    if has_pkl:
+    det_cids = {int(d.get("class_id", -1)) for d in dets}
+    has_pkl = PKL_CLASS_ID in det_cids
+
+    # Jika --target-classes aktif, hanya loloskan frame yang mengandung minimal 1 kelas target
+    if target_class_ids:
+        matched_target = bool(det_cids & target_class_ids)
+        if not matched_target and not include_empty:
+            return "empty"
+    else:
+        matched_target = False
+
+    if has_pkl and (not target_class_ids or matched_target):
         images_dir = out_dir / "images"
         labels_dir = out_dir / "labels"
         previews_dir = out_dir / "previews"
@@ -234,7 +252,7 @@ def export_labeled_record(
             cv2.imwrite(str(prev_path), vis, [cv2.IMWRITE_JPEG_QUALITY, 90])
         return "pkl"
 
-    if include_empty and neg_dir is not None:
+    if (include_empty or matched_target) and neg_dir is not None:
         neg_images_dir = neg_dir / "images"
         neg_labels_dir = neg_dir / "labels"
         for d in (neg_images_dir, neg_labels_dir):
@@ -258,6 +276,7 @@ def export_labeled_record(
             if overwrite_preview or not prev_path.exists():
                 vis = draw_visualization_from_record(frame, record, img_path.stem)
                 cv2.imwrite(str(prev_path), vis, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        return "target" if matched_target else "empty"
 
     return "empty"
 
@@ -379,6 +398,7 @@ def main() -> int:
 
     api_key = get_gemini_api_key()
     model_chain = get_gemini_model_chain(args.model or None)
+    target_class_ids = parse_target_classes(args.target_classes)
 
     images_dir = args.out_dir / "images"
     labels_dir = args.out_dir / "labels"
@@ -443,6 +463,7 @@ def main() -> int:
                     camera_meta=cam_meta,
                     min_conf=args.min_conf,
                     single_class=args.single_class,
+                    target_class_ids=target_class_ids or None,
                 )
             except Exception as exc:
                 print(f"  [{idx:03d}/{len(image_files)}] ERROR   | {img_path.name} -> {exc}")
@@ -477,13 +498,14 @@ def main() -> int:
             neg_dir=args.neg_dir,
             include_empty=args.include_empty,
             overwrite_preview=is_fresh,
+            target_class_ids=target_class_ids or None,
         )
         if bucket == "bad":
             bad_rejected_count += 1
         elif bucket == "pkl":
             pkl_images_count += 1
             roboflow_records.append(record)
-        elif args.include_empty:
+        elif bucket == "target" or args.include_empty:
             empty_saved_count += 1
 
     if args.export_coco:

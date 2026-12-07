@@ -46,6 +46,7 @@ from config import (
     get_gemini_api_key,
     get_gemini_model_chain,
     parse_exclude_cities,
+    parse_target_classes,
     resolve_external_work_dir,
 )
 from frame_budget import FrameBudget, add_budget_args, budget_from_args
@@ -133,6 +134,12 @@ def parse_args() -> argparse.Namespace:
         "--single-class",
         action="store_true",
         help="Hanya simpan kelas 0 (Gerobak/PKL) dan abaikan kelas confuser 1..6.",
+    )
+    parser.add_argument(
+        "--target-classes",
+        type=str,
+        default="",
+        help="Panen khusus kelas tertentu (koma-terpisah, mis. 'becak' atau 'Gerobak,becak' atau '0,6'). Anotasi lengkap 0..6 tetap disimpan.",
     )
     parser.add_argument(
         "--include-negatives",
@@ -331,9 +338,15 @@ def run_scan_round(
         "gemini_errors": 0,
     }
 
+    target_class_ids: set[int] = parse_target_classes(getattr(args, "target_classes", ""))
+    target_tag = (
+        f", target=[{','.join(YOLO_CLASS_NAMES[i] for i in sorted(target_class_ids))}]"
+        if target_class_ids
+        else ""
+    )
     print(
         f"\n[Putaran #{round_num}] Prefetch paralel {len(batch)} kamera "
-        f"(cursor={cursor}->{next_cursor}, workers={worker_count}, model={model_chain[0]})..."
+        f"(cursor={cursor}->{next_cursor}, workers={worker_count}, model={model_chain[0]}{target_tag})..."
     )
 
     with ThreadPoolExecutor(max_workers=worker_count) as pool:
@@ -398,6 +411,7 @@ def run_scan_round(
                 camera_meta=cam,
                 min_conf=args.min_conf,
                 single_class=args.single_class,
+                target_class_ids=target_class_ids or None,
             )
         except Exception as exc:
             stats["gemini_errors"] += 1
@@ -447,7 +461,11 @@ def run_scan_round(
         }
         quality_report["cctv_jelek"].pop(cam_id, None)
 
-        if analysis.has_pkl and pkl_count > 0:
+        det_cids = {d.class_id for d in analysis.detections}
+        matched_target = bool(det_cids & target_class_ids) if target_class_ids else False
+        save_as_pkl = bool(analysis.has_pkl and pkl_count > 0 and (not target_class_ids or matched_target))
+
+        if save_as_pkl:
             stats["good_pkl"] += 1
             img_path = dirs["pkl_images"] / f"{base_stem}.jpg"
             lbl_path = dirs["pkl_labels"] / f"{base_stem}.txt"
@@ -485,7 +503,11 @@ def run_scan_round(
             )
         else:
             stats["good_clean"] += 1
-            if getattr(args, "include_negatives", False):
+            save_as_neg = (
+                matched_target
+                or (getattr(args, "include_negatives", False) and not target_class_ids)
+            )
+            if save_as_neg:
                 neg_root = dirs["state"] / "dataset_negatif_bersih"
                 for sub in ("images", "labels", "previews"):
                     (neg_root / sub).mkdir(parents=True, exist_ok=True)
@@ -501,15 +523,23 @@ def run_scan_round(
                         [cv2.IMWRITE_JPEG_QUALITY, 90],
                     )
                 budget.record_attempt(cam_id, base_stem)
+                tag_lbl = "TARGET CONFUSER " if matched_target else "NEGATIF/CONFUSER"
+                classes_found = ", ".join(
+                    f"{d.class_name}({d.confidence:.2f})" for d in analysis.detections
+                )
                 print(
-                    f"  [{stats['checked']:02d}] NEGATIF/CONFUSER | {cam_city} | {cam_name} "
-                    f"-> 0 PKL, confuser={conf_count} (disimpan ke dataset_negatif_bersih)"
+                    f"  [{stats['checked']:02d}] {tag_lbl} | {cam_city} | {cam_name} "
+                    f"-> 0 PKL, confuser={conf_count} [{classes_found}] (simpan ke dataset_negatif_bersih)"
                 )
             else:
                 budget.record_attempt(cam_id, None)
+                skip_reason = (
+                    f"tidak mengandung target {target_tag.strip(', ')}"
+                    if target_class_ids
+                    else f"confuser={conf_count}; tambah --include-negatives untuk simpan"
+                )
                 print(
-                    f"  [{stats['checked']:02d}] BAGUS (0 PKL)    | {cam_city} | {cam_name} "
-                    f"-> dilewati (confuser={conf_count}; tambah --include-negatives untuk simpan)"
+                    f"  [{stats['checked']:02d}] BAGUS (LEWATI)   | {cam_city} | {cam_name} -> {skip_reason}"
                 )
 
         # Simpan progres bertahap setiap kamera bagus supaya aman jika dihentikan Ctrl+C

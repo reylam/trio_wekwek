@@ -1,9 +1,15 @@
-# PATRA | High-Angle PKL Detection Dataset (Cleaned v10, Camera-Grouped Split, 0% Leakage)
+# PATRA | High-Angle PKL Detection Dataset (Camera-Grouped Split, 0% Leakage)
 # Tanpa key `path:` agar Ultralytics selalu me-resolve relatif terhadap folder data.yaml ini.
 train: train/images
 val: valid/images
 test: test/images
 
-nc: 1
+nc: 7
 names:
   0: Gerobak
+  1: traffic_barrier
+  2: street_furniture
+  3: motorcycle_rider
+  4: light_glare
+  5: roadside_pole_box
+  6: becak

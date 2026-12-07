@@ -231,6 +231,32 @@ def parse_city_filters(raw: str) -> tuple[str, ...]:
     return tuple(p.strip().lower() for p in raw.split(",") if p.strip())
 
 
+def parse_target_classes(raw: str) -> set[int]:
+    """Parse `--target-classes` (koma-terpisah, nama kelas atau ID 0..6) menjadi set class_id.
+
+    String kosong mengembalikan set kosong (= mode standar, menyimpan frame yang mengandung Gerobak/0).
+    """
+    if not raw or not raw.strip():
+        return set()
+    ids: set[int] = set()
+    for token in raw.split(","):
+        tok = token.strip()
+        if not tok:
+            continue
+        if tok.isdigit():
+            cid = int(tok)
+            if 0 <= cid < len(YOLO_CLASS_NAMES):
+                ids.add(cid)
+                continue
+            raise ValueError(f"ID kelas tidak valid: {tok!r} (harus 0..{len(YOLO_CLASS_NAMES) - 1})")
+        cid = resolve_class_id(tok, single_class=False)
+        if cid is None:
+            valid = ", ".join(f"{i}:{n}" for i, n in enumerate(YOLO_CLASS_NAMES))
+            raise ValueError(f"Nama kelas tidak dikenal: {tok!r}. Pilihan: {valid}")
+        ids.add(cid)
+    return ids
+
+
 parse_exclude_cities = parse_city_filters
 
 

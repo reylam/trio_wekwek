@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from capture_roi_loop import apply_roi_to_frame, load_cameras, parse_manual_roi, select_round_cameras
-from config import resolve_external_work_dir
+from config import parse_target_classes, resolve_external_work_dir
 from gemini_labeler import SYSTEM_PROMPT, box2d_to_yolo, parse_gemini_response
 from gemini_rate import DailyQuotaReachedError, acquire_slot, configure_state_dir, model_quota, record_actual_tokens
 from label_with_gemini import build_roboflow_coco, export_labeled_record
@@ -252,6 +252,34 @@ class TestCctvHarvester(unittest.TestCase):
             self.assertTrue((neg_dir / "images" / "cam_becak_only.jpg").exists())
             self.assertTrue((neg_dir / "labels" / "cam_becak_only.txt").read_text(encoding="utf-8").startswith("6 "))
             self.assertTrue((neg_dir / "previews" / "cam_becak_only.jpg").exists())
+
+            # Edge case 1c: --target-classes becak hanya menyimpan frame yang ada becak (walau include_empty=False)
+            self.assertEqual(parse_target_classes("becak,0"), {0, 6})
+            with self.assertRaises(ValueError):
+                parse_target_classes("pesawat_terbang")
+
+            t_neg = root / "target_neg"
+            motor_path = root / "cam_motor_only.jpg"
+            cv2.imwrite(str(motor_path), frame)
+            motor_rec = {
+                "camera_quality": "good",
+                "detections": [
+                    {"class_id": 3, "class_name": "motorcycle_rider", "confidence": 0.9, "cx": 0.5, "cy": 0.5, "w": 0.2, "h": 0.2}
+                ],
+            }
+            # Tidak ada becak -> tidak disimpan
+            self.assertEqual(
+                export_labeled_record(motor_path, frame, motor_rec, out_dir, neg_dir=t_neg, include_empty=False, target_class_ids={6}),
+                "empty",
+            )
+            self.assertFalse((t_neg / "images" / "cam_motor_only.jpg").exists())
+            # Ada becak -> otomatis disimpan lengkap dengan preview meski include_empty=False
+            self.assertEqual(
+                export_labeled_record(conf_path, frame, conf_record, out_dir, neg_dir=t_neg, include_empty=False, target_class_ids={6}),
+                "target",
+            )
+            self.assertTrue((t_neg / "images" / "cam_becak_only.jpg").exists())
+            self.assertTrue((t_neg / "previews" / "cam_becak_only.jpg").exists())
 
             # Edge case 2: bad quality frame writes nothing anywhere
             bad_path = root / "cam_bad.jpg"
