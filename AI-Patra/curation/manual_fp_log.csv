@@ -1,3 +1,5 @@
 timestamp,city,camera,original_file,new_stem,width,height,pkl_boxes
 2026-12-06T22:15:35,semarang,bukit_sari,bukit_sari_night.jpg,semarang__manual_bukit_sari_20261206_221535,640,480,0
 2026-12-06T22:15:49,semarang,pahlawan_180,pahlawan_180_night.jpg,semarang__manual_pahlawan_180_20261206_221549,1024,460,3
+2026-12-07T15:43:30,semarang,sriwijaya_02,sriwijaya_02.jpg,semarang__manual_sriwijaya_02_20261207_154330,1024,576,1
+2026-12-07T15:49:25,semarang,bukit_sari,bukit_sari_day.jpg,semarang__manual_bukit_sari_20261207_154925,1024,576,0
