@@ -19,7 +19,7 @@ GEMINI_ENDPOINT_TEMPLATE = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 )
 
-from gemini_rate import gemini_post, retry_after_sec  # noqa: E402
+from gemini_rate import DailyQuotaReachedError, gemini_post, retry_after_sec  # noqa: E402
 
 SYSTEM_PROMPT = """Kamu adalah annotator dataset computer vision khusus CCTV jalanan Indonesia untuk deteksi Pedagang Kaki Lima (PKL) beserta kelas pengganggu (confuser non-PKL) yang sering memicu false positive.
 Tugasmu pada setiap gambar CCTV:
@@ -280,8 +280,12 @@ def analyze_frame_with_gemini(
         url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
         for attempt in range(2):
             try:
-                # Lewat pembatas laju bersama (< 15 RPM, termasuk retry & fallback model)
+                # Lewat pembatas laju bersama (RPM + TPM + RPD per model)
                 resp = gemini_post(url, api_key, payload, timeout=timeout_sec)
+            except DailyQuotaReachedError as exc:
+                # Kuota aman harian model ini habis -> langsung pindah ke model fallback berikutnya
+                last_error = str(exc)
+                break
             except requests.RequestException as exc:
                 last_error = f"{model} network/timeout error: {exc}"
                 break

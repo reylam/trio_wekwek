@@ -40,15 +40,17 @@ from config import (
     DEFAULT_EXCLUDE_CITIES,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_STATE_DIR,
-    NON_JAKARTA_CITY_PRIORITY,
     PKL_CLASS_ID,
     YOLO_CLASS_NAMES,
+    filter_and_sort_hls_cameras,
     get_gemini_api_key,
     get_gemini_model_chain,
     parse_exclude_cities,
+    resolve_external_work_dir,
 )
 from frame_budget import FrameBudget, add_budget_args, budget_from_args
 from gemini_labeler import GeminiAnalysisResult, analyze_frame_with_gemini
+from gemini_rate import configure_state_dir
 from quality_filter import assess_frame_quality
 
 
@@ -61,6 +63,12 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=DEFAULT_CATALOG_PATH,
         help="Path katalog JSON CCTV (default: AI-Patra/cctv_catalog/cctv_snapshot.json)",
+    )
+    parser.add_argument(
+        "--work-dir",
+        type=Path,
+        default=None,
+        help="Folder kerja EKSTERNAL di luar repo (memuat <work-dir>/.env & menulis output/ + .state/ di sana, 0 konflik git)",
     )
     parser.add_argument(
         "--out-dir",
@@ -78,7 +86,7 @@ def parse_args() -> argparse.Namespace:
         "--city",
         type=str,
         default="",
-        help="Filter nama kota (substring, mis. 'Yogyakarta', 'Semarang', 'Bandung')",
+        help="Filter nama kota (boleh koma-terpisah, mis. 'Yogyakarta,Semarang,Bandung')",
     )
     parser.add_argument(
         "--exclude-city",
@@ -270,20 +278,7 @@ def load_cameras(
         raise FileNotFoundError(f"Katalog CCTV tidak ditemukan: {catalog_path}")
     raw = json.loads(catalog_path.read_text(encoding="utf-8"))
     cameras = raw.get("cameras", []) if isinstance(raw, dict) else raw
-
-    q = city_filter.strip().lower()
-    excludes = tuple(ex for ex in exclude_cities if ex and ex not in q)
-    filtered = [
-        c
-        for c in cameras
-        if isinstance(c, dict)
-        and c.get("stream_type") == "hls"
-        and c.get("stream_url")
-        and (not q or q in str(c.get("city", "")).lower() or q in str(c.get("name", "")).lower())
-        and not any(ex in str(c.get("city", "")).lower() for ex in excludes)
-    ]
-    filtered.sort(key=lambda c: (NON_JAKARTA_CITY_PRIORITY.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
-    return filtered
+    return filter_and_sort_hls_cameras(cameras, city_filter=city_filter, exclude_cities=exclude_cities)
 
 
 def run_scan_round(
@@ -557,6 +552,13 @@ def run_scan_round(
 
 def main() -> int:
     args = parse_args()
+    ext_work = resolve_external_work_dir(args.work_dir)
+    if ext_work is not None:
+        if args.out_dir == DEFAULT_OUTPUT_DIR:
+            args.out_dir = ext_work / "output"
+        if args.state_dir == DEFAULT_STATE_DIR:
+            args.state_dir = ext_work / ".state"
+    configure_state_dir(args.state_dir)
     api_key = get_gemini_api_key()
     model_chain = get_gemini_model_chain(args.model or None)
     dirs = ensure_output_dirs(args.out_dir, single_class=args.single_class, state_dir=args.state_dir)

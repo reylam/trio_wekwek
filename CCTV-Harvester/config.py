@@ -138,9 +138,10 @@ DEFAULT_FALLBACK_MODELS = [
 ]
 
 
-def load_dotenv_file(env_path: Path | None = None) -> None:
+def load_dotenv_file(env_path: Path | None = None, *, override: bool = False) -> None:
     """Muat file .env sederhana tanpa butuh dependensi python-dotenv."""
-    path = env_path or (HARVESTER_ROOT / ".env")
+    env_override = os.environ.get("HARVEST_ENV_FILE", "").strip()
+    path = env_path or (Path(env_override) if env_override else (HARVESTER_ROOT / ".env"))
     if not path.exists():
         return
     for raw_line in path.read_text(encoding="utf-8").splitlines():
@@ -150,8 +151,29 @@ def load_dotenv_file(env_path: Path | None = None) -> None:
         key, val = line.split("=", 1)
         key = key.strip()
         val = val.strip().strip('"').strip("'")
-        if key and key not in os.environ:
+        if key and (override or key not in os.environ):
             os.environ[key] = val
+
+
+def resolve_external_work_dir(work_dir: Path | None) -> Path | None:
+    """Resolve folder kerja eksternal dari argumen --work-dir atau env HARVEST_WORK_DIR.
+
+    Jika `<work_dir>/.env` ada, otomatis dimuat (menimpa setting repo) agar kontributor/teman
+    bisa memakai API key & folder output di luar repo tanpa menyentuh file proyek sama sekali.
+    """
+    load_dotenv_file()
+    resolved = work_dir
+    if resolved is None:
+        raw = os.environ.get("HARVEST_WORK_DIR", "").strip()
+        if raw:
+            resolved = Path(raw)
+    if resolved is None:
+        return None
+    resolved = resolved.expanduser().resolve()
+    ext_env = resolved / ".env"
+    if ext_env.exists():
+        load_dotenv_file(ext_env, override=True)
+    return resolved
 
 
 def get_gemini_api_key() -> str:
@@ -204,6 +226,35 @@ def resolve_class_id(label: str, single_class: bool = False) -> int | None:
     return matched
 
 
-def parse_exclude_cities(raw: str) -> tuple[str, ...]:
-    """Parse argumen `--exclude-city` (koma-terpisah) menjadi tuple lowercase bersih."""
+def parse_city_filters(raw: str) -> tuple[str, ...]:
+    """Parse argumen `--city` atau `--exclude-city` (koma-terpisah) menjadi tuple lowercase bersih."""
     return tuple(p.strip().lower() for p in raw.split(",") if p.strip())
+
+
+parse_exclude_cities = parse_city_filters
+
+
+def filter_and_sort_hls_cameras(
+    cameras: list[Any],
+    city_filter: str = "",
+    exclude_cities: tuple[str, ...] = DEFAULT_EXCLUDE_CITIES,
+) -> list[dict[str, Any]]:
+    """Filter kamera HLS dengan dukungan multi-kota koma-terpisah & pengecualian default Jakarta."""
+    include_terms = parse_city_filters(city_filter)
+    # Jika user eksplisit meminta kota tertentu lewat --city, jangan tolak kota itu lewat exclude default
+    excludes = tuple(
+        ex for ex in exclude_cities if ex and not any(ex in inc for inc in include_terms)
+    )
+    filtered: list[dict[str, Any]] = []
+    for c in cameras:
+        if not isinstance(c, dict) or c.get("stream_type") != "hls" or not c.get("stream_url"):
+            continue
+        city_l = str(c.get("city", "")).lower()
+        name_l = str(c.get("name", "")).lower()
+        if include_terms and not any(t in city_l or t in name_l for t in include_terms):
+            continue
+        if any(ex in city_l for ex in excludes):
+            continue
+        filtered.append(c)
+    filtered.sort(key=lambda c: (NON_JAKARTA_CITY_PRIORITY.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
+    return filtered

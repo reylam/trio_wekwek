@@ -60,8 +60,27 @@ Dataset yang bagus = **banyak kamera berbeda**, bukan banyak frame dari kamera y
 .\AI-Patra\.venv\Scripts\python.exe CCTV-Harvester/monitor_cctv.py --loop --max-cameras 30 --skip-known-bad --max-frames-per-camera 3
 ```
 
-## Batas Laju Gemini (< 15 RPM)
-Semua pemanggilan Gemini (`label_with_gemini.py`, `monitor_cctv.py`, `AI-Patra/audit_dataset_gemini.py`) lewat `gemini_rate.py`: maks **14 request/menit** gabungan untuk semua thread & proses (log bersama di `.state/gemini_rate_log.json`), termasuk retry & fallback model. Atur via `GEMINI_MAX_RPM` di `.env` (dikunci maks 14). Jangan heran bila skrip "menunggu" | itu pembatas yang bekerja.
+## Batas Laju Aman Gemini (RPM + TPM + RPD per Model)
+Semua pemanggilan Gemini (`label_with_gemini.py`, `monitor_cctv.py`, `AI-Patra/audit_dataset_gemini.py`) lewat `gemini_rate.py` dengan file lock di `<state_dir>/gemini_rate_log.json`:
+- **`gemini-3.5-flash-lite`** & **`gemini-3.1-flash-lite`** (hard limit 15 RPM / 250K TPM / 500 RPD): main aman **8 RPM** (plafon 10 RPM), **180K TPM**, **450 RPD** (~900 gambar/hari gabungan).
+- **`gemini-3.8-flash`** (hard limit 5 RPM / 250K TPM / 20 RPD): otomatis dikunci maks **3 RPM**, **180K TPM**, **16 RPD** sebagai cadangan terakhir.
+- Saat RPD model utama habis, `gemini_labeler.py` langsung pindah ke model fallback tanpa membuang retry. Token aktual dari `usageMetadata.totalTokenCount` dicatat tiap respons untuk menjaga TPM.
+
+## Panen Bersama Teman (Folder di Luar Repo, 0 Konflik Git)
+Agar teman bisa membantu panen **tanpa menyentuh/mengubah file apa pun di dalam repo**, cukup buat 1 folder di luar repo (mis. `..\patra-harvest-temen`), taruh salinan `.env` (berisi API key Gemini miliknya) di dalam folder tersebut, lalu jalankan dengan `--work-dir` dan pembagian kota (`--city` koma-terpisah):
+
+```powershell
+# Contoh teman panen kota luar Jawa (output/ & .state/ semua masuk ke ..\patra-harvest-temen)
+.\AI-Patra\.venv\Scripts\python.exe CCTV-Harvester/monitor_cctv.py --work-dir ..\patra-harvest-temen --city "Samarinda,Banjarmasin,Palembang,Pekanbaru,Bali,Padang,Mataram,Banda Aceh" --include-negatives --skip-known-bad --loop --interval-sec 300
+
+# Contoh kamu panen kota Jawa non-Jakarta
+.\AI-Patra\.venv\Scripts\python.exe CCTV-Harvester/monitor_cctv.py --city "Yogyakarta,Semarang,Bandung,Bogor,Magelang,Pekalongan,Nganjuk,Cianjur,Indramayu" --include-negatives --skip-known-bad --loop --interval-sec 300
+```
+
+Setelah selesai, teman cukup zip folder `..\patra-harvest-temen\output\dataset_pkl` (dan `.state\dataset_negatif_bersih` bila ada), kirim ke kamu, lalu gabungkan tanpa konflik git:
+```powershell
+.\AI-Patra\.venv\Scripts\python.exe AI-Patra/merge_harvest.py --pkl-dir ..\patra-harvest-temen\output\dataset_pkl --neg-dir ..\patra-harvest-temen\.state\dataset_negatif_bersih --include-negatives --max-neg-ratio 0.25 --apply
+```
 
 ## Konfigurasi API Key
 API key disimpan secara lokal di `CCTV-Harvester/.env` (sudah di-gitignore). Lihat `.env.example` untuk formatnya.

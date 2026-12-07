@@ -43,8 +43,9 @@ from config import (
     DEFAULT_CATALOG_PATH,
     DEFAULT_EXCLUDE_CITIES,
     DEFAULT_STATE_DIR,
-    NON_JAKARTA_CITY_PRIORITY,
+    filter_and_sort_hls_cameras,
     parse_exclude_cities,
+    resolve_external_work_dir,
 )
 from frame_budget import add_budget_args, budget_from_args
 from quality_filter import assess_frame_quality
@@ -58,12 +59,18 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG_PATH)
     parser.add_argument(
+        "--work-dir",
+        type=Path,
+        default=None,
+        help="Folder kerja EKSTERNAL di luar repo (menyimpan .state/ di sana, 0 file berubah di repo)",
+    )
+    parser.add_argument(
         "--out-dir",
         type=Path,
         default=DEFAULT_STATE_DIR,
         help="Folder staging screenshot & state internal (default: CCTV-Harvester/.state)",
     )
-    parser.add_argument("--city", type=str, default="", help="Filter nama kota/kamera (substring)")
+    parser.add_argument("--city", type=str, default="", help="Filter nama kota/kamera (boleh koma-terpisah, mis. 'Yogyakarta,Semarang')")
     parser.add_argument(
         "--exclude-city",
         type=str,
@@ -345,20 +352,7 @@ def load_cameras(
 ) -> list[dict[str, Any]]:
     raw = json.loads(catalog_path.read_text(encoding="utf-8"))
     cameras = raw.get("cameras", []) if isinstance(raw, dict) else raw
-    q = city_filter.strip().lower()
-    # Jika user eksplisit meminta kota tertentu lewat --city, jangan tolak kota tersebut oleh exclude default
-    excludes = tuple(ex for ex in exclude_cities if ex and ex not in q)
-    filtered = [
-        c
-        for c in cameras
-        if isinstance(c, dict)
-        and c.get("stream_type") == "hls"
-        and c.get("stream_url")
-        and (not q or q in str(c.get("city", "")).lower() or q in str(c.get("name", "")).lower())
-        and not any(ex in str(c.get("city", "")).lower() for ex in excludes)
-    ]
-    filtered.sort(key=lambda c: (NON_JAKARTA_CITY_PRIORITY.get(str(c.get("city", "")), 99), str(c.get("id", ""))))
-    return filtered
+    return filter_and_sort_hls_cameras(cameras, city_filter=city_filter, exclude_cities=exclude_cities)
 
 
 def select_round_cameras(
@@ -390,6 +384,9 @@ def select_round_cameras(
 
 def main() -> int:
     args = parse_args()
+    ext_work = resolve_external_work_dir(args.work_dir)
+    if ext_work is not None and args.out_dir == DEFAULT_STATE_DIR:
+        args.out_dir = ext_work / ".state"
     manual_roi = parse_manual_roi(args.roi) if args.roi else None
     cameras = load_cameras(args.catalog, args.city, exclude_cities=parse_exclude_cities(args.exclude_city))
     if not cameras:

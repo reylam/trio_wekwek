@@ -40,8 +40,10 @@ from config import (
     YOLO_CLASS_NAMES,
     get_gemini_api_key,
     get_gemini_model_chain,
+    resolve_external_work_dir,
 )
 from gemini_labeler import GeminiAnalysisResult, analyze_frame_with_gemini
+from gemini_rate import configure_state_dir
 
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
@@ -49,6 +51,12 @@ IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Batch auto-label screenshot CCTV pakai Gemini + visualisasi & export terpadu ke dataset_pkl."
+    )
+    parser.add_argument(
+        "--work-dir",
+        type=Path,
+        default=None,
+        help="Folder kerja EKSTERNAL di luar repo (memuat <work-dir>/.env & memakai .state/ serta output/ di sana)",
     )
     parser.add_argument(
         "--input-dir",
@@ -353,6 +361,18 @@ def write_roboflow_data_yaml(export_dir: Path, single_class: bool) -> None:
 
 def main() -> int:
     args = parse_args()
+    ext_work = resolve_external_work_dir(args.work_dir)
+    if ext_work is not None:
+        ext_state = ext_work / ".state"
+        if args.input_dir == DEFAULT_STATE_DIR / "raw_roi_captures":
+            args.input_dir = ext_state / "raw_roi_captures"
+        if args.out_dir == DEFAULT_OUTPUT_DIR / "dataset_pkl":
+            args.out_dir = ext_work / "output" / "dataset_pkl"
+        if args.cache_dir == DEFAULT_STATE_DIR / "gemini_cache":
+            args.cache_dir = ext_state / "gemini_cache"
+        if args.neg_dir == DEFAULT_STATE_DIR / "dataset_negatif_bersih":
+            args.neg_dir = ext_state / "dataset_negatif_bersih"
+        configure_state_dir(ext_state)
     if not args.input_dir.exists():
         print(f"Folder input tidak ditemukan: {args.input_dir}")
         return 1

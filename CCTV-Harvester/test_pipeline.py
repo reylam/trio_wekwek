@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,7 +12,9 @@ import cv2
 import numpy as np
 
 from capture_roi_loop import apply_roi_to_frame, load_cameras, parse_manual_roi, select_round_cameras
+from config import resolve_external_work_dir
 from gemini_labeler import SYSTEM_PROMPT, box2d_to_yolo, parse_gemini_response
+from gemini_rate import DailyQuotaReachedError, acquire_slot, configure_state_dir, model_quota, record_actual_tokens
 from label_with_gemini import build_roboflow_coco, export_labeled_record
 from monitor_cctv import ensure_output_dirs
 from quality_filter import assess_frame_quality
@@ -297,6 +300,58 @@ class TestCctvHarvester(unittest.TestCase):
             # Jika user eksplisit minta --city Jakarta, tetap dilayani
             jkt = load_cameras(cat, "Jakarta")
             self.assertEqual([c["id"] for c in jkt], ["jkt-1"])
+            # Multi-kota koma-terpisah
+            multi = load_cameras(cat, "Semarang, Yogyakarta")
+            self.assertEqual([c["id"] for c in multi], ["jog-1", "smg-1"])
+
+    def test_gemini_rate_enforces_per_model_rpm_tpm_rpd(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = Path(tmp) / ".state"
+            configure_state_dir(state_dir)
+            old_rpm = os.environ.get("GEMINI_MAX_RPM")
+            old_rpd = os.environ.get("GEMINI_MAX_RPD")
+            try:
+                os.environ["GEMINI_MAX_RPM"] = "12"
+                os.environ["GEMINI_MAX_RPD"] = "2"
+                # 3.8-flash harus dikunci maks 3 RPM walau GEMINI_MAX_RPM=12
+                self.assertEqual(model_quota("gemini-3.8-flash")["rpm"], 3)
+                # 3.5-flash-lite dikunci plafon aman 10 RPM (hard limit 15)
+                self.assertEqual(model_quota("gemini-3.5-flash-lite")["rpm"], 10)
+                # RPD cap 2: request ke-1 sukses, token aktual tercatat; set RPD=1 untuk cek blok harian
+                os.environ["GEMINI_MAX_RPD"] = "1"
+                _, ev_ts = acquire_slot("gemini-3.5-flash-lite", est_tokens=3000)
+                record_actual_tokens(ev_ts, "gemini-3.5-flash-lite", 2450)
+                with self.assertRaises(DailyQuotaReachedError):
+                    acquire_slot("gemini-3.5-flash-lite", est_tokens=3000)
+                # Model fallback (3.1-flash-lite) punya kuota harian sendiri & tetap bisa jalan
+                _, ev_ts2 = acquire_slot("gemini-3.1-flash-lite", est_tokens=3000)
+                self.assertGreater(ev_ts2, 0)
+            finally:
+                if old_rpm is None:
+                    os.environ.pop("GEMINI_MAX_RPM", None)
+                else:
+                    os.environ["GEMINI_MAX_RPM"] = old_rpm
+                if old_rpd is None:
+                    os.environ.pop("GEMINI_MAX_RPD", None)
+                else:
+                    os.environ["GEMINI_MAX_RPD"] = old_rpd
+
+    def test_external_work_dir_loads_isolated_dotenv(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ext = Path(tmp) / "patra-harvest-temen"
+            ext.mkdir()
+            (ext / ".env").write_text("GEMINI_API_KEY=TEST_FRIEND_KEY_123\n", encoding="utf-8")
+            old_key = os.environ.get("GEMINI_API_KEY")
+            try:
+                os.environ["GEMINI_API_KEY"] = "REPO_KEY"
+                resolved = resolve_external_work_dir(ext)
+                self.assertEqual(resolved, ext.resolve())
+                self.assertEqual(os.environ.get("GEMINI_API_KEY"), "TEST_FRIEND_KEY_123")
+            finally:
+                if old_key is None:
+                    os.environ.pop("GEMINI_API_KEY", None)
+                else:
+                    os.environ["GEMINI_API_KEY"] = old_key
 
     def test_system_prompt_excludes_known_fp_classes(self) -> None:
         prompt_lower = SYSTEM_PROMPT.lower()
