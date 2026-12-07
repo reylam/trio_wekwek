@@ -276,6 +276,7 @@ def analyze_frame_with_gemini(
     }
 
     last_error: str = "Tidak ada model yang dicoba"
+    exhausted_models = 0
     for model in model_chain:
         url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
         for attempt in range(2):
@@ -284,7 +285,9 @@ def analyze_frame_with_gemini(
                 resp = gemini_post(url, api_key, payload, timeout=timeout_sec)
             except DailyQuotaReachedError as exc:
                 # Kuota aman harian model ini habis -> langsung pindah ke model fallback berikutnya
-                last_error = str(exc)
+                exhausted_models += 1
+                if exhausted_models == len(model_chain):
+                    last_error = str(exc)
                 break
             except requests.RequestException as exc:
                 last_error = f"{model} network/timeout error: {exc}"
@@ -319,4 +322,6 @@ def analyze_frame_with_gemini(
             last_error = f"{model} HTTP {resp.status_code}: {resp.text[:180]}"
             break
 
+    if exhausted_models == len(model_chain):
+        raise DailyQuotaReachedError(f"Semua model mencapai batas aman harian: {last_error}")
     raise RuntimeError(f"Semua model Gemini gagal merespons. Error terakhir: {last_error}")

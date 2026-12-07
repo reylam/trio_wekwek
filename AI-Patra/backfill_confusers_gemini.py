@@ -243,13 +243,16 @@ def query_confusers_gemini(
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
     last_error = "Tidak ada model dicoba"
+    exhausted_models = 0
     for model in model_chain:
         url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
         for attempt in range(2):
             try:
                 resp = gemini_post(url, api_key, payload, timeout=timeout_sec)
             except DailyQuotaReachedError as exc:
-                last_error = str(exc)
+                exhausted_models += 1
+                if exhausted_models == len(model_chain):
+                    last_error = str(exc)
                 break
             except requests.RequestException as exc:
                 last_error = f"{model} network/timeout error: {exc}"
@@ -271,6 +274,8 @@ def query_confusers_gemini(
                 break
             last_error = f"{model} HTTP {resp.status_code}: {resp.text[:160]}"
             break
+    if exhausted_models == len(model_chain):
+        raise DailyQuotaReachedError(f"Semua model mencapai batas aman harian: {last_error}")
     raise RuntimeError(f"Semua model Gemini gagal: {last_error}")
 
 

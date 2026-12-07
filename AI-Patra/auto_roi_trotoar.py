@@ -263,13 +263,16 @@ def query_roi_gemini(
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
     last_error = "Tidak ada model dicoba"
+    exhausted_models = 0
     for model in model_chain:
         url = GEMINI_ENDPOINT_TEMPLATE.format(model=model)
         for attempt in range(2):
             try:
                 resp = gemini_post(url, api_key, payload, timeout=timeout_sec)
             except DailyQuotaReachedError as exc:
-                last_error = str(exc)
+                exhausted_models += 1
+                if exhausted_models == len(model_chain):
+                    last_error = str(exc)
                 break
             except requests.RequestException as exc:
                 last_error = f"{model} network/timeout error: {exc}"
@@ -292,6 +295,8 @@ def query_roi_gemini(
                 break
             last_error = f"{model} HTTP {resp.status_code}: {resp.text[:160]}"
             break
+    if exhausted_models == len(model_chain):
+        raise DailyQuotaReachedError(f"Semua model mencapai batas aman harian: {last_error}")
     raise RuntimeError(f"Semua model Gemini gagal: {last_error}")
 
 
@@ -524,15 +529,17 @@ def main() -> int:
                 try:
                     model_used, poly, side, reason = query_roi_gemini(frame, api_key, model_chain, cam)
                     api_calls += 1
+                except DailyQuotaReachedError as exc:
+                    api_calls += 1
+                    errors += 1
+                    quota_exhausted = True
+                    print(f"  [{idx:02d}/{len(batch)}] STOP    | {ccity} | {cname} -> {str(exc)[:140]}")
+                    print("[STOP] Kuota aman harian SEMUA model Gemini tercapai. Lanjutkan besok (auto-resume).")
+                    break
                 except Exception as exc:
                     api_calls += 1
                     errors += 1
-                    msg = str(exc)
-                    print(f"  [{idx:02d}/{len(batch)}] ERROR   | {ccity} | {cname} -> {msg[:140]}")
-                    if "Batas aman harian" in msg:
-                        quota_exhausted = True
-                        print("[STOP] Kuota aman harian semua model Gemini tercapai. Lanjutkan besok (auto-resume).")
-                        break
+                    print(f"  [{idx:02d}/{len(batch)}] ERROR   | {ccity} | {cname} -> {str(exc)[:140]}")
                     continue
 
                 rec = {

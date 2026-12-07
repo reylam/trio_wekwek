@@ -242,6 +242,18 @@ def record_actual_tokens(event_ts: float, model: str, total_tokens: int) -> None
                     return
 
 
+def refund_daily_count(model: str) -> None:
+    """Kembalikan 1 hitungan RPD lokal bila server Google mengembalikan 500/503 (bukan sukses/429)."""
+    m = model.strip().lower() or "unknown"
+    with _thread_lock:
+        with _FileLock(_LOCK_PATH):
+            state = _read_state()
+            day_counts = state.get("daily", {}).get(_today_utc())
+            if isinstance(day_counts, dict) and int(day_counts.get(m, 0)) > 0:
+                day_counts[m] = int(day_counts[m]) - 1
+                _write_state(state)
+
+
 def gemini_post(url: str, api_key: str, payload: dict[str, Any], timeout: float) -> requests.Response:
     """`requests.post` ke Gemini yang selalu lewat pembatas laju RPM+TPM+RPD per model."""
     model = extract_model_from_url(url)
@@ -260,6 +272,8 @@ def gemini_post(url: str, api_key: str, payload: dict[str, Any], timeout: float)
                 record_actual_tokens(ev_ts, model, total)
         except Exception:
             pass
+    elif resp.status_code in (500, 503):
+        refund_daily_count(model)
     return resp
 
 
