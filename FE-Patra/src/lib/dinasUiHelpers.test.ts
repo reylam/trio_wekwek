@@ -13,6 +13,7 @@ import {
   formatWibHeaderClock,
   getCenteredWindow,
   resolveReporterLabel,
+  stepCircularIndex,
 } from './dinasUiHelpers.ts';
 
 test('formatWibHeaderClock memakai jam 24 WIB dan bulan Indonesia', () => {
@@ -101,6 +102,24 @@ test('getCenteredWindow memusatkan fokus dan menjepit di tepi data', () => {
   assert.equal(getCenteredWindow(hours, 99, 9).start, 15);
   assert.deepEqual(getCenteredWindow([1, 2], 5, 9), { start: 0, items: [1, 2] });
   assert.deepEqual(getCenteredWindow([], 0, 9), { start: 0, items: [] });
+});
+
+test('stepCircularIndex membungkus jam 23->0 dan 0->23 serta menangani input tidak valid', () => {
+  assert.equal(stepCircularIndex(10, 1, 24), 11);
+  assert.equal(stepCircularIndex(10, -1, 24), 9);
+  assert.equal(stepCircularIndex(23, 1, 24), 0);
+  assert.equal(stepCircularIndex(0, -1, 24), 23);
+  assert.equal(stepCircularIndex(22, 5, 24), 3);
+  assert.equal(stepCircularIndex(1, -5, 24), 20);
+
+  // Edge / failure cases
+  assert.equal(stepCircularIndex(0, 1, 0), 0);
+  assert.equal(stepCircularIndex(5, -1, -3), 0);
+  assert.equal(stepCircularIndex(5, 1, Number.NaN), 0);
+  assert.equal(stepCircularIndex(0, 1, 1), 0);
+  assert.equal(stepCircularIndex(0, -1, 1), 0);
+  assert.equal(stepCircularIndex(Number.NaN, -1, 24), 23);
+  assert.equal(stepCircularIndex(5, Number.NaN, 24), 5);
 });
 
 function makeAnalytics(): DinasAnalyticsData {

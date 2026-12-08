@@ -199,6 +199,18 @@ export function getCenteredWindow<T>(
   return { start, items: items.slice(start, start + safeSize) };
 }
 
+/**
+ * Menggeser indeks secara melingkar (wrap-around) dalam rentang [0, length - 1].
+ * Mengembalikan 0 bila length <= 0 atau input tidak valid.
+ */
+export function stepCircularIndex(current: number, delta: number, length: number): number {
+  const safeLength = Math.floor(length);
+  if (!Number.isFinite(safeLength) || safeLength <= 0) return 0;
+  const safeCurrent = Number.isFinite(current) ? Math.trunc(current) : 0;
+  const safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+  return (((safeCurrent + safeDelta) % safeLength) + safeLength) % safeLength;
+}
+
 const CSV_SEP = ';';
 
 function csvCell(value: string | number | null | undefined): string {

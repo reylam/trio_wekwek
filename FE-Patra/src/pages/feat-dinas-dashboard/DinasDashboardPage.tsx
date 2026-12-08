@@ -40,6 +40,7 @@ import {
   findPeakIndex,
   formatTeamTitle,
   getCenteredWindow,
+  stepCircularIndex,
 } from '@/lib/dinasUiHelpers';
 import { CAPACITY_STATUS_META } from '@/lib/formatters';
 import { dinasAnalyticsApi } from '@/services/dinasApi';
@@ -946,8 +947,11 @@ export default function DinasDashboardPage() {
               <div className="mt-1 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => setPeakFocus(Math.max(0, focusIndex - 1))}
-                  disabled={focusIndex <= 0}
+                  onClick={() => {
+                    setPeakHover(null);
+                    setPeakFocus(stepCircularIndex(focusIndex, -1, peakHours.length));
+                  }}
+                  disabled={peakHours.length <= 1}
                   className="rounded-full p-1.5 text-primary transition hover:bg-white/60 disabled:opacity-30"
                   aria-label="Jam sebelumnya"
                 >
@@ -964,8 +968,11 @@ export default function DinasDashboardPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setPeakFocus(Math.min(peakHours.length - 1, focusIndex + 1))}
-                  disabled={focusIndex >= peakHours.length - 1}
+                  onClick={() => {
+                    setPeakHover(null);
+                    setPeakFocus(stepCircularIndex(focusIndex, 1, peakHours.length));
+                  }}
+                  disabled={peakHours.length <= 1}
                   className="rounded-full p-1.5 text-primary transition hover:bg-white/60 disabled:opacity-30"
                   aria-label="Jam berikutnya"
                 >
