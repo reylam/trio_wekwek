@@ -488,6 +488,13 @@ export default function PublicGreenZonesPage() {
     });
   };
 
+  const focusSiteOnMap = (siteId: string) => {
+    setShowGreenZones(true);
+    setFocusedSiteId(siteId);
+    // Di layar kecil drawer menutupi peta, jadi tutup agar lokasi terlihat.
+    if (window.matchMedia('(max-width: 767px)').matches) setDrawerOpen(false);
+  };
+
   return (
     <div className="relative h-[calc(100vh-4rem-56px)] min-h-[540px] w-full overflow-hidden bg-slate-100">
       {/* Peta Full-Bleed */}
@@ -778,8 +785,18 @@ export default function PublicGreenZonesPage() {
                 return (
                   <article
                     key={site.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => focusSiteOnMap(site.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        focusSiteOnMap(site.id);
+                      }
+                    }}
                     className={cn(
-                      'p-3.5 transition-colors',
+                      'cursor-pointer p-3.5 transition-colors',
                       isFocused ? 'bg-emerald-50/70' : 'hover:bg-slate-50',
                     )}
                   >
@@ -822,9 +839,9 @@ export default function PublicGreenZonesPage() {
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          setShowGreenZones(true);
-                          setFocusedSiteId(site.id);
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          focusSiteOnMap(site.id);
                         }}
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 transition hover:border-emerald-500 hover:text-emerald-700"
                       >
@@ -834,6 +851,7 @@ export default function PublicGreenZonesPage() {
                       {routeUrl && (
                         <a
                           href={routeUrl}
+                          onClick={(e) => e.stopPropagation()}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg bg-[#EEF4FD] px-2.5 py-1 text-[10.5px] font-bold text-primary transition hover:bg-primary hover:text-white"
