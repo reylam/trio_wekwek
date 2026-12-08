@@ -61,8 +61,8 @@ const config = {
   geminiVerificationEnabled:
     Boolean(geminiApiKey) && process.env.GEMINI_VERIFICATION_ENABLED !== 'false',
   geminiVisionModel:
-    (process.env.GEMINI_VISION_MODEL || 'gemini-4-hydrogen').trim() ||
-    'gemini-4-hydrogen',
+    (process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim() ||
+    'gemini-3.5-flash-lite',
   geminiVerificationTimeoutMs,
   geminiRejectMinConfidence,
 };

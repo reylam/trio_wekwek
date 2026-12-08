@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi, reportApi } from '@/services/api';
+import { toRoiPolygons } from '@/services/yolo/roiAndTracker';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
 import CctvPlayerWithAI from '@/components/cctv/CctvPlayerWithAI';
@@ -423,9 +424,13 @@ export default function CctvLivePage() {
                 {telemetry?.inferenceMs ? `${telemetry.inferenceMs} ms` : 'Standby'}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-500">
-                {camera.roiPolygon
-                  ? `ROI Trotoar aktif (${camera.roiPolygon.length} titik)`
-                  : 'Mode Area Penuh (Full-Frame)'}
+                {(() => {
+                  const polys = toRoiPolygons(camera.roiPolygon);
+                  if (polys.length === 0) return 'Mode Area Penuh (Full-Frame)';
+                  return polys.length > 1
+                    ? `ROI Trotoar aktif (${polys.length} zona)`
+                    : `ROI Trotoar aktif (${polys[0]!.length} titik)`;
+                })()}
               </p>
             </div>
           </div>

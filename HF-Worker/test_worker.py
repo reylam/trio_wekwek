@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 
 from db_writer import decide_write_action, generate_report_code, point_in_geo_polygon
-from detector import decode_onnx_output, filter_detections_by_roi
+from detector import decode_onnx_output, filter_detections_by_roi, letterbox
 
 
 class TestHfWorker(unittest.TestCase):
@@ -83,6 +83,17 @@ class TestHfWorker(unittest.TestCase):
         self.assertEqual(decide_write_action(1, active, None, 30, now), "MERGED_NOOP")
         # Jumlah PKL bertambah 2 -> 3: baru tulis eskalasi!
         self.assertEqual(decide_write_action(3, active, None, 30, now), "ESCALATE")
+
+    def test_letterbox_supports_rectangular_544x960_and_square(self) -> None:
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        padded_rect, scale_rect, pad_l, pad_t = letterbox(frame, (544, 960))
+        self.assertEqual(padded_rect.shape, (544, 960, 3))
+        self.assertAlmostEqual(scale_rect, 0.75, places=4)
+        self.assertEqual(pad_l, 0)
+        self.assertEqual(pad_t, 2)
+
+        padded_sq, _, _, _ = letterbox(frame, 640)
+        self.assertEqual(padded_sq.shape, (640, 640, 3))
 
     def test_geo_polygon_and_report_code(self) -> None:
         code = generate_report_code()

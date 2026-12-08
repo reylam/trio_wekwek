@@ -64,12 +64,20 @@ def ensure_model_file(model_path: Path, model_url: str) -> Path:
     return model_path
 
 
-def letterbox(img_bgr: np.ndarray, target_size: int = 640) -> tuple[np.ndarray, float, int, int]:
+def letterbox(
+    img_bgr: np.ndarray,
+    target_size: int | tuple[int, int] = 640,
+) -> tuple[np.ndarray, float, int, int]:
+    target_h, target_w = (
+        (int(target_size), int(target_size))
+        if isinstance(target_size, int)
+        else (int(target_size[0]), int(target_size[1]))
+    )
     h, w = img_bgr.shape[:2]
-    scale = min(target_size / float(h), target_size / float(w))
+    scale = min(target_h / float(h), target_w / float(w))
     new_w, new_h = int(round(w * scale)), int(round(h * scale))
-    pad_w = (target_size - new_w) / 2.0
-    pad_h = (target_size - new_h) / 2.0
+    pad_w = (target_w - new_w) / 2.0
+    pad_h = (target_h - new_h) / 2.0
 
     resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
     top, bottom = int(round(pad_h - 0.1)), int(round(pad_h + 0.1))
@@ -277,13 +285,14 @@ class OnnxPklDetector:
         inp = self.session.get_inputs()[0]
         self.input_name = inp.name
         shape = inp.shape
-        self.imgsz = int(shape[2]) if len(shape) >= 4 and isinstance(shape[2], int) else 640
+        self.input_h = int(shape[2]) if len(shape) >= 4 and isinstance(shape[2], int) and shape[2] > 0 else 640
+        self.input_w = int(shape[3]) if len(shape) >= 4 and isinstance(shape[3], int) and shape[3] > 0 else self.input_h
         self.conf_thresh = conf_thresh
         self.iou_nms = iou_nms
 
     def detect(self, frame_bgr: np.ndarray, roi_polygon: Any = None) -> list[Detection]:
         orig_h, orig_w = frame_bgr.shape[:2]
-        padded, scale, pad_left, pad_top = letterbox(frame_bgr, self.imgsz)
+        padded, scale, pad_left, pad_top = letterbox(frame_bgr, (self.input_h, self.input_w))
         rgb = cv2.cvtColor(padded, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
         blob = np.ascontiguousarray(np.transpose(rgb, (2, 0, 1))[None, ...])
         raw_out = self.session.run(None, {self.input_name: blob})[0]

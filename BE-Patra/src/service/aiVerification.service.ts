@@ -85,9 +85,9 @@ export interface GeminiVisionVerifierOptions {
 
 const SYSTEM_INSTRUCTION = [
   'Anda adalah verifier Vision Layer 2 untuk sistem PATRA (Pantauan Transparan Ruang Publik).',
-  'Detektor cepat Layer 1 (YOLO) pada frame CCTV telah mendeteksi kandidat Pedagang Kaki Lima (PKL).',
-  'Pada gambar bisa terdapat kotak deteksi biru/abu-abu atau poligon garis putus-putus merah (ROI trotoar/bahu jalan).',
-  'Evaluasi dengan teliti apakah kandidat tersebut benar-benar PKL menetap di ruang publik terlarang (trotoar, bahu jalan, jalur pedestrian) atau False Positive seperti motor/mobil parkir, gerobak sampah, kendaraan melintas, pejalan kaki, atau dagangan di dalam teras ruko privat.',
+  'Detektor cepat Layer 1 (YOLO) pada frame CCTV telah mendeteksi kandidat Pedagang Kaki Lima (PKL) di dalam poligon ROI.',
+  'Pada gambar bisa terdapat kotak deteksi biru dan 1 atau lebih poligon garis putus-putus merah/oranye (ROI trotoar/bahu jalan).',
+  'Evaluasi dengan teliti apakah kandidat tersebut benar-benar PKL menetap (gerobak/tenda/lapak dagangan) di ruang publik terlarang (trotoar, bahu jalan, jalur pedestrian) atau False Positive seperti becak/bentor, water barrier/separator jalan, silau lampu kendaraan/glare malam, tiang rambu/panel listrik, bangku taman/street furniture, motor/mobil parkir, gerobak sampah, kendaraan melintas, pejalan kaki, atau dagangan di dalam teras ruko privat.',
   'Jika visual sangat gelap/buram namun terlihat indikasi lapak atau gerobak di dalam ROI, berilah keyakinan sesuai kehati-hatian.',
   'Berikan reason singkat, objektif, dalam bahasa Indonesia.',
 ].join(' ');
@@ -201,7 +201,7 @@ export function createGeminiVisionVerifier(
     options.enabled ??
     (hasCustomInvoker ? true : config.geminiVerificationEnabled);
   const model =
-    (options.model ?? config.geminiVisionModel).trim() || 'gemini-4-hydrogen';
+    (options.model ?? config.geminiVisionModel).trim() || 'gemini-3.5-flash-lite';
   const timeoutMs = Math.min(
     25000,
     Math.max(100, options.timeoutMs ?? config.geminiVerificationTimeoutMs),
