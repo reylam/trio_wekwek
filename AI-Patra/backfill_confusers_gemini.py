@@ -148,6 +148,22 @@ def parse_existing_labels(lbl_path: Path) -> tuple[list[tuple[float, float, floa
     return pkl_boxes, locked_lines
 
 
+def has_existing_confusers(lbl_path: Path) -> bool:
+    """True jika file label sudah memiliki minimal 1 box kelas confuser (> 0)."""
+    if not lbl_path.exists():
+        return False
+    for raw in lbl_path.read_text(encoding="utf-8").splitlines():
+        parts = raw.split()
+        if len(parts) != 5:
+            continue
+        try:
+            if int(float(parts[0])) > PKL_CLASS_ID:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def box_iou_yolo(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
     ax1, ay1, ax2, ay2 = a[0] - a[2] / 2, a[1] - a[3] / 2, a[0] + a[2] / 2, a[1] + a[3] / 2
     bx1, by1, bx2, by2 = b[0] - b[2] / 2, b[1] - b[3] / 2, b[0] + b[2] / 2, b[1] + b[3] / 2
@@ -419,6 +435,7 @@ def main() -> int:
 
     api_calls = 0
     resumed = 0
+    skipped_already_7cls = 0
     missing_cache = 0
     total_conf_added = 0
     total_overlap_dropped = 0
@@ -428,6 +445,10 @@ def main() -> int:
     for idx, (sp, img_path, lbl_path) in enumerate(targets, start=1):
         cache_path = cache_dir / f"{sp}__{img_path.stem}.json"
         record: dict[str, Any] | None = None
+
+        if not args.force and not cache_path.exists() and has_existing_confusers(lbl_path):
+            skipped_already_7cls += 1
+            continue
 
         if cache_path.exists() and not args.force:
             record = json.loads(cache_path.read_text(encoding="utf-8"))
