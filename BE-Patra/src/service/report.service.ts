@@ -88,6 +88,17 @@ const wibMonthFormatter = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
 });
 
+const wibDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function isSameWibCalendarDay(a: Date, b: Date): boolean {
+  return wibDayFormatter.format(a) === wibDayFormatter.format(b);
+}
+
 export function generateReportCode(now = new Date()): string {
   const ym = wibMonthFormatter.format(now).replace('-', '');
   const bytes = crypto.randomBytes(5);
@@ -454,9 +465,14 @@ export function createReportService(deps: ReportServiceDeps = {}) {
       assertDistrictAccess(user, camera.district, 'kamera CCTV');
 
       const now = getNow();
-      const active = await repo.findActiveNeedActionByCamera(camera.id);
+      const latestActive = await repo.findActiveNeedActionByCamera(camera.id);
+      // BR-001 & BR-003: hanya gabung/eskalasi ke laporan aktif di hari kalender WIB yang sama
+      // (laporan hari sebelumnya dianggap kasus terpisah agar hitungan hari ini mulai dari nol).
+      const active =
+        latestActive && isSameWibCalendarDay(latestActive.createdAt, now)
+          ? latestActive
+          : null;
 
-      // BR-001 & BR-003: 1 laporan aktif (NEED_ACTION) per cameraId
       if (active) {
         if (payload.source === 'MANUAL') {
           if (!file) {

@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 import config from '../config/config.js';
 import type {
@@ -218,7 +218,32 @@ export function createGeminiVisionVerifier(
       if (!cachedClient) {
         cachedClient = new GoogleGenAI({ apiKey });
       }
-      return cachedClient.interactions.create(request);
+      const [textPart, imagePart] = request.input;
+      const response = await cachedClient.models.generateContent({
+        model: request.model,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: textPart.text },
+              {
+                inlineData: {
+                  mimeType: imagePart.mime_type,
+                  data: imagePart.data,
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction: request.system_instruction,
+          responseMimeType: request.response_format.mime_type,
+          responseJsonSchema: request.response_format.schema,
+          temperature: 0.1,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        },
+      });
+      return { output_text: response.text ?? '' };
     });
 
   return {
@@ -360,6 +385,12 @@ export function createGeminiVisionVerifier(
         const latencyMs = Math.max(0, Date.now() - startMs);
         const isTimeout =
           err instanceof Error && err.message === 'GEMINI_VERIFICATION_TIMEOUT';
+        if (!hasCustomInvoker && !isTimeout) {
+          console.warn(
+            '[Layer 2 Gemini] verification error:',
+            err instanceof Error ? err.message : err,
+          );
+        }
         return buildFallbackSummary(
           model,
           latencyMs,

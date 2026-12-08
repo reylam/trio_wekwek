@@ -42,6 +42,12 @@ def generate_report_code(now: datetime | None = None) -> str:
     return f"PTR-{ym}-{suffix}"
 
 
+def _is_same_wib_day(a: datetime, b: datetime) -> bool:
+    a_utc = a.replace(tzinfo=timezone.utc) if a.tzinfo is None else a.astimezone(timezone.utc)
+    b_utc = b.replace(tzinfo=timezone.utc) if b.tzinfo is None else b.astimezone(timezone.utc)
+    return a_utc.astimezone(WIB_TZ).date() == b_utc.astimezone(WIB_TZ).date()
+
+
 def decide_write_action(
     detected_count: int,
     active_report: dict[str, Any] | None,
@@ -52,22 +58,29 @@ def decide_write_action(
     """
     Aturan hemat DB (identik dengan BR-001 & BR-003 BE-Patra):
     - 0 PKL -> SKIP_ZERO (tidak tulis DB)
-    - Ada laporan aktif & jumlah PKL tidak bertambah -> MERGED_NOOP (tidak tulis DB)
-    - Ada laporan aktif & jumlah PKL bertambah -> ESCALATE (upload + update DB)
-    - Tidak ada laporan aktif & masih dalam masa cooldown pasca penindakan -> COOLDOWN_SKIP
-    - Tidak ada laporan aktif & lewat cooldown -> CREATE (upload + insert laporan baru)
+    - Ada laporan aktif di hari WIB yang sama & jumlah PKL tidak bertambah -> MERGED_NOOP (tidak tulis DB)
+    - Ada laporan aktif di hari WIB yang sama & jumlah PKL bertambah -> ESCALATE (upload + update DB)
+    - Laporan aktif dari hari sebelumnya dianggap kasus baru -> CREATE
+    - Tidak ada laporan aktif hari ini & masih dalam masa cooldown pasca penindakan -> COOLDOWN_SKIP
+    - Tidak ada laporan aktif hari ini & lewat cooldown -> CREATE (upload + insert laporan baru)
     """
     if detected_count <= 0:
         return "SKIP_ZERO"
 
-    if active_report is not None:
-        prev_count = int(active_report.get("detectedCount") or 0)
+    cur = now or datetime.now(timezone.utc)
+    same_day_active = active_report
+    if same_day_active is not None:
+        created_at = same_day_active.get("createdAt")
+        if isinstance(created_at, datetime) and not _is_same_wib_day(created_at, cur):
+            same_day_active = None
+
+    if same_day_active is not None:
+        prev_count = int(same_day_active.get("detectedCount") or 0)
         if detected_count > prev_count:
             return "ESCALATE"
         return "MERGED_NOOP"
 
     if last_action_submitted_at is not None and cooldown_sec > 0:
-        cur = now or datetime.now(timezone.utc)
         last_utc = (
             last_action_submitted_at.replace(tzinfo=timezone.utc)
             if last_action_submitted_at.tzinfo is None
@@ -90,7 +103,7 @@ def point_in_geo_polygon(lat: float, lng: float, points: Any) -> bool:
         xi, yi = float(points[i][0]), float(points[i][1])
         xj, yj = float(points[j][0]), float(points[j][1])
         intersect = ((yi > lat) != (yj > lat)) and (
-            lng < (xj - xi) * (lat - yi) / max(1e-9, (yj - yi)) + xi
+            lng < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-9) + xi
         )
         if intersect:
             inside = not inside
@@ -195,7 +208,7 @@ class SupabasePatraStore:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT id, "reportCode", "detectedCount", "maxConfidence", "beforeImageUrl"
+                    SELECT id, "reportCode", "detectedCount", "maxConfidence", "beforeImageUrl", "createdAt"
                     FROM "ViolationReport"
                     WHERE "cameraId" = %s AND status = 'NEED_ACTION'
                     ORDER BY "createdAt" DESC

@@ -77,12 +77,15 @@ class TestHfWorker(unittest.TestCase):
         recent_action = now - timedelta(seconds=10)
         self.assertEqual(decide_write_action(2, None, recent_action, 30, now), "COOLDOWN_SKIP")
 
-        # Sudah ada laporan aktif dengan 2 PKL
-        active = {"id": "rep-1", "reportCode": "PTR-202611-ABCDE", "detectedCount": 2}
+        # Sudah ada laporan aktif hari ini dengan 2 PKL
+        active = {"id": "rep-1", "reportCode": "PTR-202611-ABCDE", "detectedCount": 2, "createdAt": now}
         self.assertEqual(decide_write_action(2, active, None, 30, now), "MERGED_NOOP")
         self.assertEqual(decide_write_action(1, active, None, 30, now), "MERGED_NOOP")
-        # Jumlah PKL bertambah 2 -> 3: baru tulis eskalasi!
+        # Jumlah PKL bertambah 2 -> 3 di hari yang sama: baru tulis eskalasi!
         self.assertEqual(decide_write_action(3, active, None, 30, now), "ESCALATE")
+        # Laporan aktif dari hari sebelumnya (WIB) dianggap kasus baru -> CREATE
+        yesterday_active = {**active, "createdAt": now - timedelta(days=1)}
+        self.assertEqual(decide_write_action(1, yesterday_active, None, 30, now), "CREATE")
 
     def test_letterbox_supports_rectangular_544x960_and_square(self) -> None:
         frame = np.zeros((720, 1280, 3), dtype=np.uint8)

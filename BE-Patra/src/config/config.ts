@@ -30,12 +30,12 @@ export function isOriginAllowed(
 }
 
 const parsedTimeoutMs = Number.parseInt(
-  process.env.GEMINI_VERIFICATION_TIMEOUT_MS || '8000',
+  process.env.GEMINI_VERIFICATION_TIMEOUT_MS || '12000',
   10,
 );
 const geminiVerificationTimeoutMs = Number.isFinite(parsedTimeoutMs)
   ? Math.min(25000, Math.max(1000, parsedTimeoutMs))
-  : 8000;
+  : 12000;
 
 const parsedMinConfidence = Number.parseFloat(
   process.env.GEMINI_REJECT_MIN_CONFIDENCE || '0.65',

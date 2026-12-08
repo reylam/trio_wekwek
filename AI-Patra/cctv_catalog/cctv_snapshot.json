@@ -1617,11 +1617,11 @@
         ],
         [
           0.49,
-          1.0
+          1
         ],
         [
           0.18,
-          1.0
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -1694,7 +1694,24 @@
       "subdistrict": "Muja Muju",
       "facility_category": "Kantor & Layanan Publik",
       "playback_url": "https://cctvjss.jogjakota.go.id/balaikota/Balaikota_Gerbang_Timur_PKK_View_Utara-Luar.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.72,
+          0.83
+        ],
+        [
+          0.98,
+          0.89
+        ],
+        [
+          0.86,
+          0.56
+        ],
+        [
+          0.8,
+          0.58
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -1717,7 +1734,28 @@
       "subdistrict": "Terban",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/kotabaru/ANPR-Jl-FM-Noto-McDonalds.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.77
+        ],
+        [
+          0.18,
+          0.63
+        ],
+        [
+          0.33,
+          0.89
+        ],
+        [
+          0.13,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -1782,7 +1820,7 @@
       "playback_url": "https://cctvjss.jogjakota.go.id/kotabaru/Jl-Sajiono.stream/playlist.m3u8",
       "roi_polygon": [
         [
-          0.0,
+          0,
           0.715
         ],
         [
@@ -1798,16 +1836,16 @@
           0.48
         ],
         [
-          1.0,
+          1,
           0.6
         ],
         [
-          1.0,
-          1.0
+          1,
+          1
         ],
         [
-          0.0,
-          1.0
+          0,
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -1846,11 +1884,11 @@
           0.998
         ],
         [
-          0.0,
+          0,
           0.998
         ],
         [
-          0.0,
+          0,
           0.608
         ]
       ],
@@ -1879,7 +1917,7 @@
       "roi_polygon": [
         [
           0.517,
-          1.0
+          1
         ],
         [
           0.737,
@@ -1898,12 +1936,12 @@
           0.303
         ],
         [
-          1.0,
+          1,
           0.313
         ],
         [
-          1.0,
-          1.0
+          1,
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -1944,11 +1982,11 @@
           ],
           [
             0.995,
-            1.0
+            1
           ],
           [
             0.58,
-            1.0
+            1
           ]
         ],
         [
@@ -2000,7 +2038,24 @@
       "subdistrict": "Suryatmajan",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://cctvjss.jogjakota.go.id/malioboro/Malioboro_3_Depan_Dispar.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.48
+        ],
+        [
+          0.94,
+          0.48
+        ],
+        [
+          0.94,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -2074,11 +2129,11 @@
         ],
         [
           0.992,
-          1.0
+          1
         ],
         [
           0.52,
-          1.0
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -2103,7 +2158,28 @@
       "subdistrict": "Ngupasan",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://cctvjss.jogjakota.go.id/malioboro/Malioboro_13_Gunungmas.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.28,
+          0.2
+        ],
+        [
+          0.42,
+          0.26
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.95
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -2140,11 +2216,11 @@
           0.78
         ],
         [
-          0.0,
+          0,
           0.88
         ],
         [
-          0.0,
+          0,
           0.68
         ]
       ],
@@ -2180,16 +2256,16 @@
           0.114
         ],
         [
-          1.0,
+          1,
           0.161
         ],
         [
-          1.0,
-          1.0
+          1,
+          1
         ],
         [
           0.572,
-          1.0
+          1
         ],
         [
           0.33,
@@ -2242,7 +2318,7 @@
           ],
           [
             0.79,
-            1.0
+            1
           ],
           [
             0.53,
@@ -2271,11 +2347,11 @@
             0.82
           ],
           [
-            0.0,
+            0,
             0.89
           ],
           [
-            0.0,
+            0,
             0.65
           ]
         ]
@@ -2316,11 +2392,11 @@
           0.99
         ],
         [
-          0.0,
+          0,
           0.99
         ],
         [
-          0.0,
+          0,
           0.4
         ],
         [
@@ -2453,7 +2529,7 @@
       "roi_polygon": [
         [
           [
-            0.0,
+            0,
             0.31
           ],
           [
@@ -2469,7 +2545,7 @@
             0.47
           ],
           [
-            0.0,
+            0,
             0.52
           ]
         ],
@@ -2525,7 +2601,7 @@
       "roi_polygon": [
         [
           [
-            0.0,
+            0,
             0.843
           ],
           [
@@ -2537,21 +2613,21 @@
             0.908
           ],
           [
-            1.0,
+            1,
             0.87
           ],
           [
-            1.0,
-            1.0
+            1,
+            1
           ],
           [
-            0.0,
-            1.0
+            0,
+            1
           ]
         ],
         [
           [
-            0.0,
+            0,
             0.203
           ],
           [
@@ -2563,11 +2639,11 @@
             0.24
           ],
           [
-            1.0,
+            1,
             0.312
           ],
           [
-            1.0,
+            1,
             0.381
           ],
           [
@@ -2579,7 +2655,7 @@
             0.26
           ],
           [
-            0.0,
+            0,
             0.252
           ]
         ]
@@ -2609,7 +2685,7 @@
       "roi_polygon": [
         [
           [
-            0.0,
+            0,
             0.02
           ],
           [
@@ -2621,21 +2697,21 @@
             0.48
           ],
           [
-            0.0,
+            0,
             0.6
           ]
         ],
         [
           [
             0.52,
-            0.0
+            0
           ],
           [
-            1.0,
-            0.0
+            1,
+            0
           ],
           [
-            1.0,
+            1,
             0.52
           ],
           [
@@ -2668,7 +2744,7 @@
       "playback_url": "https://cctvjss.jogjakota.go.id/malioboro/NolKm_Timur.stream/playlist.m3u8",
       "roi_polygon": [
         [
-          0.0,
+          0,
           0.56
         ],
         [
@@ -2680,16 +2756,16 @@
           0.6
         ],
         [
-          1.0,
+          1,
           0.72
         ],
         [
-          1.0,
-          1.0
+          1,
+          1
         ],
         [
-          0.0,
-          1.0
+          0,
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -2716,7 +2792,7 @@
       "playback_url": "https://cctvjss.jogjakota.go.id/malioboro/NolKm_Utara.stream/playlist.m3u8",
       "roi_polygon": [
         [
-          0.0,
+          0,
           0.31
         ],
         [
@@ -2725,11 +2801,11 @@
         ],
         [
           0.999,
-          1.0
+          1
         ],
         [
-          0.0,
-          1.0
+          0,
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -3085,7 +3161,7 @@
           0.715
         ],
         [
-          0.0,
+          0,
           0.65
         ]
       ],
@@ -3159,7 +3235,7 @@
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Galeria_TimurSelatan.stream/playlist.m3u8",
       "roi_polygon": [
         [
-          0.0,
+          0,
           0.75
         ],
         [
@@ -3175,7 +3251,7 @@
           0.95
         ],
         [
-          0.0,
+          0,
           0.98
         ]
       ],
@@ -3319,7 +3395,7 @@
       "roi_polygon": [
         [
           [
-            0.0,
+            0,
             0.16
           ],
           [
@@ -3331,7 +3407,7 @@
             0.31
           ],
           [
-            0.0,
+            0,
             0.4
           ]
         ],
@@ -3341,11 +3417,11 @@
             0.19
           ],
           [
-            1.0,
+            1,
             0.24
           ],
           [
-            1.0,
+            1,
             0.61
           ],
           [
@@ -3425,7 +3501,7 @@
       "roi_polygon": [
         [
           [
-            0.0,
+            0,
             0.25
           ],
           [
@@ -3437,7 +3513,7 @@
             0.48
           ],
           [
-            0.0,
+            0,
             0.6
           ]
         ],
@@ -3451,16 +3527,16 @@
             0.18
           ],
           [
-            1.0,
+            1,
             0.31
           ],
           [
-            1.0,
-            1.0
+            1,
+            1
           ],
           [
             0.59,
-            1.0
+            1
           ],
           [
             0.7,
@@ -3630,7 +3706,7 @@
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_SopMerah2.stream/playlist.m3u8",
       "roi_polygon": [
         [
-          0.0,
+          0,
           0.48
         ],
         [
@@ -3650,7 +3726,7 @@
           0.5
         ],
         [
-          0.0,
+          0,
           0.68
         ]
       ],
@@ -3679,7 +3755,7 @@
       "roi_polygon": [
         [
           0.693,
-          1.0
+          1
         ],
         [
           0.836,
@@ -3690,8 +3766,8 @@
           0.528
         ],
         [
-          1.0,
-          1.0
+          1,
+          1
         ]
       ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
@@ -3745,11 +3821,11 @@
             0.34
           ],
           [
-            1.0,
+            1,
             0.52
           ],
           [
-            1.0,
+            1,
             0.84
           ],
           [
@@ -3925,7 +4001,44 @@
       "subdistrict": "Brontokusuman",
       "facility_category": "Pasar & Pusat Belanja",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Pasar_Telo_View_Selatan.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.595,
+            0.201
+          ],
+          [
+            0.862,
+            0.381
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            0.671,
+            0.942
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.225
+          ],
+          [
+            0.148,
+            0.384
+          ],
+          [
+            0.27,
+            1.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -3948,7 +4061,48 @@
       "subdistrict": "Brontokusuman",
       "facility_category": "Pasar & Pusat Belanja",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Pasar_Telo_View_Utara.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.165,
+            0.831
+          ],
+          [
+            0.409,
+            0.83
+          ],
+          [
+            0.257,
+            0.986
+          ],
+          [
+            0.0,
+            0.991
+          ],
+          [
+            0.0,
+            0.893
+          ]
+        ],
+        [
+          [
+            0.827,
+            0.269
+          ],
+          [
+            0.999,
+            0.584
+          ],
+          [
+            0.999,
+            0.663
+          ],
+          [
+            0.751,
+            0.351
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4040,7 +4194,28 @@
       "subdistrict": "Bumijo",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_Pingit4.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.89,
+          0.6
+        ],
+        [
+          0.99,
+          0.62
+        ],
+        [
+          0.99,
+          0.99
+        ],
+        [
+          0.89,
+          0.99
+        ],
+        [
+          0.89,
+          0.8
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4063,7 +4238,48 @@
       "subdistrict": "Bumijo",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_Pingit5.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.68,
+            0.58
+          ],
+          [
+            0.995,
+            0.765
+          ],
+          [
+            0.995,
+            0.995
+          ],
+          [
+            0.63,
+            0.77
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.48
+          ],
+          [
+            0.13,
+            0.425
+          ],
+          [
+            0.26,
+            0.4
+          ],
+          [
+            0.21,
+            0.52
+          ],
+          [
+            0.0,
+            0.57
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4157,7 +4373,24 @@
       "subdistrict": "Patangpuluhan",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Lampu_Merah_SugengJeroni2.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.83
+        ],
+        [
+          0.29,
+          0.93
+        ],
+        [
+          0.35,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4180,7 +4413,32 @@
       "subdistrict": "Gedongkiwo",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_tamansari.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.54,
+          0.41
+        ],
+        [
+          0.68,
+          0.52
+        ],
+        [
+          0.79,
+          0.715
+        ],
+        [
+          0.725,
+          0.755
+        ],
+        [
+          0.61,
+          0.56
+        ],
+        [
+          0.47,
+          0.44
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4203,7 +4461,56 @@
       "subdistrict": "Giwangan",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Tegalgendu.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.29
+          ],
+          [
+            0.18,
+            0.215
+          ],
+          [
+            0.22,
+            0.28
+          ],
+          [
+            0.07,
+            0.77
+          ],
+          [
+            0.0,
+            0.78
+          ]
+        ],
+        [
+          [
+            0.52,
+            0.215
+          ],
+          [
+            0.79,
+            0.7
+          ],
+          [
+            0.785,
+            1.0
+          ],
+          [
+            0.7,
+            1.0
+          ],
+          [
+            0.5,
+            0.48
+          ],
+          [
+            0.5,
+            0.26
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4226,7 +4533,52 @@
       "subdistrict": "Terban",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Terban_View_Barat.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.68
+          ],
+          [
+            0.12,
+            0.52
+          ],
+          [
+            0.18,
+            0.26
+          ],
+          [
+            0.25,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.58,
+            0.28
+          ],
+          [
+            0.8,
+            0.2
+          ],
+          [
+            0.98,
+            0.15
+          ],
+          [
+            1.0,
+            0.42
+          ],
+          [
+            0.75,
+            0.38
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4318,7 +4670,24 @@
       "subdistrict": "Baciro",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_tunjung.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.145,
+          0.34
+        ],
+        [
+          0.215,
+          0.34
+        ],
+        [
+          0.175,
+          0.98
+        ],
+        [
+          0.13,
+          0.98
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4387,7 +4756,36 @@
       "subdistrict": "Wirobrajan",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_wirobrajan.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.001,
+          0.75
+        ],
+        [
+          0.25,
+          0.48
+        ],
+        [
+          0.35,
+          0.47
+        ],
+        [
+          0.53,
+          0.49
+        ],
+        [
+          0.5,
+          0.52
+        ],
+        [
+          0.18,
+          0.85
+        ],
+        [
+          0.001,
+          0.95
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4433,7 +4831,48 @@
       "subdistrict": "Sorosutan",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Wirosaban_View_Timur.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.58,
+            0.31
+          ],
+          [
+            0.93,
+            0.48
+          ],
+          [
+            0.91,
+            0.6
+          ],
+          [
+            0.68,
+            0.44
+          ]
+        ],
+        [
+          [
+            0.24,
+            0.93
+          ],
+          [
+            0.29,
+            0.85
+          ],
+          [
+            0.14,
+            0.52
+          ],
+          [
+            0.11,
+            0.53
+          ],
+          [
+            0.2,
+            0.99
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4456,7 +4895,56 @@
       "subdistrict": "Sorosutan",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Wirosaban_View_Utara.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.5
+          ],
+          [
+            0.28,
+            0.29
+          ],
+          [
+            0.36,
+            0.24
+          ],
+          [
+            0.31,
+            0.2
+          ],
+          [
+            0.0,
+            0.39
+          ]
+        ],
+        [
+          [
+            0.78,
+            1.0
+          ],
+          [
+            0.99,
+            0.81
+          ],
+          [
+            0.95,
+            0.4
+          ],
+          [
+            0.91,
+            0.4
+          ],
+          [
+            0.86,
+            0.78
+          ],
+          [
+            0.71,
+            0.99
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4479,7 +4967,36 @@
       "subdistrict": "Sosromenduran",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://cctvjss.jogjakota.go.id/margo-utomo/Wisma-Ratih.stream/playlist.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.83
+        ],
+        [
+          0.35,
+          0.83
+        ],
+        [
+          0.35,
+          0.52
+        ],
+        [
+          0.25,
+          0.4
+        ],
+        [
+          0.2,
+          0.3
+        ],
+        [
+          0.1,
+          0.25
+        ],
+        [
+          0.0,
+          0.25
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4663,7 +5180,116 @@
       "subdistrict": "Gondangdia",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/501844_JKP_DISHUB_JL.-MH.-THAMRIN-C01_CCTV-01/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0046,
+            0.6551
+          ],
+          [
+            0.5113,
+            0.4373
+          ],
+          [
+            0.5186,
+            0.9973
+          ],
+          [
+            0.0092,
+            0.9941
+          ]
+        ],
+        [
+          [
+            0.8843,
+            0.9973
+          ],
+          [
+            0.9884,
+            0.9892
+          ],
+          [
+            0.9976,
+            0.9646
+          ],
+          [
+            0.9976,
+            0.8385
+          ],
+          [
+            0.9507,
+            0.7173
+          ],
+          [
+            0.8567,
+            0.3914
+          ],
+          [
+            0.8383,
+            0.3308
+          ],
+          [
+            0.8134,
+            0.2653
+          ],
+          [
+            0.76,
+            0.1883
+          ],
+          [
+            0.7047,
+            0.172
+          ],
+          [
+            0.6863,
+            0.1425
+          ],
+          [
+            0.6568,
+            0.131
+          ],
+          [
+            0.6319,
+            0.1065
+          ],
+          [
+            0.5942,
+            0.0983
+          ],
+          [
+            0.6025,
+            0.1277
+          ],
+          [
+            0.6476,
+            0.1539
+          ],
+          [
+            0.6715,
+            0.1687
+          ],
+          [
+            0.6973,
+            0.2195
+          ],
+          [
+            0.7305,
+            0.3439
+          ],
+          [
+            0.7416,
+            0.4635
+          ],
+          [
+            0.783,
+            0.6534
+          ],
+          [
+            0.7849,
+            0.7304
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4709,7 +5335,24 @@
       "subdistrict": "Gelora",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/502155_JKP_POLDA_JL.-GERBANG-PEMUDA-C02_CCTV-01/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.9957,
+          0.7493
+        ],
+        [
+          0.5924,
+          0.0924
+        ],
+        [
+          0.7219,
+          0.0752
+        ],
+        [
+          0.9993,
+          0.4027
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4732,7 +5375,20 @@
       "subdistrict": "Gelora",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/502155_JKP_POLDA_JL.-GERBANG-PEMUDA-C02_CCTV-02/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0095,
+          0.8303
+        ],
+        [
+          0.5755,
+          0.006
+        ],
+        [
+          0.0034,
+          0.0087
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -4755,7 +5411,76 @@
       "subdistrict": "Gelora",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/502160_JKP_POLDA_JL.-GERBANG-PEMUDA-C03_CCTV-01/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.4379,
+            0.9995
+          ],
+          [
+            0.3652,
+            0.4136
+          ],
+          [
+            0.4312,
+            0.1752
+          ],
+          [
+            0.3841,
+            0.0979
+          ],
+          [
+            0.3309,
+            0.0379
+          ],
+          [
+            0.2772,
+            0.0451
+          ],
+          [
+            0.2296,
+            0.0997
+          ],
+          [
+            0.203,
+            0.1743
+          ],
+          [
+            0.1329,
+            0.3235
+          ],
+          [
+            0.0755,
+            0.5474
+          ],
+          [
+            0.0172,
+            0.8567
+          ],
+          [
+            0.0054,
+            0.9968
+          ]
+        ],
+        [
+          [
+            0.5095,
+            0.0015
+          ],
+          [
+            0.9967,
+            0.2917
+          ],
+          [
+            0.9988,
+            0.2162
+          ],
+          [
+            0.6595,
+            0.0042
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -5082,7 +5807,84 @@
       "subdistrict": "Gondangdia",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/502493_JKP_SATPOL-PP_SIMPANG-JL.-MH.-THAMRIN-C09_CCTV-02/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.6633,
+          0.1334
+        ],
+        [
+          0.5453,
+          0.1236
+        ],
+        [
+          0.479,
+          0.1334
+        ],
+        [
+          0.4284,
+          0.14
+        ],
+        [
+          0.3869,
+          0.1563
+        ],
+        [
+          0.3464,
+          0.194
+        ],
+        [
+          0.2985,
+          0.2841
+        ],
+        [
+          0.2929,
+          0.3938
+        ],
+        [
+          0.3068,
+          0.5003
+        ],
+        [
+          0.3436,
+          0.6788
+        ],
+        [
+          0.3722,
+          0.8392
+        ],
+        [
+          0.4109,
+          0.9834
+        ],
+        [
+          0.0101,
+          0.9948
+        ],
+        [
+          0,
+          0.3381
+        ],
+        [
+          0.2478,
+          0.1351
+        ],
+        [
+          0.3464,
+          0.1023
+        ],
+        [
+          0.4744,
+          0.099
+        ],
+        [
+          0.538,
+          0.099
+        ],
+        [
+          0.5886,
+          0.1039
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -5128,7 +5930,88 @@
       "subdistrict": "Gondangdia",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/501941_JKP_SATPOLPP_JL.-MH.-THAMRIN-C02_CCTV-02/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0663,
+          0.9892
+        ],
+        [
+          0.2367,
+          0.8254
+        ],
+        [
+          0.2994,
+          0.7091
+        ],
+        [
+          0.3206,
+          0.6076
+        ],
+        [
+          0.3178,
+          0.4979
+        ],
+        [
+          0.2846,
+          0.4291
+        ],
+        [
+          0.2146,
+          0.3095
+        ],
+        [
+          0.1631,
+          0.2637
+        ],
+        [
+          0.1216,
+          0.2424
+        ],
+        [
+          0.0783,
+          0.2522
+        ],
+        [
+          0.0774,
+          0.3505
+        ],
+        [
+          0.0719,
+          0.4225
+        ],
+        [
+          0.0378,
+          0.4635
+        ],
+        [
+          0.0101,
+          0.4979
+        ],
+        [
+          0.0037,
+          0.5634
+        ],
+        [
+          0.0083,
+          0.6862
+        ],
+        [
+          0.0055,
+          0.8008
+        ],
+        [
+          0.0037,
+          0.8974
+        ],
+        [
+          0.0074,
+          0.9711
+        ],
+        [
+          0.0138,
+          0.9957
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -5151,7 +6034,32 @@
       "subdistrict": "Kampung Bali",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/503675_JKP_BAKESBANGPOL_JL.-JATI-BARU-RAYA-C02_CCTV-01/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.7168,
+          0.9986
+        ],
+        [
+          0.9952,
+          0.9968
+        ],
+        [
+          0.9937,
+          0.4109
+        ],
+        [
+          0.6922,
+          0.0269
+        ],
+        [
+          0.6784,
+          0.0042
+        ],
+        [
+          0.532,
+          0.0006
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -5174,7 +6082,44 @@
       "subdistrict": "Karet Tengsin",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dki-jkt.balitower.co.id:7028/503343_JKP_DBM_JPO-JL.-CIDENG-TIMUR-C02_CCTV-01/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.9543,
+            0.3652
+          ],
+          [
+            0.7213,
+            0.0164
+          ],
+          [
+            0.5997,
+            0.0131
+          ],
+          [
+            0.7139,
+            0.2538
+          ]
+        ],
+        [
+          [
+            0.0009,
+            0.4094
+          ],
+          [
+            0.4403,
+            0.0098
+          ],
+          [
+            0.3915,
+            0.0082
+          ],
+          [
+            0,
+            0.3718
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -5990,7 +6935,78 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://atcs.cianjurkab.go.id:5443/LieApp/streams/xn14eApg5Xms1761841457849.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.3345,
+            0.9904
+          ],
+          [
+            0.1472,
+            0.1316
+          ],
+          [
+            0.1318,
+            0.0033
+          ],
+          [
+            0.0065,
+            0.0142
+          ],
+          [
+            0.0116,
+            0.9904
+          ]
+        ],
+        [
+          [
+            0.9967,
+            0.8403
+          ],
+          [
+            0.9164,
+            0.6474
+          ],
+          [
+            0.9952,
+            0.3763
+          ]
+        ],
+        [
+          [
+            0.9988,
+            0.1307
+          ],
+          [
+            0.5039,
+            0.1589
+          ],
+          [
+            0.4138,
+            0.0069
+          ],
+          [
+            0.5817,
+            0.0051
+          ],
+          [
+            0.7572,
+            0.0078
+          ],
+          [
+            0.8606,
+            0.0106
+          ],
+          [
+            0.9082,
+            0.0115
+          ],
+          [
+            0.9629,
+            0.0042
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -6358,7 +7374,48 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://atcs.cianjurkab.go.id:5443/LieApp/streams/wWGgmlF4O4yZ1773763157121.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.5057,
+            0.981
+          ],
+          [
+            0.0065,
+            0.5273
+          ],
+          [
+            0.0065,
+            0.9892
+          ]
+        ],
+        [
+          [
+            0.994,
+            0.5601
+          ],
+          [
+            0.0792,
+            0.434
+          ],
+          [
+            0.1833,
+            0.2719
+          ],
+          [
+            0.7747,
+            0.2031
+          ],
+          [
+            0.9184,
+            0.2768
+          ],
+          [
+            0.9783,
+            0.2702
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -7830,7 +8887,32 @@
       "subdistrict": "Cipaganti",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/CihampelasPtz/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.715
+        ],
+        [
+          0.361,
+          0.429
+        ],
+        [
+          0.538,
+          0.203
+        ],
+        [
+          0.421,
+          0.19
+        ],
+        [
+          0.177,
+          0.335
+        ],
+        [
+          0.0,
+          0.521
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -7853,7 +8935,24 @@
       "subdistrict": "Taman Sari",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/Cipaganti/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.18,
+          0.28
+        ],
+        [
+          0.18,
+          0.52
+        ],
+        [
+          0.0,
+          0.52
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -7899,7 +8998,28 @@
       "subdistrict": "Cihaur Geulis",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/Pahlawan/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.005,
+          0.62
+        ],
+        [
+          0.18,
+          0.59
+        ],
+        [
+          0.29,
+          0.39
+        ],
+        [
+          0.17,
+          0.275
+        ],
+        [
+          0.005,
+          0.26
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -7945,7 +9065,32 @@
       "subdistrict": "Babakan Sari",
       "facility_category": "Kantor & Layanan Publik",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/Samsat/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.005,
+          0.175
+        ],
+        [
+          0.29,
+          0.36
+        ],
+        [
+          0.445,
+          0.48
+        ],
+        [
+          0.35,
+          0.52
+        ],
+        [
+          0.185,
+          0.4
+        ],
+        [
+          0.0,
+          0.27
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -7991,7 +9136,44 @@
       "subdistrict": "Cijagra",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/BubatTim/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.14
+          ],
+          [
+            0.15,
+            0.14
+          ],
+          [
+            0.15,
+            0.6
+          ],
+          [
+            0.0,
+            0.8
+          ]
+        ],
+        [
+          [
+            0.75,
+            0.2
+          ],
+          [
+            1.0,
+            0.25
+          ],
+          [
+            1.0,
+            0.7
+          ],
+          [
+            0.85,
+            0.5
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -8083,7 +9265,24 @@
       "subdistrict": "Kebon Jeruk",
       "facility_category": "Pendidikan & Kesehatan",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/PaskalTim/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.015,
+          0.6
+        ],
+        [
+          0.34,
+          0.395
+        ],
+        [
+          0.36,
+          0.42
+        ],
+        [
+          0.03,
+          0.715
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -8106,7 +9305,44 @@
       "subdistrict": "Babakan Sari",
       "facility_category": "Kantor & Layanan Publik",
       "playback_url": "https://atcs-dishub.bandung.go.id:1990/SamsatUt/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.4
+          ],
+          [
+            0.15,
+            0.35
+          ],
+          [
+            0.18,
+            0.7
+          ],
+          [
+            0.0,
+            0.85
+          ]
+        ],
+        [
+          [
+            0.85,
+            0.25
+          ],
+          [
+            1.0,
+            0.3
+          ],
+          [
+            1.0,
+            0.85
+          ],
+          [
+            0.85,
+            0.7
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11095,7 +12331,24 @@
       "subdistrict": "Kemirirejo",
       "facility_category": "Pasar & Pusat Belanja",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/8fb93fb3-cf14-4d29-8ec5-6ae8d56419df.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.185
+        ],
+        [
+          0.225,
+          0.23
+        ],
+        [
+          0.22,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11118,7 +12371,24 @@
       "subdistrict": "Kemirirejo",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/2cf96a42-3def-4d0e-b38d-973173d011b7.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.3,
+          0.205
+        ],
+        [
+          0.945,
+          0.175
+        ],
+        [
+          0.998,
+          0.625
+        ],
+        [
+          0.403,
+          0.982
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11164,7 +12434,24 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/67338104-0028-4720-9f47-110fd4c0e7a9.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.005,
+          1.0
+        ],
+        [
+          0.0,
+          0.29
+        ],
+        [
+          0.173,
+          0.26
+        ],
+        [
+          0.403,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11187,7 +12474,32 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/c73a535b-71d2-4ac3-b1ab-c92ca9d2adc9.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.73,
+          0.99
+        ],
+        [
+          0.93,
+          0.5
+        ],
+        [
+          0.93,
+          0.15
+        ],
+        [
+          0.9,
+          0.15
+        ],
+        [
+          0.89,
+          0.48
+        ],
+        [
+          0.68,
+          0.99
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11233,7 +12545,44 @@
       "subdistrict": "Cacaban",
       "facility_category": "Kantor & Layanan Publik",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/45d3c046-0895-44f6-8e3b-3992406f90e2.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.315,
+            0.62
+          ],
+          [
+            0.475,
+            0.608
+          ],
+          [
+            0.475,
+            1.0
+          ],
+          [
+            0.315,
+            1.0
+          ]
+        ],
+        [
+          [
+            0.6,
+            0.36
+          ],
+          [
+            0.998,
+            0.5
+          ],
+          [
+            0.998,
+            0.67
+          ],
+          [
+            0.61,
+            0.395
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11279,7 +12628,24 @@
       "subdistrict": "Kemirirejo",
       "facility_category": "Kantor & Layanan Publik",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/da9c4d13-77a6-435b-a46c-ee1d457f8ac8.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.93
+        ],
+        [
+          0.29,
+          0.8
+        ],
+        [
+          0.42,
+          0.995
+        ],
+        [
+          0.0,
+          0.995
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11302,7 +12668,24 @@
       "subdistrict": "Wates",
       "facility_category": "Pendidikan & Kesehatan",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/5b1e52a8-cb29-4f3c-8916-35b5d78962ef.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.27,
+          0.274
+        ],
+        [
+          0.315,
+          0.274
+        ],
+        [
+          0.35,
+          1.0
+        ],
+        [
+          0.22,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11348,7 +12731,28 @@
       "subdistrict": "Cacaban",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://restreamer.magelangkota.go.id/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.48
+        ],
+        [
+          0.38,
+          0.24
+        ],
+        [
+          0.42,
+          0.26
+        ],
+        [
+          0.12,
+          0.56
+        ],
+        [
+          0.0,
+          0.62
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -11923,7 +13327,52 @@
       "subdistrict": null,
       "facility_category": "Pendidikan & Kesehatan",
       "playback_url": "https://dev.cctv.magelangkota.go.id/memfs/b8266d83-4c6c-418f-a161-84cd07aa0b31.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.002,
+            0.381
+          ],
+          [
+            0.141,
+            0.382
+          ],
+          [
+            0.167,
+            0.497
+          ],
+          [
+            0.014,
+            0.584
+          ],
+          [
+            0.003,
+            0.58
+          ]
+        ],
+        [
+          [
+            0.847,
+            0.617
+          ],
+          [
+            0.996,
+            0.737
+          ],
+          [
+            0.998,
+            1.0
+          ],
+          [
+            0.796,
+            1.0
+          ],
+          [
+            0.813,
+            0.856
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },
@@ -12751,7 +14200,24 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/3266d9d1-ebe3-40e2-855f-bc5e4a905d80/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.9972,
+          0.4782
+        ],
+        [
+          0.3908,
+          0.0897
+        ],
+        [
+          0.4568,
+          0.0788
+        ],
+        [
+          0.9957,
+          0.3909
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -12774,7 +14240,58 @@
       "subdistrict": null,
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/f74a1c51-86cc-4b0c-a4f5-bfdfe02fde06/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0,
+            0.8172
+          ],
+          [
+            0.4588,
+            0.2506
+          ],
+          [
+            0.3924,
+            0.2195
+          ],
+          [
+            0,
+            0.66
+          ]
+        ],
+        [
+          [
+            0.3178,
+            0.9957
+          ],
+          [
+            0.5555,
+            0.4225
+          ],
+          [
+            0.7526,
+            0.9957
+          ]
+        ],
+        [
+          [
+            0.994,
+            0.66
+          ],
+          [
+            0.6715,
+            0.2637
+          ],
+          [
+            0.7001,
+            0.2244
+          ],
+          [
+            0.994,
+            0.5634
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -12860,7 +14377,32 @@
       "subdistrict": "Miroto",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/17497e07-3628-4a68-b081-ddde24428c96/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.5
+        ],
+        [
+          0.28,
+          0.42
+        ],
+        [
+          0.4,
+          0.39
+        ],
+        [
+          0.45,
+          0.43
+        ],
+        [
+          0.28,
+          0.52
+        ],
+        [
+          0.0,
+          0.65
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -12929,7 +14471,74 @@
       "subdistrict": "Sumurboto",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/3babcf4c-e887-49cf-b4b5-621f6c972d57/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0018,
+            0.8139
+          ],
+          [
+            0.2552,
+            0.5224
+          ],
+          [
+            0.398,
+            0.2669
+          ],
+          [
+            0.4164,
+            0.1933
+          ],
+          [
+            0.4035,
+            0.1425
+          ],
+          [
+            0.2616,
+            0.3243
+          ],
+          [
+            0,
+            0.5847
+          ]
+        ],
+        [
+          [
+            0.9976,
+            0.5306
+          ],
+          [
+            0.5619,
+            0.1507
+          ],
+          [
+            0.7121,
+            0.1441
+          ],
+          [
+            0.993,
+            0.4127
+          ]
+        ],
+        [
+          [
+            0.7351,
+            0.9957
+          ],
+          [
+            0.6614,
+            0.4225
+          ],
+          [
+            0.9976,
+            0.7812
+          ],
+          [
+            0.9894,
+            0.9957
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -12952,7 +14561,72 @@
       "subdistrict": "Wonotingal",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/44484f74-0882-4974-915e-eb40b393db6f/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.145,
+            0.5
+          ],
+          [
+            0.27,
+            0.48
+          ],
+          [
+            0.36,
+            0.6
+          ],
+          [
+            0.3,
+            0.85
+          ],
+          [
+            0.19,
+            0.95
+          ],
+          [
+            0.12,
+            0.82
+          ],
+          [
+            0.14,
+            0.6
+          ]
+        ],
+        [
+          [
+            0.68,
+            0.24
+          ],
+          [
+            0.83,
+            0.39
+          ],
+          [
+            0.93,
+            0.58
+          ],
+          [
+            1.0,
+            0.72
+          ],
+          [
+            1.0,
+            0.83
+          ],
+          [
+            0.89,
+            0.68
+          ],
+          [
+            0.78,
+            0.5
+          ],
+          [
+            0.71,
+            0.37
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -12975,7 +14649,78 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/41afdb0a-bd62-45de-8003-ac196508a561/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0018,
+            0.2358
+          ],
+          [
+            0.1133,
+            0.1294
+          ],
+          [
+            0.0848,
+            0.1048
+          ],
+          [
+            0,
+            0.1638
+          ]
+        ],
+        [
+          [
+            0.9967,
+            0.4274
+          ],
+          [
+            0.7572,
+            0.1097
+          ],
+          [
+            0.7084,
+            0.0164
+          ],
+          [
+            0.7802,
+            0.0016
+          ],
+          [
+            0.9976,
+            0.3079
+          ]
+        ],
+        [
+          [
+            0.1428,
+            0.1703
+          ],
+          [
+            0.2017,
+            0.6715
+          ],
+          [
+            0.3629,
+            0.7337
+          ],
+          [
+            0.7093,
+            0.6698
+          ],
+          [
+            0.7581,
+            0.5454
+          ],
+          [
+            0.7084,
+            0.1327
+          ],
+          [
+            0.6973,
+            0.1179
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13044,7 +14789,44 @@
       "subdistrict": "Tlogosari Kulon",
       "facility_category": "Pendidikan & Kesehatan",
       "playback_url": "https://livepantau.semarangkota.go.id/d9efeaa2-530d-4e3e-b49b-27ff3aadc956/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.3814,
+            0.9908
+          ],
+          [
+            0.1778,
+            0.2653
+          ],
+          [
+            0.1465,
+            0.262
+          ],
+          [
+            0.2146,
+            0.9973
+          ]
+        ],
+        [
+          [
+            0.9967,
+            0.3799
+          ],
+          [
+            0.5223,
+            0.262
+          ],
+          [
+            0.5288,
+            0.1802
+          ],
+          [
+            0.9976,
+            0.3112
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13067,7 +14849,24 @@
       "subdistrict": "Mugassari",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/f7a979b4-1454-4842-be4c-8f1fe73188de/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.595
+        ],
+        [
+          0.178,
+          0.55
+        ],
+        [
+          0.512,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13113,7 +14912,70 @@
       "subdistrict": "Jatingaleh",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/a01e65eb-1914-4632-be61-2a99eeca3f0a/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.2119,
+            0.9973
+          ],
+          [
+            0.2754,
+            0.5699
+          ],
+          [
+            0.0065,
+            0.565
+          ],
+          [
+            0.0065,
+            0.9941
+          ]
+        ],
+        [
+          [
+            0.2893,
+            0.5208
+          ],
+          [
+            0.3758,
+            0.3488
+          ],
+          [
+            0.3399,
+            0.3374
+          ],
+          [
+            0.0258,
+            0.4946
+          ],
+          [
+            0.0267,
+            0.5372
+          ]
+        ],
+        [
+          [
+            0.993,
+            0.6633
+          ],
+          [
+            0.6577,
+            0.4389
+          ],
+          [
+            0.7775,
+            0.4078
+          ],
+          [
+            0.9617,
+            0.5044
+          ],
+          [
+            0.9967,
+            0.5224
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13205,7 +15067,48 @@
       "subdistrict": "Bandarharjo",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/f3e9602e-f793-45cc-be46-2535fc911ea0/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.001,
+            0.237
+          ],
+          [
+            0.362,
+            0.185
+          ],
+          [
+            0.58,
+            0.241
+          ],
+          [
+            0.3,
+            0.999
+          ],
+          [
+            0.001,
+            0.999
+          ]
+        ],
+        [
+          [
+            0.681,
+            0.312
+          ],
+          [
+            0.998,
+            0.381
+          ],
+          [
+            0.998,
+            0.629
+          ],
+          [
+            0.685,
+            0.43
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13228,7 +15131,28 @@
       "subdistrict": "Jerakah",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/a40efd69-321e-41c8-bbc7-084e82aedff8/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0,
+          0.48
+        ],
+        [
+          0.18,
+          0.41
+        ],
+        [
+          0.33,
+          0.41
+        ],
+        [
+          0.33,
+          0.68
+        ],
+        [
+          0.0,
+          0.8
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13320,7 +15244,56 @@
       "subdistrict": "Kaliwiru",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/20bddd48-12a7-440e-888e-798096c4c00f/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0074,
+            0.9286
+          ],
+          [
+            0.3583,
+            0.7468
+          ],
+          [
+            0.5306,
+            0.5011
+          ],
+          [
+            0.5868,
+            0.3881
+          ],
+          [
+            0.6218,
+            0.3275
+          ],
+          [
+            0.5969,
+            0.303
+          ]
+        ],
+        [
+          [
+            0.7701,
+            0.2047
+          ],
+          [
+            0.8991,
+            0.9941
+          ],
+          [
+            0.9949,
+            0.9908
+          ],
+          [
+            0.9995,
+            0.8434
+          ],
+          [
+            0.842,
+            0.2178
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13343,7 +15316,24 @@
       "subdistrict": "Karangkidul",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/a9ead097-7287-4017-8df9-00494f2a6980/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.835,
+          0.14
+        ],
+        [
+          0.998,
+          0.23
+        ],
+        [
+          0.998,
+          0.595
+        ],
+        [
+          0.835,
+          0.43
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13429,7 +15419,48 @@
       "subdistrict": "Karangturi",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/f9aa3044-0111-4ea3-8149-f3278d31acdb/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.24
+          ],
+          [
+            0.18,
+            0.22
+          ],
+          [
+            0.18,
+            1.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        [
+          [
+            0.42,
+            0.12
+          ],
+          [
+            0.59,
+            0.19
+          ],
+          [
+            0.99,
+            0.27
+          ],
+          [
+            0.99,
+            0.1
+          ],
+          [
+            0.8,
+            0.03
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13452,7 +15483,24 @@
       "subdistrict": "Karangkidul",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/99b836f9-3b99-4487-92d9-c79e98b093f2/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.36,
+          0.57
+        ],
+        [
+          0.42,
+          0.99
+        ],
+        [
+          0.31,
+          0.99
+        ],
+        [
+          0.32,
+          0.62
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13475,7 +15523,62 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/253de197-5bd3-44c3-8247-34e7a73d438e/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.1253,
+            0.4389
+          ],
+          [
+            0.386,
+            0.5355
+          ],
+          [
+            0.5592,
+            0.5601
+          ],
+          [
+            0.9249,
+            0.4389
+          ],
+          [
+            0.9064,
+            0.4078
+          ]
+        ],
+        [
+          [
+            0.9976,
+            0.434
+          ],
+          [
+            0.9433,
+            0.9973
+          ],
+          [
+            0.994,
+            0.9826
+          ]
+        ],
+        [
+          [
+            0.0203,
+            0.4324
+          ],
+          [
+            0.0663,
+            0.9973
+          ],
+          [
+            0,
+            0.9793
+          ],
+          [
+            0,
+            0.4455
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13498,7 +15601,24 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/9b6627fe-9555-4453-95d4-fbf47e8413c9/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.644,
+          0.917
+        ],
+        [
+          1.0,
+          0.843
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.437,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13521,7 +15641,64 @@
       "subdistrict": "Srondol Wetan",
       "facility_category": "Pasar & Pusat Belanja",
       "playback_url": "https://livepantau.semarangkota.go.id/12ce882d-6fc5-4739-b73e-f2514200b7c6/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.225
+          ],
+          [
+            0.178,
+            0.172
+          ],
+          [
+            0.357,
+            0.107
+          ],
+          [
+            0.403,
+            0.11
+          ],
+          [
+            0.211,
+            0.26
+          ],
+          [
+            0.0,
+            0.439
+          ]
+        ],
+        [
+          [
+            0.873,
+            0.529
+          ],
+          [
+            0.862,
+            0.421
+          ],
+          [
+            0.888,
+            0.303
+          ],
+          [
+            0.913,
+            0.222
+          ],
+          [
+            0.974,
+            0.219
+          ],
+          [
+            0.98,
+            0.524
+          ],
+          [
+            0.941,
+            0.584
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13544,7 +15721,52 @@
       "subdistrict": "Srondol Kulon",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/88e37908-f8d3-4712-b5cd-5a0ed91d27c2/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.2294,
+            0.2407
+          ],
+          [
+            0.8742,
+            0.696
+          ],
+          [
+            0.9847,
+            0.7681
+          ],
+          [
+            0.9986,
+            0.5372
+          ],
+          [
+            0.3243,
+            0.226
+          ]
+        ],
+        [
+          [
+            0.3722,
+            0.958
+          ],
+          [
+            0.1898,
+            0.4815
+          ],
+          [
+            0.1419,
+            0.4815
+          ],
+          [
+            0.2966,
+            0.9892
+          ],
+          [
+            0.3768,
+            0.999
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13659,7 +15881,48 @@
       "subdistrict": "Krapyak",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/e9750d10-3f3f-4c99-86d3-4b86c65d1c32/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.145,
+            0.335
+          ],
+          [
+            0.24,
+            0.31
+          ],
+          [
+            0.25,
+            0.99
+          ],
+          [
+            0.17,
+            0.99
+          ]
+        ],
+        [
+          [
+            0.68,
+            0.305
+          ],
+          [
+            0.825,
+            0.36
+          ],
+          [
+            0.99,
+            0.875
+          ],
+          [
+            0.93,
+            0.99
+          ],
+          [
+            0.77,
+            0.6
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13768,7 +16031,44 @@
       "subdistrict": "Miroto",
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/4a8cbbf1-a4a6-4303-8c74-86293bb48618/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.15,
+            0.75
+          ],
+          [
+            0.36,
+            0.58
+          ],
+          [
+            0.36,
+            0.85
+          ],
+          [
+            0.16,
+            0.95
+          ]
+        ],
+        [
+          [
+            0.68,
+            0.25
+          ],
+          [
+            0.9,
+            0.32
+          ],
+          [
+            0.96,
+            0.85
+          ],
+          [
+            0.73,
+            0.9
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13791,7 +16091,28 @@
       "subdistrict": null,
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/057f92df-bb03-41d5-8bc8-452a175917e6/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.3,
+          0.312
+        ],
+        [
+          0.61,
+          0.565
+        ],
+        [
+          1.0,
+          0.995
+        ],
+        [
+          0.68,
+          0.995
+        ],
+        [
+          0.3,
+          0.43
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13837,7 +16158,48 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/9baf645a-e999-4ff3-9b58-aaae24afba2b/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0075,
+            0.712
+          ],
+          [
+            0.8452,
+            0.0915
+          ],
+          [
+            0.7762,
+            0.0997
+          ],
+          [
+            0.0013,
+            0.6056
+          ]
+        ],
+        [
+          [
+            0.0018,
+            0.9731
+          ],
+          [
+            0.836,
+            0.2617
+          ],
+          [
+            0.989,
+            0.278
+          ],
+          [
+            0.9988,
+            0.9959
+          ],
+          [
+            0.0029,
+            0.9995
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13860,7 +16222,44 @@
       "subdistrict": null,
       "facility_category": "Jalan & Lalu Lintas",
       "playback_url": "https://livepantau.semarangkota.go.id/40024d3d-5e21-436b-951c-41812332c76c/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.9986,
+            0.6354
+          ],
+          [
+            0.362,
+            0.3226
+          ],
+          [
+            0.5011,
+            0.2997
+          ],
+          [
+            0.9967,
+            0.4586
+          ]
+        ],
+        [
+          [
+            0.9967,
+            0.8974
+          ],
+          [
+            0.3436,
+            0.3652
+          ],
+          [
+            0.2699,
+            0.4012
+          ],
+          [
+            0.4394,
+            0.9875
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13906,7 +16305,28 @@
       "subdistrict": "Bandarharjo",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/d1ee21c2-6e36-4380-9764-0556ac13974f/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.001,
+          0.55
+        ],
+        [
+          0.2,
+          0.54
+        ],
+        [
+          0.512,
+          0.725
+        ],
+        [
+          0.514,
+          0.78
+        ],
+        [
+          0.001,
+          0.78
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13952,7 +16372,56 @@
       "subdistrict": "Randusari",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/c583f069-5a4d-4dc2-b71a-155e85a2aae1/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.014,
+            0.305
+          ],
+          [
+            0.172,
+            0.237
+          ],
+          [
+            0.272,
+            0.428
+          ],
+          [
+            0.154,
+            0.532
+          ],
+          [
+            0.042,
+            0.458
+          ]
+        ],
+        [
+          [
+            0.578,
+            0.412
+          ],
+          [
+            0.754,
+            0.483
+          ],
+          [
+            0.937,
+            0.563
+          ],
+          [
+            0.996,
+            0.735
+          ],
+          [
+            0.742,
+            0.597
+          ],
+          [
+            0.64,
+            0.523
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13975,7 +16444,24 @@
       "subdistrict": "Sekayu",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/72ac41a6-da53-48c9-8fa3-33eb80663787/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.45,
+          0.48
+        ],
+        [
+          0.6,
+          0.48
+        ],
+        [
+          0.89,
+          0.84
+        ],
+        [
+          0.45,
+          0.84
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -13998,7 +16484,48 @@
       "subdistrict": "Sekayu",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/6a4c4610-66da-43f7-bb39-e1a0f094b8d6/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          [
+            0.0,
+            0.52
+          ],
+          [
+            0.21,
+            0.57
+          ],
+          [
+            0.13,
+            0.995
+          ],
+          [
+            0.0,
+            0.995
+          ]
+        ],
+        [
+          [
+            0.52,
+            0.16
+          ],
+          [
+            0.86,
+            0.5
+          ],
+          [
+            0.995,
+            0.61
+          ],
+          [
+            0.995,
+            0.41
+          ],
+          [
+            0.62,
+            0.08
+          ]
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -14021,7 +16548,24 @@
       "subdistrict": "Sekayu",
       "facility_category": "Taman & Ruang Terbuka",
       "playback_url": "https://livepantau.semarangkota.go.id/25f8519f-5f4a-423d-a855-5cd72fd8d7a6/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.776,
+          0.595
+        ],
+        [
+          1.0,
+          0.592
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.674,
+          1.0
+        ]
+      ],
       "fallback_video_url": "/videos/demo-semarang.mp4",
       "thumbnail_url": null
     },
@@ -21145,7 +23689,24 @@
       "subdistrict": "17 Ilir",
       "facility_category": "Kantor & Layanan Publik",
       "playback_url": "https://stream.palembang.go.id/cam39/index.m3u8",
-      "roi_polygon": null,
+      "roi_polygon": [
+        [
+          0.0835,
+          0.3023
+        ],
+        [
+          0.0899,
+          0.3546
+        ],
+        [
+          0.3592,
+          0.3317
+        ],
+        [
+          0.361,
+          0.2614
+        ]
+      ],
       "fallback_video_url": "/videos/demo-jakarta.mp4",
       "thumbnail_url": null
     },

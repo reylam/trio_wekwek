@@ -2262,3 +2262,70 @@ test('Layer 2 Gemini Vision verifies AUTO_AI candidates, rejects false positives
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }
 });
+
+test('POST /api/reports/auto-detect creates a fresh report on a new WIB calendar day instead of merging into a previous-day report', async () => {
+  const day1Ms = new Date('2026-11-26T18:25:00.000Z').getTime(); // 27 Nov 2026, 01:25 WIB
+  const harness = makeTestHarness({ cooldownSec: 30, nowMs: day1Ms });
+  const server = harness.app.listen(0);
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    const day1Res = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 4,
+        maxConfidence: 0.88,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(day1Res.status, 201);
+    const day1Json = (await day1Res.json()) as any;
+    assert.equal(day1Json.data.outcome, 'CREATED');
+    assert.equal(harness.reports.length, 1);
+
+    // 11 hari kemudian (08 Des 2026, 13:38 WIB): laporan 27 Nov masih NEED_ACTION, namun hari berbeda -> kasus baru!
+    harness.advanceSeconds(11 * 86400 + 12 * 3600);
+    const day2Res = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 2,
+        maxConfidence: 0.84,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(day2Res.status, 201);
+    const day2Json = (await day2Res.json()) as any;
+    assert.equal(day2Json.data.outcome, 'CREATED');
+    assert.equal(day2Json.data.merged, false);
+    assert.equal(day2Json.data.report.detectedCount, 2);
+    assert.notEqual(day2Json.data.report.id, day1Json.data.report.id);
+    assert.equal(harness.reports.length, 2);
+    assert.equal(harness.reports[0]!.detectedCount, 4);
+
+    // Deteksi lanjutan di hari yang sama (08 Des) harus masuk ke laporan hari ini, bukan 27 Nov
+    const day2EscRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-jkp-1',
+        source: 'AUTO_AI',
+        currentActiveViolators: 3,
+        maxConfidence: 0.86,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(day2EscRes.status, 200);
+    const day2EscJson = (await day2EscRes.json()) as any;
+    assert.equal(day2EscJson.data.outcome, 'MERGED_ESCALATED');
+    assert.equal(day2EscJson.data.report.id, day2Json.data.report.id);
+    assert.equal(day2EscJson.data.report.detectedCount, 3);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  }
+});
