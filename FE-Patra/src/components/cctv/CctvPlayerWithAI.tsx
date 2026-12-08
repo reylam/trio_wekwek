@@ -54,13 +54,13 @@ const DEFAULT_THRESHOLD_SEC = Number(
   import.meta.env.VITE_VIOLATION_THRESHOLD_SEC || 15,
 );
 /** Ambang deteksi mentah: lebih rendah agar track yang sudah ada tidak putus saat conf turun sesaat */
-const INFERENCE_CONF_THRESH = 0.2;
+const INFERENCE_CONF_THRESH = 0.25;
 /**
- * Ambang untuk MEMBUAT track baru (hysteresis). Model v8_gerobak (yolo26n 544x960, test mAP50 0.474):
- * sweet spot di conf 0.35 (Precision 66.7%, Recall 38.5%, F1 0.488),|menekan FP statis seperti
- * banner/rambu (yang tidak tersaring filter stasioner) sambil mempertahankan F1 mendekati puncak (0.500).
+ * Ambang untuk MEMBUAT track baru (hysteresis). Model v12b_7cls_v5 (yolo26n 544x960, 7 kelas confuser,
+ * test mAP50 0.4389 / mAP50-95 0.2268): sweet spot di conf 0.50 (Precision 78.3%, 3x lebih sedikit FP
+ * dibanding v10b pada recall setara).
  */
-const TRACKER_BIRTH_CONF = 0.35;
+const TRACKER_BIRTH_CONF = 0.5;
 /** Inferensi hanya pada area ROI trotoar (+margin) agar PKL kecil tampil lebih besar */
 const ROI_CROP_INFERENCE = true;
 

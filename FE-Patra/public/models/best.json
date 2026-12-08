@@ -1,5 +1,5 @@
 {
-  "version": "2a59136bc7ac",
+  "version": "2c4b3d7a1d96",
   "input": {
     "height": 544,
     "width": 960
@@ -7,12 +7,19 @@
   "format": "raw",
   "output_shape": [
     1,
-    5,
+    11,
     10710
   ],
   "classes": [
-    "PKL"
+    "Gerobak",
+    "traffic_barrier",
+    "street_furniture",
+    "motorcycle_rider",
+    "light_glare",
+    "roadside_pole_box",
+    "becak"
   ],
+  "target_class_id": 0,
   "letterbox_pad_value": 114,
-  "source_weights": "best.pt"
+  "source_weights": "last.pt"
 }
