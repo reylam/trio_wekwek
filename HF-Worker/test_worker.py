@@ -34,6 +34,22 @@ class TestHfWorker(unittest.TestCase):
         inside_multi = filter_detections_by_roi(dets, 640, 640, multi_roi)
         self.assertEqual(len(inside_multi), 2)
 
+        # Poligon trapesium miring (menguji sisi miring dengan yj < yi)
+        trapezoid = [[0.2, 0.5], [0.6, 0.5], [0.8, 0.9], [0.0, 0.9]]
+        raw_trap = np.array(
+            [
+                [
+                    [260, 350, 340, 448, 0.85, 0],  # bc=(0.47, 0.70) di dalam trapesium
+                    [520, 350, 600, 448, 0.90, 0],  # bc=(0.875, 0.70) di luar sisi kanan miring
+                ]
+            ],
+            dtype=np.float32,
+        )
+        dets_trap = decode_onnx_output(raw_trap, 640, 640, 1.0, 0, 0, conf_thresh=0.30)
+        inside_trap = filter_detections_by_roi(dets_trap, 640, 640, trapezoid)
+        self.assertEqual(len(inside_trap), 1)
+        self.assertAlmostEqual(inside_trap[0].score, 0.85, places=2)
+
     def test_decode_ignores_confuser_classes_non_zero(self) -> None:
         # Format end2end: cls 0 lolos, cls 6 (becak) & cls 1 (barrier) dibuang
         raw_e2e = np.array([[[100, 200, 200, 300, 0.82, 0], [300, 200, 400, 300, 0.94, 6]]], dtype=np.float32)

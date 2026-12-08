@@ -204,11 +204,20 @@ export class CameraTracker {
     const stationaryIou = options.stationaryIou ?? DEFAULTS.stationaryIou;
     const matchedTrackIds = new Set<number>();
 
-    // Greedy matching dari deteksi paling yakin agar deteksi kuat mendapat track terbaik
-    const sortedDetections = [...detections].sort((a, b) => b.confidence - a.confidence);
+    // Buang track lama yang berada di luar poligon ROI aktif (mis. setelah ROI diubah)
+    for (const [id, track] of this.tracks.entries()) {
+      if (!isBottomCenterInRoi(track.bboxNorm, roiPolygon)) {
+        this.tracks.delete(id);
+      }
+    }
+
+    // Greedy matching dari deteksi paling yakin; abaikan semua deteksi di luar poligon ROI aktif
+    const sortedDetections = detections
+      .filter((det) => isBottomCenterInRoi(det.bboxNorm, roiPolygon))
+      .sort((a, b) => b.confidence - a.confidence);
 
     for (const det of sortedDetections) {
-      const inRoi = isBottomCenterInRoi(det.bboxNorm, roiPolygon);
+      const inRoi = true;
       let bestTrack: InternalTrack | null = null;
       let bestScore = 0;
 

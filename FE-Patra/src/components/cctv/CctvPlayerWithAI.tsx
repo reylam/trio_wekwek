@@ -563,9 +563,10 @@ export default function CctvPlayerWithAI({
       }
     }
 
-    // C. Bounding Box deteksi PKL nyata dari YOLO ONNX
+    // C. Bounding Box deteksi PKL nyata dari YOLO ONNX (khusus di dalam ROI aktif)
     if (aiEnabledRef.current) {
       for (const tr of tracks) {
+        if (!tr.inRoi) continue;
         const x = tr.bboxNorm.x1 * w;
         const y = tr.bboxNorm.y1 * h;
         const bw = (tr.bboxNorm.x2 - tr.bboxNorm.x1) * w;
@@ -926,7 +927,11 @@ export default function CctvPlayerWithAI({
     setRoiError(null);
     try {
       await cctvApi.updateRoi(camera.id, polygon);
+      activeRoiRef.current = polygon;
       setActiveRoi(polygon);
+      getCameraTracker(camera.id).reset();
+      tracksRef.current = [];
+      drawOverlay([]);
       setIsEditingRoi(false);
       setEditZones([]);
       setSelectedZoneIdx(0);

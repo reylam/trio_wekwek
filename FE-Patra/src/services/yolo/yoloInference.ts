@@ -13,7 +13,7 @@ import * as ort from 'onnxruntime-web/webgpu';
 import mjsAsyncUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import wasmAsyncUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import type { NormalizedPolygon } from '@/types';
-import { getRoiBounds, type RawDetection } from './roiAndTracker';
+import { getRoiBounds, isBottomCenterInRoi, type RawDetection } from './roiAndTracker';
 import {
   isValidModelDim,
   parseModelSidecarMeta,
@@ -413,8 +413,11 @@ export async function runYoloInference(
       { maxAreaNorm: options?.maxBoxArea ?? DEFAULT_MAX_BOX_AREA },
       { offX: cropX, offY: cropY },
     );
-    // Box di tepi crop bisa terduplikasi ringan; NMS juga untuk output end2end (Format A)
-    const detections = applyNms(parsed, iouNms);
+    // Box di tepi crop bisa terduplikasi ringan; NMS juga untuk output end2end (Format A),
+    // lalu saring ketat agar hanya deteksi di dalam poligon ROI aktif yang lolos.
+    const detections = applyNms(parsed, iouNms).filter((det) =>
+      isBottomCenterInRoi(det.bboxNorm, options?.roiPolygon),
+    );
 
     return {
       detections,

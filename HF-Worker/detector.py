@@ -172,7 +172,7 @@ def point_in_polygon(px: float, py: float, polygon: list[list[float]]) -> bool:
         xi, yi = float(polygon[i][0]), float(polygon[i][1])
         xj, yj = float(polygon[j][0]), float(polygon[j][1])
         intersect = ((yi > py) != (yj > py)) and (
-            px < (xj - xi) * (py - yi) / max(1e-9, (yj - yi)) + xi
+            px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-9) + xi
         )
         if intersect:
             inside = not inside
