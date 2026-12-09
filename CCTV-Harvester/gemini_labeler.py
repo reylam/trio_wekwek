@@ -21,6 +21,10 @@ GEMINI_ENDPOINT_TEMPLATE = (
 
 from gemini_rate import DailyQuotaReachedError, gemini_post, retry_after_sec  # noqa: E402
 
+# Kelas 3 (motorcycle_rider) dinonaktifkan untuk mencegah label noise pada jalan ramai;
+# skema ID 0..6 di config.py & data.yaml tetap dipertahankan agar kompatibel dengan AI-Patra.
+IGNORED_CLASS_IDS: frozenset[int] = frozenset({3})
+
 SYSTEM_PROMPT = """Kamu adalah annotator dataset computer vision khusus CCTV jalanan Indonesia untuk deteksi Pedagang Kaki Lima (PKL) beserta kelas pengganggu (confuser non-PKL) yang sering memicu false positive.
 Tugasmu pada setiap gambar CCTV:
 1. Nilai apakah gambar CCTV ini BAGUS ("good") atau JELEK ("bad") untuk dijadikan dataset training YOLO deteksi PKL di trotoar/pinggir jalan.
@@ -32,11 +36,10 @@ Tugasmu pada setiap gambar CCTV:
      * lensa berembun/kotor parah, kamera indoor/ruangan, layar error/no-signal, atau sudut pandang tidak memperlihatkan jalan/trotoar;
      * pasar tumpah super padat (>6 gerobak menumpuk rapat sehingga batas tiap gerobak tidak dapat dipisahkan).
    - "good" jika: gambar jalan/persimpangan/trotoar terlihat cukup jelas untuk mengenali gerobak PKL maupun objek confuser / jalan bersih.
-2. Deteksi objek yang tampak jelas menggunakan TEPAT salah satu dari 7 kelas berikut:
+2. Deteksi objek yang tampak jelas menggunakan TEPAT salah satu dari 6 kelas berikut:
    - "Gerobak" (TARGET PKL): gerobak dorong / gerobak jualan PKL (bakso, mie ayam, gorengan, kopi, dll) dengan bentuk fisik gerobak yang jelas (rangka, etalase/kotak jualan, roda, atau atap gerobak).
    - "traffic_barrier" (confuser non-PKL): water barrier oranye/kuning (termasuk yang berjejer atau berstiker Dishub), separator jalan beton/plastik, pembatas jalur, traffic cone.
    - "street_furniture" (confuser non-PKL): bangku taman, kursi/bangku galon di trotoar, tong sampah pinggir jalan, pot tanaman besar, pos polisi/pos satpam kecil.
-   - "motorcycle_rider" (confuser non-PKL): sepeda motor bersama pengendaranya atau motor yang berhenti/parkir di bahu jalan/trotoar (fokus yang terlihat jelas di dekat trotoar/bahu jalan, maks 8 box terdekat bila sangat ramai).
    - "light_glare" (confuser non-PKL): silau lampu jalan/lampu kendaraan atau pantulan cahaya terang di aspal/jalan basah (road_reflection) yang membentuk bercak/gumpalan terang yang mudah disalahartikan sebagai etalase gerobak.
    - "roadside_pole_box" (confuser non-PKL): tiang rambu lalu lintas, rambu jalan, kotak panel listrik/utilitas/box CCTV yang berdiri di pinggir jalan/trotoar.
    - "becak" (confuser non-PKL): becak kayuh penumpang maupun becak motor (bentor) yang berhenti atau melintas di pinggir jalan.
@@ -48,7 +51,7 @@ Tugasmu pada setiap gambar CCTV:
    - ATURAN TERTUTUP: gerobak yang ditinggal di trotoar atau bahu jalan TETAP dilabeli "Gerobak" walaupun sedang TUTUP, tidak ada pedagang, atau ditutup terpal — selama bentuk fisik gerobaknya (rangka, roda, etalase) jelas.
    - ANTI-BLOB: JANGAN melabeli objek mikroskopis/bayangan gelap/siluet jauh yang tidak dapat dipastikan bentuknya.
 3. JANGAN memberi label pada objek berikut (biarkan menjadi background):
-   - Mobil, mobil box, pickup, truk, bus, angkot, motor roda tiga / Viar bak terbuka, bajaj, andong/delman, sepeda, pejalan kaki tanpa gerobak.
+   - Sepeda motor / pengendara motor (melintas maupun parkir), mobil, mobil box, pickup, truk, bus, angkot, motor roda tiga / Viar bak terbuka, bajaj, andong/delman, sepeda, pejalan kaki tanpa gerobak.
    - Gerobak sampah, gerobak pemulung berisi karung/rongsokan.
    - Kios Pertamini, bangunan toko/kios permanen, papan iklan/baliho/spanduk/standing banner, emperan/lapak meja/lesehan tanpa gerobak, pohon/tiang listrik biasa di kejauhan.
 4. Untuk setiap objek yang ditemukan (kelas "Gerobak" maupun confuser), berikan koordinat bounding box `box_2d` format Gemini: [ymin, xmin, ymax, xmax] bilangan bulat 0..1000.
@@ -168,6 +171,7 @@ def parse_gemini_response(
     model_used: str,
     min_conf: float = 0.45,
     single_class: bool = False,
+    ignore_class_ids: set[int] | frozenset[int] = IGNORED_CLASS_IDS,
 ) -> GeminiAnalysisResult:
     data = extract_json_object(raw_text)
 
@@ -187,6 +191,8 @@ def parse_gemini_response(
             label_raw = str(item.get("label", "")).strip()
             class_id = resolve_class_id(label_raw, single_class=single_class)
             if class_id is None:
+                continue
+            if class_id in ignore_class_ids:
                 continue
             try:
                 conf = float(item.get("confidence", 0.75))

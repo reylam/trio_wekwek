@@ -77,8 +77,24 @@ class TestCctvHarvester(unittest.TestCase):
         parsed = parse_gemini_response(raw, model_used="gemini-3.5-flash-lite", min_conf=0.45)
         self.assertEqual(parsed.camera_quality, "good")
         self.assertTrue(parsed.has_pkl)
-        self.assertEqual([d.class_id for d in parsed.detections], [0, 1, 2, 3, 4, 5, 6])
+        # Default: kelas 3 (motorcycle_rider) diabaikan agar tidak memicu label noise pada jalan ramai
+        self.assertEqual([d.class_id for d in parsed.detections], [0, 1, 2, 4, 5, 6])
         self.assertTrue(parsed.detections[0].to_yolo_line().startswith("0 0.300000 0.625000"))
+
+        # Bila ignore_class_ids dikosongkan eksplisit, pemetaan ID 0..6 tetap utuh
+        parsed_all = parse_gemini_response(
+            raw,
+            model_used="gemini-3.5-flash-lite",
+            min_conf=0.45,
+            ignore_class_ids=frozenset(),
+        )
+        self.assertEqual([d.class_id for d in parsed_all.detections], [0, 1, 2, 3, 4, 5, 6])
+
+        # Frame hanya berisi motorcycle_rider / motor -> tidak ada deteksi dan has_pkl False
+        motor_only_raw = """{"camera_quality":"good","quality_reason":"ok","scene_summary":"motor saja","has_pkl":false,"detections":[{"label":"motorcycle_rider","confidence":0.95,"box_2d":[300,300,600,600]},{"label":"motor","confidence":0.9,"box_2d":[100,100,300,300]}]}"""
+        parsed_motor = parse_gemini_response(motor_only_raw, model_used="gemini-3.5-flash-lite", min_conf=0.45)
+        self.assertEqual(parsed_motor.detections, [])
+        self.assertFalse(parsed_motor.has_pkl)
 
         # Mode single_class: HANYA kelas 0 (Gerobak) yang lolos; confuser 1..6 TIDAK boleh jadi kelas 0
         parsed_single = parse_gemini_response(raw, model_used="gemini-3.5-flash-lite", min_conf=0.45, single_class=True)
@@ -383,14 +399,15 @@ class TestCctvHarvester(unittest.TestCase):
 
     def test_system_prompt_excludes_known_fp_classes(self) -> None:
         prompt_lower = SYSTEM_PROMPT.lower()
+        self.assertNotIn("motorcycle_rider", prompt_lower)
         for kw in (
             "traffic_barrier",
             "street_furniture",
-            "motorcycle_rider",
             "light_glare",
             "roadside_pole_box",
             "becak",
             "bentor",
+            "sepeda motor",
             "pickup",
             "viar",
             "gerobak sampah",
