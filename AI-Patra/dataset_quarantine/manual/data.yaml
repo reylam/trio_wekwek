@@ -1,0 +1,13 @@
+# Siap upload ke Roboflow (format YOLOv8 / YOLO26)
+train: images
+val: images
+
+nc: 7
+names:
+  0: Gerobak
+  1: traffic_barrier
+  2: street_furniture
+  3: motorcycle_rider
+  4: light_glare
+  5: roadside_pole_box
+  6: becak
