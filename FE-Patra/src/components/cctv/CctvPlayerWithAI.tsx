@@ -20,8 +20,9 @@ import {
 import { compressCanvasToJpegBlob } from '@/lib/imageCompress';
 import {
   computeInferenceDelayMs,
-  computeStreamAttemptTimeoutMs,
   decideBufferStallRecovery,
+  decideHlsErrorRecovery,
+  sanitizeStreamTimeoutMs,
 } from '@/lib/cctvPlaybackHelpers';
 import {
   extractHlsErrorHttpStatus,
@@ -82,7 +83,6 @@ export default function CctvPlayerWithAI({
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [streamStatus, setStreamStatus] = useState<CctvStreamStatus>('INITIALIZING');
-  const [corsRestricted, setCorsRestricted] = useState(false);
   const [offlineReason, setOfflineReason] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
 
@@ -123,7 +123,6 @@ export default function CctvPlayerWithAI({
   const didDragRef = useRef(false);
   const tracksRef = useRef<TrackedObjectOverlay[]>([]);
   const streamStatusRef = useRef<CctvStreamStatus>(streamStatus);
-  const corsRestrictedRef = useRef(corsRestricted);
   const aiBackendRef = useRef<YoloBackend | null>(aiBackend);
   const inferenceInFlightRef = useRef(false);
   const autoCaptureInFlightRef = useRef(false);
@@ -162,10 +161,6 @@ export default function CctvPlayerWithAI({
   }, [streamStatus]);
 
   useEffect(() => {
-    corsRestrictedRef.current = corsRestricted;
-  }, [corsRestricted]);
-
-  useEffect(() => {
     aiBackendRef.current = aiBackend;
   }, [aiBackend]);
 
@@ -194,7 +189,7 @@ export default function CctvPlayerWithAI({
     };
   }, []);
 
-  // 1. Setup Live HLS Direct Playback (tanpa mode simulasi;|fallback non-CORS jika server membatasi canvas)
+  // 1. Setup Live HLS Direct/Proxied Playback (selalu dengan CORS agar AI YOLO & Capture aktif penuh)
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -202,9 +197,9 @@ export default function CctvPlayerWithAI({
     let hls: Hls | null = null;
     let cancelled = false;
     let timeoutId: number | null = null;
+    let recoveryTimerId: number | null = null;
 
     setStreamStatus('INITIALIZING');
-    setCorsRestricted(false);
     setOfflineReason(null);
 
     const rawSourceUrl = camera.playbackUrl || camera.streamUrl;
@@ -233,6 +228,10 @@ export default function CctvPlayerWithAI({
         window.clearTimeout(timeoutId);
         timeoutId = null;
       }
+      if (recoveryTimerId !== null) {
+        window.clearTimeout(recoveryTimerId);
+        recoveryTimerId = null;
+      }
       if (hls) {
         hls.destroy();
         hls = null;
@@ -247,7 +246,7 @@ export default function CctvPlayerWithAI({
       }
     };
 
-    const connectStream = (withCors: boolean) => {
+    const connectStream = () => {
       if (cancelled) return;
       cleanup();
 
@@ -255,24 +254,33 @@ export default function CctvPlayerWithAI({
       let stallRecoveryCount = 0;
       let lastStallRecoveryAt = 0;
       let mediaRecoveryCount = 0;
-      const attemptTimeoutMs = computeStreamAttemptTimeoutMs(withCors, hlsTimeoutMs);
+      let networkRecoveryCount = 0;
+      const attemptTimeoutMs = sanitizeStreamTimeoutMs(hlsTimeoutMs);
+
+      const armInitialTimeout = () => {
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+        }
+        timeoutId = window.setTimeout(() => {
+          if (settled || cancelled) return;
+          markOffline('Stream CCTV tidak merespons (timeout). Server Pemda mungkin sedang offline.');
+        }, attemptTimeoutMs);
+      };
+
+      const scheduleRecovery = (delayMs: number, fn: () => void) => {
+        if (recoveryTimerId !== null) {
+          window.clearTimeout(recoveryTimerId);
+        }
+        recoveryTimerId = window.setTimeout(() => {
+          recoveryTimerId = null;
+          if (!cancelled) fn();
+        }, delayMs);
+      };
 
       video.muted = true;
       video.playsInline = true;
-      if (withCors) {
-        video.crossOrigin = 'anonymous';
-      } else {
-        video.removeAttribute('crossorigin');
-      }
-
-      timeoutId = window.setTimeout(() => {
-        if (settled || cancelled) return;
-        if (withCors) {
-          connectStream(false);
-        } else {
-          markOffline('Stream CCTV tidak merespons (timeout). Server Pemda mungkin sedang offline.');
-        }
-      }, attemptTimeoutMs);
+      video.crossOrigin = 'anonymous';
+      armInitialTimeout();
 
       if (Hls.isSupported() && camera.streamType === 'hls') {
         hls = new Hls({
@@ -285,10 +293,12 @@ export default function CctvPlayerWithAI({
           liveMaxLatencyDurationCount: 10,
           maxBufferHole: 0.5,
           manifestLoadingTimeOut: attemptTimeoutMs,
-          manifestLoadingMaxRetry: withCors ? 0 : 1,
+          manifestLoadingMaxRetry: 2,
+          manifestLoadingRetryDelay: 1000,
           levelLoadingTimeOut: attemptTimeoutMs,
+          levelLoadingMaxRetry: 2,
           fragLoadingTimeOut: Math.max(attemptTimeoutMs, 10_000),
-          fragLoadingMaxRetry: 2,
+          fragLoadingMaxRetry: 3,
         });
 
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -298,21 +308,19 @@ export default function CctvPlayerWithAI({
             window.clearTimeout(timeoutId);
             timeoutId = null;
           }
-          setCorsRestricted(!withCors);
           setStreamStatus('LIVE_HLS');
           video.play().catch(() => {
             // Biarkan status LIVE_HLS bila autoplay dibatasi browser
           });
         });
 
+        hls.on(Hls.Events.FRAG_LOADED, () => {
+          networkRecoveryCount = 0;
+        });
+
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (cancelled) return;
           const httpStatus = extractHlsErrorHttpStatus(data);
-          if (isFatalHttpStatus(httpStatus)) {
-            markCameraUnavailable(camera.id, rawSourceUrl);
-            markOffline(`Stream CCTV tidak tersedia (HTTP ${httpStatus}/offline).`);
-            return;
-          }
 
           if (!data.fatal) {
             if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
@@ -347,20 +355,46 @@ export default function CctvPlayerWithAI({
             return;
           }
 
-          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryCount < 2) {
+          const action = decideHlsErrorRecovery({
+            fatal: data.fatal,
+            type: data.type,
+            httpStatus,
+            hasPlayed: settled,
+            networkRecoveryCount,
+            mediaRecoveryCount,
+          });
+
+          if (action === 'recover_media') {
             mediaRecoveryCount += 1;
             hls?.recoverMediaError();
             video.play().catch(() => undefined);
             return;
           }
 
-          if (withCors) {
-            settled = true;
-            connectStream(false);
-          } else {
-            markCameraUnavailable(camera.id, rawSourceUrl);
-            markOffline('Gagal memuat stream HLS dari server CCTV Pemda.');
+          if (action === 'reload_live') {
+            networkRecoveryCount += 1;
+            scheduleRecovery(900, () => {
+              hls?.startLoad();
+            });
+            return;
           }
+
+          if (action === 'reload_source') {
+            networkRecoveryCount += 1;
+            armInitialTimeout();
+            scheduleRecovery(1200, () => {
+              hls?.loadSource(sourceUrl);
+            });
+            return;
+          }
+
+          settled = true;
+          markCameraUnavailable(camera.id, rawSourceUrl);
+          markOffline(
+            isFatalHttpStatus(httpStatus)
+              ? `Stream CCTV tidak tersedia (HTTP ${httpStatus}/offline).`
+              : 'Gagal memuat stream HLS dari server CCTV Pemda.',
+          );
         });
 
         hls.loadSource(sourceUrl);
@@ -374,27 +408,19 @@ export default function CctvPlayerWithAI({
             window.clearTimeout(timeoutId);
             timeoutId = null;
           }
-          setCorsRestricted(!withCors);
           setStreamStatus('LIVE_HLS');
           video.play().catch(() => undefined);
         };
         video.onerror = () => {
-          if (withCors) {
-            settled = true;
-            connectStream(false);
-          } else {
-            markOffline('Stream kamera tidak dapat diputar oleh browser ini.');
-          }
+          settled = true;
+          markOffline('Stream kamera tidak dapat diputar oleh browser ini.');
         };
       } else {
         markOffline('Browser tidak mendukung pemutaran HLS.');
       }
     };
 
-    // Jika kamera diproxy same-origin atau host terverifikasi mendukung CORS penuh, jalankan mode CORS agar AI YOLO & Capture aktif
-    const shouldStartWithCors =
-      resolvedStream.proxied || resolvedStream.corsSafeHost || !camera.needsCorsProxy;
-    connectStream(shouldStartWithCors);
+    connectStream();
 
     return () => {
       cancelled = true;
@@ -408,7 +434,6 @@ export default function CctvPlayerWithAI({
     camera.playbackUrl,
     camera.streamUrl,
     camera.streamType,
-    camera.needsCorsProxy,
     hlsTimeoutMs,
     retryNonce,
   ]);
@@ -616,9 +641,7 @@ export default function CctvPlayerWithAI({
       ctx.drawImage(video, 0, 0, temp.width, temp.height);
       ctx.getImageData(0, 0, 1, 1);
     } catch {
-      throw new Error(
-        'Server CCTV ini membatasi akses piksel lintas domain (CORS), sehingga tangkap layar otomatis dari browser tidak diizinkan.',
-      );
+      throw new Error('Frame video belum dapat dibaca dari kanvas saat ini.');
     }
 
     if (overlayCanvasRef.current) {
@@ -661,14 +684,12 @@ export default function CctvPlayerWithAI({
         let usedBackend: YoloBackend | null = aiBackendRef.current;
 
         const videoEl = videoRef.current;
-        const canRunOnRealVideo =
-          !corsRestrictedRef.current &&
-          Boolean(
-            videoEl &&
-              videoEl.readyState >= 2 &&
-              videoEl.videoWidth > 0 &&
-              videoEl.videoHeight > 0,
-          );
+        const canRunOnRealVideo = Boolean(
+          videoEl &&
+            videoEl.readyState >= 2 &&
+            videoEl.videoWidth > 0 &&
+            videoEl.videoHeight > 0,
+        );
 
         if (canRunOnRealVideo && videoEl) {
           try {
@@ -689,7 +710,6 @@ export default function CctvPlayerWithAI({
             setModelStatus('ready');
 
             if (out.tainted) {
-              setCorsRestricted(true);
               detections = [];
               elapsedMs = null;
             } else {
@@ -988,7 +1008,7 @@ export default function CctvPlayerWithAI({
   const safeSelectedZoneIdx = Math.min(selectedZoneIdx, Math.max(0, editZones.length - 1));
   const selectedZonePts = editZones[safeSelectedZoneIdx] ?? [];
   const draftReadyZones = editZones.filter((pts) => pts.length >= 3).length;
-  const canCapture = streamStatus === 'LIVE_HLS' && !corsRestricted;
+  const canCapture = streamStatus === 'LIVE_HLS';
 
   return (
     <div className="animate-patra-enter space-y-3.5 sm:space-y-4">
@@ -1024,7 +1044,7 @@ export default function CctvPlayerWithAI({
             />
 
             {/* Subtle AI Vision Scanline Sweep Animation saat LIVE + AI aktif */}
-            {streamStatus === 'LIVE_HLS' && aiEnabled && !corsRestricted && !isEditingRoi && (
+            {streamStatus === 'LIVE_HLS' && aiEnabled && !isEditingRoi && (
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div className="animate-patra-scan h-16 w-full bg-gradient-to-b from-transparent via-sky-400/15 to-transparent" />
               </div>
@@ -1094,16 +1114,10 @@ export default function CctvPlayerWithAI({
                 Menghubungkan Live HLS...
               </span>
             )}
-            {streamStatus === 'LIVE_HLS' && !corsRestricted && (
+            {streamStatus === 'LIVE_HLS' && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/85 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 backdrop-blur-sm sm:px-3 sm:py-1 sm:text-xs">
                 <Radio className="h-3 w-3 animate-pulse text-emerald-400 sm:h-3.5 sm:w-3.5" />
                 LIVE HLS • {camera.city}
-              </span>
-            )}
-            {streamStatus === 'LIVE_HLS' && corsRestricted && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-950/85 px-2 py-0.5 text-[10px] font-semibold text-amber-200 backdrop-blur-sm sm:px-3 sm:py-1 sm:text-xs">
-                <Radio className="h-3 w-3 animate-pulse text-amber-400 sm:h-3.5 sm:w-3.5" />
-                LIVE HLS (AI Terbatas CORS)
               </span>
             )}
             {streamStatus === 'ERROR' && (
@@ -1447,24 +1461,15 @@ export default function CctvPlayerWithAI({
             'flex flex-1 items-center gap-2.5 rounded-xl px-4 py-3 text-xs font-semibold transition-colors duration-300 sm:gap-3 sm:text-sm',
             streamStatus === 'ERROR'
               ? 'border border-red-200 bg-red-50 text-red-800'
-              : corsRestricted
-                ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                : telemetry.inRoiCount > 0 && aiEnabled
-                  ? 'animate-patra-glow bg-[#FDE2E2] text-[#B91C1C]'
-                  : 'border border-emerald-200/80 bg-emerald-50 text-emerald-800',
+              : telemetry.inRoiCount > 0 && aiEnabled
+                ? 'animate-patra-glow bg-[#FDE2E2] text-[#B91C1C]'
+                : 'border border-emerald-200/80 bg-emerald-50 text-emerald-800',
           )}
         >
           {streamStatus === 'ERROR' ? (
             <>
               <WifiOff className="h-5 w-5 shrink-0 text-red-600" />
               <span>Kamera sedang offline, pilih kamera aktif lainnya pada rekomendasi di bawah.</span>
-            </>
-          ) : corsRestricted ? (
-            <>
-              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
-              <span>
-                Live video aktif, tetapi server kamera ini membatasi akses piksel CORS untuk inferensi AI browser.
-              </span>
             </>
           ) : telemetry.inRoiCount > 0 && aiEnabled ? (
             <>

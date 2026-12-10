@@ -189,12 +189,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
         if (attemptSettled || cancelled) return;
         attemptSettled = true;
         clearVideoHandlers();
-        if (withCors) {
-          cleanupHlsOnly();
-          startGrab(false);
-        } else {
-          markUnavailable();
-        }
+        markUnavailable();
       };
 
       timeoutId = window.setTimeout(fallbackOrFail, 5000);
@@ -225,10 +220,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
               return;
             }
           } catch {
-            // Tainted canvas: coba mode non-CORS paused frame agar gambar kamera tetap tampil
-            cleanupHlsOnly();
-            startGrab(false);
-            return;
+            // Jika kanvas tidak dapat dibaca (mis. Safari native), tetap tampilkan paused-frame video
           }
         }
 
@@ -266,9 +258,11 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
           });
         });
         hls.on(Hls.Events.ERROR, (_event, data) => {
-          // HTTP 4xx/5xx (mis. 404 Not Found): jangan retry non-CORS, tandai unavailable dan tampilkan placeholder fallback
           const httpStatus = extractHlsErrorHttpStatus(data);
-          if (isFatalHttpStatus(httpStatus)) {
+          if (
+            isFatalHttpStatus(httpStatus) &&
+            (data.fatal || data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR)
+          ) {
             if (!attemptSettled && !cancelled) {
               attemptSettled = true;
               clearVideoHandlers();

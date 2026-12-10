@@ -5,15 +5,12 @@ import {
   AlertCircle,
   ArrowLeft,
   Compass,
-  ExternalLink,
-  MapPin,
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi, reportApi } from '@/services/api';
-import { toRoiPolygons } from '@/services/yolo/roiAndTracker';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import WalkthroughTriggerButton from '@/components/walkthrough/WalkthroughTriggerButton';
 import CctvPlayerWithAI from '@/components/cctv/CctvPlayerWithAI';
@@ -28,7 +25,7 @@ import {
 import { formatHeaderClock } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import loginBgUrl from '@/assets/images/Login BG.webp';
-import type { CctvCameraDto, CctvLiveTelemetry, ViolationCapturePayload } from '@/types';
+import type { CctvCameraDto, ViolationCapturePayload } from '@/types';
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
@@ -60,7 +57,6 @@ export default function CctvLivePage() {
     return resolveCctvReturnPath(state?.returnTo, getSavedCctvListViewState(scopeKey));
   }, [location.state, scopeKey]);
 
-  const [telemetry, setTelemetry] = useState<CctvLiveTelemetry | null>(null);
   const [clockText, setClockText] = useState(() => formatHeaderClock());
   const [scrollProgress, setScrollProgress] = useState(0);
   const relatedScrollRef = useRef<HTMLDivElement | null>(null);
@@ -376,63 +372,10 @@ export default function CctvLivePage() {
             <CctvPlayerWithAI
               camera={camera}
               onViolationCaptured={handleViolationCaptured}
-              onTelemetryChange={setTelemetry}
               onViewOnMap={() =>
                 navigate(`/satpol/peta?cameraId=${encodeURIComponent(camera.id)}`)
               }
             />
-          </div>
-
-          {/* Metadata & Sumber Kamera (after Related Cameras on mobile, right below player on desktop) */}
-          <div
-            data-tour="satpol-live-telemetry"
-            className="animate-patra-enter order-3 grid grid-cols-1 gap-3 rounded-2xl border border-accent/45 bg-white/90 p-3.5 text-xs shadow-sm backdrop-blur-sm sm:grid-cols-3 sm:bg-white sm:p-4 sm:backdrop-blur-none md:order-2"
-          >
-            <div>
-              <p className="font-semibold text-slate-400">Sumber &amp; Atribusi</p>
-              <p className="mt-1 font-semibold text-slate-800">{camera.attribution}</p>
-              {camera.sourcePortal && (
-                <a
-                  href={camera.sourcePortal}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-secondary hover:text-primary"
-                >
-                  <span>Portal Publik Pemda</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-            </div>
-
-            <div>
-              <p className="font-semibold text-slate-400">Koordinat &amp; Wilayah</p>
-              <p className="mt-1 inline-flex items-center gap-1 font-mono text-slate-800">
-                <MapPin className="h-3.5 w-3.5 text-primary" />
-                {camera.lat.toFixed(5)}, {camera.lng.toFixed(5)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {camera.district ? `Kec. ${camera.district}, ` : ''}
-                {camera.city}
-                {!camera.coordsExact ? ' (perkiraan titik)' : ''}
-              </p>
-            </div>
-
-            <div>
-              <p className="font-semibold text-slate-400">Telemetri Inferensi (1 FPS)</p>
-              <p className="mt-1 font-mono text-slate-800">
-                Runtime: {(telemetry?.aiBackend ?? 'wasm').toUpperCase()} •{' '}
-                {telemetry?.inferenceMs ? `${telemetry.inferenceMs} ms` : 'Standby'}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {(() => {
-                  const polys = toRoiPolygons(camera.roiPolygon);
-                  if (polys.length === 0) return 'Mode Area Penuh (Full-Frame)';
-                  return polys.length > 1
-                    ? `ROI Trotoar aktif (${polys.length} zona)`
-                    : `ROI Trotoar aktif (${polys[0]!.length} titik)`;
-                })()}
-              </p>
-            </div>
           </div>
 
           {/* Rekomendasi CCTV Lainnya di Kota yang Sama (Region-Locked) */}

@@ -252,18 +252,30 @@ export function resolveCameraThumbnailInitialState(params: {
 
 const SAME_ORIGIN_HLS_PROXIES: ReadonlyArray<{
   host: string;
+  port?: string;
   prefix: string;
+  defaultQuery?: ReadonlyArray<readonly [string, string]>;
 }> = [
   {
     host: 'restreamer.magelangkota.go.id',
     prefix: '/hls-proxy/magelang-restreamer',
   },
+  {
+    host: 'atcs-dishub.bandung.go.id',
+    port: '1990',
+    prefix: '/hls-proxy/bandung-atcs',
+  },
+  {
+    // Indramayu melakukan 302 ke host absolut jika cookieCheck=1 tidak dikirim di query awal
+    host: 'cctv.indramayukab.go.id',
+    prefix: '/hls-proxy/indramayu',
+    defaultQuery: [['cookieCheck', '1']],
+  },
+  {
+    host: 'cctv.balangankab.go.id',
+    prefix: '/hls-proxy/balangan',
+  },
 ];
-
-// Host yang terverifikasi mengirim `Access-Control-Allow-Origin: *` penuh (m3u8 + segmen .ts)
-const VERIFIED_CORS_ALLOWED_HOSTS = new Set<string>([
-  'dev.cctv.magelangkota.go.id',
-]);
 
 export interface ResolvedHlsUrl {
   url: string;
@@ -272,8 +284,8 @@ export interface ResolvedHlsUrl {
 }
 
 /**
- * Mengubah URL stream HLS dari host Pemda yang memblokir CORS (mis. restreamer Magelang)
- * ke rute same-origin proxy (`/hls-proxy/...`) agar `hls.js` dan kanvas YOLO AI berjalan mulus.
+ * Mengubah URL stream HLS dari host Pemda yang tidak mengirim / menduplikasi header CORS
+ * ke rute same-origin proxy (`/hls-proxy/...`) agar `hls.js`, kanvas YOLO AI, dan Capture berjalan penuh.
  */
 export function resolveHlsPlaybackUrl(rawUrl: string): ResolvedHlsUrl {
   const trimmed = rawUrl.trim();
@@ -286,37 +298,42 @@ export function resolveHlsPlaybackUrl(rawUrl: string): ResolvedHlsUrl {
     const host = parsed.hostname.toLowerCase();
 
     for (const entry of SAME_ORIGIN_HLS_PROXIES) {
-      if (host === entry.host) {
+      if (host === entry.host && (!entry.port || parsed.port === entry.port)) {
+        const params = new URLSearchParams(parsed.search);
+        if (entry.defaultQuery) {
+          for (const [k, v] of entry.defaultQuery) {
+            if (!params.has(k)) params.set(k, v);
+          }
+        }
+        const qs = params.toString();
         return {
-          url: `${entry.prefix}${parsed.pathname}${parsed.search}`,
+          url: `${entry.prefix}${parsed.pathname}${qs ? `?${qs}` : ''}`,
           proxied: true,
           corsSafeHost: true,
         };
       }
     }
 
-    if (VERIFIED_CORS_ALLOWED_HOSTS.has(host)) {
-      return {
-        url: trimmed,
-        proxied: false,
-        corsSafeHost: true,
-      };
-    }
+    return {
+      url: trimmed,
+      proxied: false,
+      corsSafeHost: true,
+    };
   } catch {
     // URL relatif atau tidak valid, kembalikan apa adanya
   }
 
+  const isProxied = trimmed.startsWith('/hls-proxy/');
   return {
     url: trimmed,
-    proxied: trimmed.startsWith('/hls-proxy/'),
-    corsSafeHost: trimmed.startsWith('/hls-proxy/'),
+    proxied: isProxied,
+    corsSafeHost: isProxied,
   };
 }
 
 /**
- * Resolves how `CameraThumbnail` should connect to a camera stream, allowing
- * `needsCorsProxy` cameras to start in non-CORS paused-frame mode instead of skipping,
- * and routing CORS-blocked Magelang restreamer feeds through the same-origin HLS proxy.
+ * Resolves how `CameraThumbnail` should connect to a camera stream, routing hosts with
+ * missing/duplicate CORS headers through the same-origin HLS proxy so canvas capture works.
  */
 export function resolveThumbnailGrabStrategy(
   camera: {
@@ -342,7 +359,7 @@ export function resolveThumbnailGrabStrategy(
 
   return {
     canGrab: true,
-    startWithCors: resolved.proxied || resolved.corsSafeHost || !camera.needsCorsProxy,
+    startWithCors: true,
     sourceUrl: resolved.url,
   };
 }

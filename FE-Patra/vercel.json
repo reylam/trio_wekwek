@@ -10,7 +10,19 @@
       "destination": "https://restreamer.magelangkota.go.id/:path*"
     },
     {
-      "source": "/((?!models/|videos/|data/|images/|assets/|hls-proxy/|favicon).*)",
+      "source": "/hls-proxy/indramayu/:path*",
+      "destination": "https://cctv.indramayukab.go.id/:path*"
+    },
+    {
+      "source": "/hls-proxy/balangan/:path*",
+      "destination": "https://cctv.balangankab.go.id/:path*"
+    },
+    {
+      "source": "/hls-proxy/bandung-atcs/:path*",
+      "destination": "/api/hls-proxy?slug=bandung-atcs&path=:path*"
+    },
+    {
+      "source": "/((?!api/|models/|videos/|data/|images/|assets/|hls-proxy/|favicon).*)",
       "destination": "/index.html"
     }
   ],

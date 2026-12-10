@@ -194,16 +194,6 @@ export const WALKTHROUGH_TOURS: Record<TourId, TourDefinition> = {
         padding: 8,
       },
       {
-        id: 'sl-telemetry',
-        target: 'satpol-live-telemetry',
-        category: 'TELEMETRI',
-        title: 'Atribusi Sumber, Koordinat & Latensi AI',
-        description:
-          'Memantau sumber resmi CCTV Pemda, titik koordinat lokasi, runtime inferensi aktif, serta status apakah kamera memakai poligon ROI atau mode area penuh.',
-        placement: 'top',
-        padding: 8,
-      },
-      {
         id: 'sl-recommend',
         target: 'satpol-live-recommend',
         category: 'REKOMENDASI SEKOTA',

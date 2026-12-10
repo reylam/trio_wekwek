@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeInferenceDelayMs,
-  computeStreamAttemptTimeoutMs,
-  CORS_FIRST_ATTEMPT_TIMEOUT_MS,
   decideBufferStallRecovery,
+  decideHlsErrorRecovery,
+  sanitizeStreamTimeoutMs,
 } from './cctvPlaybackHelpers';
 
-test('computeStreamAttemptTimeoutMs caps CORS first attempt for faster fallback and guards invalid values', () => {
-  assert.equal(computeStreamAttemptTimeoutMs(true, 8000), CORS_FIRST_ATTEMPT_TIMEOUT_MS);
-  assert.equal(computeStreamAttemptTimeoutMs(false, 8000), 8000);
-  assert.equal(computeStreamAttemptTimeoutMs(true, 2500), 2500);
-  assert.equal(computeStreamAttemptTimeoutMs(false, Number.NaN), 8000);
-  assert.equal(computeStreamAttemptTimeoutMs(false, 200), 1000);
+test('sanitizeStreamTimeoutMs guards invalid or too-small timeout values', () => {
+  assert.equal(sanitizeStreamTimeoutMs(8000), 8000);
+  assert.equal(sanitizeStreamTimeoutMs(2500), 2500);
+  assert.equal(sanitizeStreamTimeoutMs(Number.NaN), 8000);
+  assert.equal(sanitizeStreamTimeoutMs(-100), 8000);
+  assert.equal(sanitizeStreamTimeoutMs(200), 1000);
 });
 
 test('computeInferenceDelayMs adapts cleanly for webgpu, wasm, slow inference, and inactive states', () => {
@@ -76,4 +76,78 @@ test('decideBufferStallRecovery progresses nudge -> recover_media -> ignore cap 
   });
   assert.equal(resetAfterHealthy.action, 'nudge');
   assert.equal(resetAfterHealthy.nextRecoveryCount, 1);
+});
+
+test('decideHlsErrorRecovery ignores non-fatal 404 live segments and recovers transient fatal errors before failing offline', () => {
+  // Non-fatal 404 segmen sliding-window tidak boleh langsung mematikan stream
+  assert.equal(
+    decideHlsErrorRecovery({
+      fatal: false,
+      type: 'networkError',
+      httpStatus: 404,
+      hasPlayed: true,
+      networkRecoveryCount: 0,
+      mediaRecoveryCount: 0,
+    }),
+    'ignore',
+  );
+
+  // Fatal networkError saat stream sudah berjalan -> reload live edge hingga 2x lalu fail_offline
+  assert.equal(
+    decideHlsErrorRecovery({
+      fatal: true,
+      type: 'networkError',
+      httpStatus: 404,
+      hasPlayed: true,
+      networkRecoveryCount: 0,
+      mediaRecoveryCount: 0,
+    }),
+    'reload_live',
+  );
+  assert.equal(
+    decideHlsErrorRecovery({
+      fatal: true,
+      type: 'networkError',
+      httpStatus: 404,
+      hasPlayed: true,
+      networkRecoveryCount: 2,
+      mediaRecoveryCount: 0,
+    }),
+    'fail_offline',
+  );
+
+  // Fatal networkError awal (transcoder start 404) -> 1x reload_source lalu fail_offline; 403 langsung gagal
+  assert.equal(
+    decideHlsErrorRecovery({
+      fatal: true,
+      type: 'networkError',
+      httpStatus: 404,
+      hasPlayed: false,
+      networkRecoveryCount: 0,
+      mediaRecoveryCount: 0,
+    }),
+    'reload_source',
+  );
+  assert.equal(
+    decideHlsErrorRecovery({
+      fatal: true,
+      type: 'networkError',
+      httpStatus: 404,
+      hasPlayed: false,
+      networkRecoveryCount: 1,
+      mediaRecoveryCount: 0,
+    }),
+    'fail_offline',
+  );
+  assert.equal(
+    decideHlsErrorRecovery({
+      fatal: true,
+      type: 'networkError',
+      httpStatus: 403,
+      hasPlayed: false,
+      networkRecoveryCount: 0,
+      mediaRecoveryCount: 0,
+    }),
+    'fail_offline',
+  );
 });

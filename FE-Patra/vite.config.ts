@@ -1,6 +1,29 @@
 import path from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
+
+const hlsProxyEntries: Record<string, ProxyOptions> = {
+  '/hls-proxy/magelang-restreamer': {
+    target: 'https://restreamer.magelangkota.go.id',
+    changeOrigin: true,
+    rewrite: (p) => p.replace(/^\/hls-proxy\/magelang-restreamer/, ''),
+  },
+  '/hls-proxy/indramayu': {
+    target: 'https://cctv.indramayukab.go.id',
+    changeOrigin: true,
+    rewrite: (p) => p.replace(/^\/hls-proxy\/indramayu/, ''),
+  },
+  '/hls-proxy/balangan': {
+    target: 'https://cctv.balangankab.go.id',
+    changeOrigin: true,
+    rewrite: (p) => p.replace(/^\/hls-proxy\/balangan/, ''),
+  },
+  '/hls-proxy/bandung-atcs': {
+    target: 'https://atcs-dishub.bandung.go.id:1990',
+    changeOrigin: true,
+    rewrite: (p) => p.replace(/^\/hls-proxy\/bandung-atcs/, ''),
+  },
+};
 
 export default defineConfig({
   plugins: [react()],
@@ -16,20 +39,12 @@ export default defineConfig({
         target: 'http://localhost:3001',
         changeOrigin: true,
       },
-      '/hls-proxy/magelang-restreamer': {
-        target: 'https://restreamer.magelangkota.go.id',
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/hls-proxy\/magelang-restreamer/, ''),
-      },
+      ...hlsProxyEntries,
     },
   },
   preview: {
     proxy: {
-      '/hls-proxy/magelang-restreamer': {
-        target: 'https://restreamer.magelangkota.go.id',
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/hls-proxy\/magelang-restreamer/, ''),
-      },
+      ...hlsProxyEntries,
     },
   },
   build: {

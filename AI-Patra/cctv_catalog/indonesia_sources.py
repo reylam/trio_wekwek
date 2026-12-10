@@ -50,13 +50,22 @@ TOLL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Public HTTP-200 hosts that lack Access-Control-Allow-Origin headers (allowed in local CORS relay)
+# Exclude non-road indoor rooms (e.g. hospital ward / puskesmas / office lobby) unless prefixed by road/intersection cue
+INDOOR_FACILITY_PATTERN = re.compile(
+    r"\b(?:puskesmas|bapenda|mpp|ruang\s+pelayanan|rawat\s+inap|poliklinik|igd)\b",
+    re.IGNORECASE,
+)
+OUTDOOR_ROAD_CUE_PATTERN = re.compile(
+    r"\b(?:simpang|perempatan|pertigaan|jalan|jl\.?|depan|bundaran|gerbang|pintu)\b",
+    re.IGNORECASE,
+)
+
+# Public HTTP-200 hosts with missing or duplicate Access-Control-Allow-Origin headers (routed via FE same-origin /hls-proxy)
 CORS_RELAY_ALLOWED_HOSTS: set[str] = {
     "atcs-dishub.bandung.go.id",
-    "dev.cctv.magelangkota.go.id",
-    "api.bandaacehkota.go.id",
-    "restreamer2.kotabogor.go.id",
-    "cctv.garutkab.go.id",
+    "restreamer.magelangkota.go.id",
+    "cctv.indramayukab.go.id",
+    "cctv.balangankab.go.id",
 }
 
 # Curated open-source GeoJSON source families verified as publicly accessible HTTP 200 HLS streams
@@ -417,6 +426,12 @@ def is_toll_camera(*fields: str) -> bool:
     """Return True if any camera text field indicates a toll road / jalan tol."""
     joined = " ".join(f for f in fields if f)
     return bool(TOLL_PATTERN.search(joined))
+
+
+def is_indoor_non_road_camera(*fields: str) -> bool:
+    """Return True for indoor hospital/clinic/office cameras without outdoor road cues."""
+    joined = " ".join(f for f in fields if f)
+    return bool(INDOOR_FACILITY_PATTERN.search(joined) and not OUTDOOR_ROAD_CUE_PATTERN.search(joined))
 
 
 def _needs_cors_proxy(url: str) -> bool:
@@ -1647,7 +1662,7 @@ def fetch_live_env_indonesia_cameras(timeout: int = 25) -> tuple[list[PublicCame
         clean_name = raw_name.split("|", 1)[1].strip() if "|" in raw_name else raw_name
         attribution = str(props.get("attribution") or meta["attribution"]).strip()
 
-        if is_toll_camera(raw_name, clean_name, attribution, url):
+        if is_toll_camera(raw_name, clean_name, attribution, url) or is_indoor_non_road_camera(raw_name, clean_name):
             excluded_tol += 1
             continue
 

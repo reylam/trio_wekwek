@@ -25,7 +25,7 @@ import {
   subscribeUnavailableCameras,
 } from './cameraThumbnailHelpers.ts';
 
-test('resolveThumbnailGrabStrategy memilih mode CORS dan non-CORS fallback sesuai karakter kamera', () => {
+test('resolveThumbnailGrabStrategy selalu memakai mode CORS penuh (termasuk saat flag DB lama needsCorsProxy true)', () => {
   const normal = resolveThumbnailGrabStrategy(
     {
       playbackUrl: 'https://cctv.example.go.id/live/cam1/index.m3u8',
@@ -41,61 +41,73 @@ test('resolveThumbnailGrabStrategy memilih mode CORS dan non-CORS fallback sesua
     sourceUrl: 'https://cctv.example.go.id/live/cam1/index.m3u8',
   });
 
-  const corsProxyCam = resolveThumbnailGrabStrategy(
+  const staleCorsFlagCam = resolveThumbnailGrabStrategy(
     {
-      streamUrl: 'https://cctv.example.go.id/live/cam2/index.m3u8',
+      streamUrl: 'https://api.bandaacehkota.go.id/cctv/memfs/cam2.m3u8',
       streamType: 'hls',
       needsCorsProxy: true,
     },
-    'http:',
+    'https:',
   );
-  assert.deepEqual(corsProxyCam, {
+  assert.deepEqual(staleCorsFlagCam, {
     canGrab: true,
-    startWithCors: false,
-    sourceUrl: 'https://cctv.example.go.id/live/cam2/index.m3u8',
+    startWithCors: true,
+    sourceUrl: 'https://api.bandaacehkota.go.id/cctv/memfs/cam2.m3u8',
   });
 });
 
-test('resolveHlsPlaybackUrl & resolveThumbnailGrabStrategy menangani CORS Magelang (restreamer proxy & dev.cctv CORS)', () => {
-  const restreamer = resolveHlsPlaybackUrl(
-    'https://restreamer.magelangkota.go.id/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
-  );
-  assert.deepEqual(restreamer, {
-    url: '/hls-proxy/magelang-restreamer/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
-    proxied: true,
-    corsSafeHost: true,
-  });
-
-  const restreamerStrategy = resolveThumbnailGrabStrategy(
+test('resolveHlsPlaybackUrl & resolveThumbnailGrabStrategy memetakan semua host bermasalah CORS ke same-origin proxy', () => {
+  assert.deepEqual(
+    resolveHlsPlaybackUrl(
+      'https://restreamer.magelangkota.go.id/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
+    ),
     {
-      streamUrl:
-        'https://restreamer.magelangkota.go.id/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
+      url: '/hls-proxy/magelang-restreamer/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
+      proxied: true,
+      corsSafeHost: true,
+    },
+  );
+
+  assert.deepEqual(
+    resolveHlsPlaybackUrl('https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8'),
+    {
+      url: '/hls-proxy/bandung-atcs/Batununggal/index.m3u8',
+      proxied: true,
+      corsSafeHost: true,
+    },
+  );
+
+  // Indramayu menambahkan cookieCheck=1 agar tidak 302 kembali ke host lintas domain
+  assert.deepEqual(
+    resolveHlsPlaybackUrl('https://cctv.indramayukab.go.id/hls-stream/0km/index.m3u8'),
+    {
+      url: '/hls-proxy/indramayu/hls-stream/0km/index.m3u8?cookieCheck=1',
+      proxied: true,
+      corsSafeHost: true,
+    },
+  );
+
+  assert.deepEqual(
+    resolveHlsPlaybackUrl('https://cctv.balangankab.go.id/hls/bundaran-paringin-area/index.m3u8'),
+    {
+      url: '/hls-proxy/balangan/hls/bundaran-paringin-area/index.m3u8',
+      proxied: true,
+      corsSafeHost: true,
+    },
+  );
+
+  const bandungStrategy = resolveThumbnailGrabStrategy(
+    {
+      streamUrl: 'https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8',
       streamType: 'hls',
       needsCorsProxy: true,
     },
     'https:',
   );
-  assert.deepEqual(restreamerStrategy, {
+  assert.deepEqual(bandungStrategy, {
     canGrab: true,
     startWithCors: true,
-    sourceUrl: '/hls-proxy/magelang-restreamer/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
-  });
-
-  // dev.cctv.magelangkota.go.id mengirim ACAO: *, sehingga tetap mulai dengan CORS meski flag DB lama masih true
-  const devMagelangStrategy = resolveThumbnailGrabStrategy(
-    {
-      streamUrl:
-        'https://dev.cctv.magelangkota.go.id/memfs/8fb93fb3-cf14-4d29-8ec5-6ae8d56419df.m3u8',
-      streamType: 'hls',
-      needsCorsProxy: true,
-    },
-    'https:',
-  );
-  assert.deepEqual(devMagelangStrategy, {
-    canGrab: true,
-    startWithCors: true,
-    sourceUrl:
-      'https://dev.cctv.magelangkota.go.id/memfs/8fb93fb3-cf14-4d29-8ec5-6ae8d56419df.m3u8',
+    sourceUrl: '/hls-proxy/bandung-atcs/Batununggal/index.m3u8',
   });
 });
 

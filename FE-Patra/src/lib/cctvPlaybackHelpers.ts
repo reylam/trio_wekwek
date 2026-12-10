@@ -1,19 +1,10 @@
-export const CORS_FIRST_ATTEMPT_TIMEOUT_MS = 3800;
-
 /**
- * Menghitung batas waktu percobaan koneksi stream HLS.
- * Percobaan pertama dengan CORS diberi timeout lebih singkat (~3,8 detik) agar
- * fallback ke non-CORS berjalan cepat saat server Pemda lambat merespons header CORS.
+ * Menormalkan batas waktu koneksi stream HLS agar selalu berada pada rentang aman (>= 1000ms).
  */
-export function computeStreamAttemptTimeoutMs(
-  withCors: boolean,
-  baseTimeoutMs: number,
-): number {
-  const safeBase =
-    Number.isFinite(baseTimeoutMs) && baseTimeoutMs > 0
-      ? Math.max(1000, Math.round(baseTimeoutMs))
-      : 8000;
-  return withCors ? Math.min(safeBase, CORS_FIRST_ATTEMPT_TIMEOUT_MS) : safeBase;
+export function sanitizeStreamTimeoutMs(baseTimeoutMs: number): number {
+  return Number.isFinite(baseTimeoutMs) && baseTimeoutMs > 0
+    ? Math.max(1000, Math.round(baseTimeoutMs))
+    : 8000;
 }
 
 /**
@@ -87,4 +78,42 @@ export function decideBufferStallRecovery(opts: {
     nextRecoveryCount: effectiveCount + 1,
     nextLastRecoveryAtMs: opts.nowMs,
   };
+}
+
+export type HlsErrorRecoveryAction =
+  | 'ignore'
+  | 'recover_media'
+  | 'reload_live'
+  | 'reload_source'
+  | 'fail_offline';
+
+/**
+ * Menentukan aksi pemulihan error `hls.js` agar HTTP 404 segmen live (sliding window)
+ * atau transcoding startup sementara tidak langsung menjatuhkan player ke layar Offline.
+ */
+export function decideHlsErrorRecovery(opts: {
+  fatal: boolean;
+  type?: string;
+  httpStatus?: number;
+  hasPlayed: boolean;
+  networkRecoveryCount: number;
+  mediaRecoveryCount: number;
+}): HlsErrorRecoveryAction {
+  if (!opts.fatal) return 'ignore';
+
+  if (opts.type === 'mediaError') {
+    return opts.mediaRecoveryCount < 2 ? 'recover_media' : 'fail_offline';
+  }
+
+  if (opts.type === 'networkError') {
+    if (opts.httpStatus === 401 || opts.httpStatus === 403) {
+      return 'fail_offline';
+    }
+    if (opts.hasPlayed) {
+      return opts.networkRecoveryCount < 2 ? 'reload_live' : 'fail_offline';
+    }
+    return opts.networkRecoveryCount < 1 ? 'reload_source' : 'fail_offline';
+  }
+
+  return 'fail_offline';
 }
