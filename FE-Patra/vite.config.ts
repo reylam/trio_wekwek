@@ -1,6 +1,81 @@
 import path from 'node:path';
-import { defineConfig, type ProxyOptions } from 'vite';
+import { Readable } from 'node:stream';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
+import { GET as handleHlsProxyGet } from './api/hls-proxy';
+
+function attachHlsProxyMiddleware(
+  middlewares: {
+    use: (fn: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void;
+  },
+) {
+  middlewares.use((req, res, next) => {
+    const reqUrl = req.url ?? '';
+    if (!reqUrl.startsWith('/hls-proxy?')) {
+      next();
+      return;
+    }
+    const host = req.headers.host || 'localhost:5173';
+    const headers = new Headers();
+    if (typeof req.headers.range === 'string') {
+      headers.set('range', req.headers.range);
+    }
+    const abortCtrl = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) abortCtrl.abort();
+    });
+
+    const webReq = new Request(`http://${host}${reqUrl}`, {
+      method: 'GET',
+      headers,
+      signal: abortCtrl.signal,
+    });
+    void handleHlsProxyGet(webReq)
+      .then((webRes) => {
+        if (res.destroyed || res.writableEnded) return;
+        res.statusCode = webRes.status;
+        webRes.headers.forEach((value, key) => {
+          res.setHeader(key, value);
+        });
+        if (!webRes.body) {
+          res.end();
+          return;
+        }
+        const nodeStream = Readable.fromWeb(
+          webRes.body as unknown as Parameters<typeof Readable.fromWeb>[0],
+        );
+        // Wajib pasang error handler agar timeout/abort upstream tidak menjatuhkan proses Vite dev server
+        nodeStream.on('error', () => {
+          if (!res.writableEnded) res.destroy();
+        });
+        res.on('close', () => {
+          if (!nodeStream.destroyed) nodeStream.destroy();
+        });
+        nodeStream.pipe(res);
+      })
+      .catch(() => {
+        if (!res.headersSent && !res.destroyed) {
+          res.statusCode = 502;
+          res.end('HLS proxy error');
+        } else if (!res.writableEnded) {
+          res.destroy();
+        }
+      });
+  });
+}
+
+function hlsProxyPlugin(): Plugin {
+  return {
+    name: 'patra-hls-proxy',
+    configureServer(server) {
+      attachHlsProxyMiddleware(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      attachHlsProxyMiddleware(server.middlewares);
+    },
+  };
+}
 
 const hlsProxyEntries: Record<string, ProxyOptions> = {
   '/hls-proxy/magelang-restreamer': {
@@ -8,25 +83,10 @@ const hlsProxyEntries: Record<string, ProxyOptions> = {
     changeOrigin: true,
     rewrite: (p) => p.replace(/^\/hls-proxy\/magelang-restreamer/, ''),
   },
-  '/hls-proxy/indramayu': {
-    target: 'https://cctv.indramayukab.go.id',
-    changeOrigin: true,
-    rewrite: (p) => p.replace(/^\/hls-proxy\/indramayu/, ''),
-  },
-  '/hls-proxy/balangan': {
-    target: 'https://cctv.balangankab.go.id',
-    changeOrigin: true,
-    rewrite: (p) => p.replace(/^\/hls-proxy\/balangan/, ''),
-  },
-  '/hls-proxy/bandung-atcs': {
-    target: 'https://atcs-dishub.bandung.go.id:1990',
-    changeOrigin: true,
-    rewrite: (p) => p.replace(/^\/hls-proxy\/bandung-atcs/, ''),
-  },
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), hlsProxyPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

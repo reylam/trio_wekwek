@@ -250,37 +250,45 @@ export function resolveCameraThumbnailInitialState(params: {
   };
 }
 
-const SAME_ORIGIN_HLS_PROXIES: ReadonlyArray<{
+const STATIC_EDGE_HLS_PROXIES: ReadonlyArray<{
   host: string;
-  port?: string;
   prefix: string;
-  defaultQuery?: ReadonlyArray<readonly [string, string]>;
 }> = [
   {
     host: 'restreamer.magelangkota.go.id',
     prefix: '/hls-proxy/magelang-restreamer',
   },
-  {
-    host: 'atcs-dishub.bandung.go.id',
-    port: '1990',
-    prefix: '/hls-proxy/bandung-atcs',
-  },
-  {
-    // Indramayu melakukan 302 ke host absolut jika cookieCheck=1 tidak dikirim di query awal
-    host: 'cctv.indramayukab.go.id',
-    prefix: '/hls-proxy/indramayu',
-    defaultQuery: [['cookieCheck', '1']],
-  },
-  {
-    host: 'cctv.balangankab.go.id',
-    prefix: '/hls-proxy/balangan',
-  },
 ];
+
+// Host Pemda yang tanpa/duplikat header CORS atau redirect lintas-origin -> langsung lewat `/hls-proxy?url=...`
+const FUNCTION_PROXIED_HLS_HOSTS = new Set<string>([
+  'atcs-dishub.bandung.go.id',
+  'cctv.indramayukab.go.id',
+  'cctv.balangankab.go.id',
+  'web.sintang.go.id',
+  'transcode.baliprov.go.id',
+]);
 
 export interface ResolvedHlsUrl {
   url: string;
   proxied: boolean;
   corsSafeHost: boolean;
+}
+
+/**
+ * Membangun URL fallback same-origin `/hls-proxy?url=...` untuk stream HTTP/HTTPS eksternal
+ * bila koneksi langsung di browser gagal akibat CORS atau mixed-content.
+ */
+export function buildHlsProxyFallbackUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.startsWith('/hls-proxy')) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return `/hls-proxy?url=${encodeURIComponent(trimmed)}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -297,21 +305,22 @@ export function resolveHlsPlaybackUrl(rawUrl: string): ResolvedHlsUrl {
     const parsed = new URL(trimmed);
     const host = parsed.hostname.toLowerCase();
 
-    for (const entry of SAME_ORIGIN_HLS_PROXIES) {
-      if (host === entry.host && (!entry.port || parsed.port === entry.port)) {
-        const params = new URLSearchParams(parsed.search);
-        if (entry.defaultQuery) {
-          for (const [k, v] of entry.defaultQuery) {
-            if (!params.has(k)) params.set(k, v);
-          }
-        }
-        const qs = params.toString();
+    for (const entry of STATIC_EDGE_HLS_PROXIES) {
+      if (host === entry.host) {
         return {
-          url: `${entry.prefix}${parsed.pathname}${qs ? `?${qs}` : ''}`,
+          url: `${entry.prefix}${parsed.pathname}${parsed.search}`,
           proxied: true,
           corsSafeHost: true,
         };
       }
+    }
+
+    if (FUNCTION_PROXIED_HLS_HOSTS.has(host)) {
+      return {
+        url: `/hls-proxy?url=${encodeURIComponent(trimmed)}`,
+        proxied: true,
+        corsSafeHost: true,
+      };
     }
 
     return {
@@ -323,7 +332,7 @@ export function resolveHlsPlaybackUrl(rawUrl: string): ResolvedHlsUrl {
     // URL relatif atau tidak valid, kembalikan apa adanya
   }
 
-  const isProxied = trimmed.startsWith('/hls-proxy/');
+  const isProxied = trimmed.startsWith('/hls-proxy');
   return {
     url: trimmed,
     proxied: isProxied,

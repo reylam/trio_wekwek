@@ -25,6 +25,7 @@ import {
   sanitizeStreamTimeoutMs,
 } from '@/lib/cctvPlaybackHelpers';
 import {
+  buildHlsProxyFallbackUrl,
   extractHlsErrorHttpStatus,
   isFatalHttpStatus,
   markCameraUnavailable,
@@ -204,22 +205,18 @@ export default function CctvPlayerWithAI({
 
     const rawSourceUrl = camera.playbackUrl || camera.streamUrl;
     const resolvedStream = resolveHlsPlaybackUrl(rawSourceUrl);
-    const sourceUrl = resolvedStream.url;
+    const proxyFallbackUrl = buildHlsProxyFallbackUrl(rawSourceUrl);
     const isMixedContent =
       !resolvedStream.proxied &&
       typeof window !== 'undefined' &&
       window.location.protocol === 'https:' &&
-      sourceUrl.startsWith('http://');
+      resolvedStream.url.startsWith('http://');
+    const initialSourceUrl = isMixedContent && proxyFallbackUrl ? proxyFallbackUrl : resolvedStream.url;
+    const initialUsingProxy = resolvedStream.proxied || (isMixedContent && Boolean(proxyFallbackUrl));
 
-    if (!sourceUrl) {
+    if (!initialSourceUrl) {
       setStreamStatus('ERROR');
       setOfflineReason('URL stream kamera tidak tersedia.');
-      return;
-    }
-
-    if (isMixedContent) {
-      setStreamStatus('ERROR');
-      setOfflineReason('Stream HTTP tidak dapat diputar langsung pada halaman HTTPS.');
       return;
     }
 
@@ -246,7 +243,7 @@ export default function CctvPlayerWithAI({
       }
     };
 
-    const connectStream = () => {
+    const connectStream = (activeUrl: string, usingProxy: boolean) => {
       if (cancelled) return;
       cleanup();
 
@@ -257,12 +254,20 @@ export default function CctvPlayerWithAI({
       let networkRecoveryCount = 0;
       const attemptTimeoutMs = sanitizeStreamTimeoutMs(hlsTimeoutMs);
 
+      const tryProxyFallback = (): boolean => {
+        if (usingProxy || !proxyFallbackUrl || cancelled) return false;
+        settled = true;
+        connectStream(proxyFallbackUrl, true);
+        return true;
+      };
+
       const armInitialTimeout = () => {
         if (timeoutId !== null) {
           window.clearTimeout(timeoutId);
         }
         timeoutId = window.setTimeout(() => {
           if (settled || cancelled) return;
+          if (tryProxyFallback()) return;
           markOffline('Stream CCTV tidak merespons (timeout). Server Pemda mungkin sedang offline.');
         }, attemptTimeoutMs);
       };
@@ -379,11 +384,20 @@ export default function CctvPlayerWithAI({
             return;
           }
 
+          // Error jaringan tanpa HTTP status (mis. diblokir CORS di browser): otomatis pindah ke same-origin proxy
+          if (
+            data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+            !isFatalHttpStatus(httpStatus) &&
+            tryProxyFallback()
+          ) {
+            return;
+          }
+
           if (action === 'reload_source') {
             networkRecoveryCount += 1;
             armInitialTimeout();
             scheduleRecovery(1200, () => {
-              hls?.loadSource(sourceUrl);
+              hls?.loadSource(activeUrl);
             });
             return;
           }
@@ -397,10 +411,10 @@ export default function CctvPlayerWithAI({
           );
         });
 
-        hls.loadSource(sourceUrl);
+        hls.loadSource(activeUrl);
         hls.attachMedia(video);
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = sourceUrl;
+        video.src = activeUrl;
         video.onloadedmetadata = () => {
           if (settled || cancelled) return;
           settled = true;
@@ -412,6 +426,7 @@ export default function CctvPlayerWithAI({
           video.play().catch(() => undefined);
         };
         video.onerror = () => {
+          if (tryProxyFallback()) return;
           settled = true;
           markOffline('Stream kamera tidak dapat diputar oleh browser ini.');
         };
@@ -420,7 +435,7 @@ export default function CctvPlayerWithAI({
       }
     };
 
-    connectStream();
+    connectStream(initialSourceUrl, initialUsingProxy);
 
     return () => {
       cancelled = true;

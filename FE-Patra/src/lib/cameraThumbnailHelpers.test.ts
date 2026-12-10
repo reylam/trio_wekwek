@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildCctvListUrl,
+  buildHlsProxyFallbackUrl,
   clearSavedCctvListViewState,
   clearUnavailableCameras,
   consumeSavedCctvScrollY,
@@ -56,7 +57,7 @@ test('resolveThumbnailGrabStrategy selalu memakai mode CORS penuh (termasuk saat
   });
 });
 
-test('resolveHlsPlaybackUrl & resolveThumbnailGrabStrategy memetakan semua host bermasalah CORS ke same-origin proxy', () => {
+test('resolveHlsPlaybackUrl & buildHlsProxyFallbackUrl memetakan host bermasalah CORS ke same-origin proxy', () => {
   assert.deepEqual(
     resolveHlsPlaybackUrl(
       'https://restreamer.magelangkota.go.id/memfs/e87d2aad-61a2-464c-b49e-07734a664710.m3u8',
@@ -68,37 +69,44 @@ test('resolveHlsPlaybackUrl & resolveThumbnailGrabStrategy memetakan semua host 
     },
   );
 
-  assert.deepEqual(
-    resolveHlsPlaybackUrl('https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8'),
-    {
-      url: '/hls-proxy/bandung-atcs/Batununggal/index.m3u8',
-      proxied: true,
-      corsSafeHost: true,
-    },
-  );
+  const bandungUrl = 'https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8';
+  assert.deepEqual(resolveHlsPlaybackUrl(bandungUrl), {
+    url: `/hls-proxy?url=${encodeURIComponent(bandungUrl)}`,
+    proxied: true,
+    corsSafeHost: true,
+  });
 
-  // Indramayu menambahkan cookieCheck=1 agar tidak 302 kembali ke host lintas domain
-  assert.deepEqual(
-    resolveHlsPlaybackUrl('https://cctv.indramayukab.go.id/hls-stream/0km/index.m3u8'),
-    {
-      url: '/hls-proxy/indramayu/hls-stream/0km/index.m3u8?cookieCheck=1',
-      proxied: true,
-      corsSafeHost: true,
-    },
-  );
+  const indramayuUrl = 'https://cctv.indramayukab.go.id/hls-stream/0km/index.m3u8';
+  assert.deepEqual(resolveHlsPlaybackUrl(indramayuUrl), {
+    url: `/hls-proxy?url=${encodeURIComponent(indramayuUrl)}`,
+    proxied: true,
+    corsSafeHost: true,
+  });
 
-  assert.deepEqual(
-    resolveHlsPlaybackUrl('https://cctv.balangankab.go.id/hls/bundaran-paringin-area/index.m3u8'),
-    {
-      url: '/hls-proxy/balangan/hls/bundaran-paringin-area/index.m3u8',
-      proxied: true,
-      corsSafeHost: true,
-    },
+  const balanganUrl = 'https://cctv.balangankab.go.id/hls/bundaran-paringin-area/index.m3u8';
+  assert.deepEqual(resolveHlsPlaybackUrl(balanganUrl), {
+    url: `/hls-proxy?url=${encodeURIComponent(balanganUrl)}`,
+    proxied: true,
+    corsSafeHost: true,
+  });
+
+  const sintangUrl = 'https://web.sintang.go.id/go2rtc/api/stream.m3u8?src=SIMPANG_PERINDAKOP_01';
+  assert.deepEqual(resolveHlsPlaybackUrl(sintangUrl), {
+    url: `/hls-proxy?url=${encodeURIComponent(sintangUrl)}`,
+    proxied: true,
+    corsSafeHost: true,
+  });
+
+  assert.equal(
+    buildHlsProxyFallbackUrl('https://livepantau.semarangkota.go.id/abc/index.m3u8'),
+    `/hls-proxy?url=${encodeURIComponent('https://livepantau.semarangkota.go.id/abc/index.m3u8')}`,
   );
+  assert.equal(buildHlsProxyFallbackUrl('/hls-proxy?url=abc'), null);
+  assert.equal(buildHlsProxyFallbackUrl('javascript:alert(1)'), null);
 
   const bandungStrategy = resolveThumbnailGrabStrategy(
     {
-      streamUrl: 'https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8',
+      streamUrl: bandungUrl,
       streamType: 'hls',
       needsCorsProxy: true,
     },
@@ -107,7 +115,7 @@ test('resolveHlsPlaybackUrl & resolveThumbnailGrabStrategy memetakan semua host 
   assert.deepEqual(bandungStrategy, {
     canGrab: true,
     startWithCors: true,
-    sourceUrl: '/hls-proxy/bandung-atcs/Batununggal/index.m3u8',
+    sourceUrl: `/hls-proxy?url=${encodeURIComponent(bandungUrl)}`,
   });
 });
 

@@ -45,3 +45,11 @@ export function filterDemoAccountsByRole<T extends { role: UserRole }>(
 ): T[] {
   return accounts.filter((account) => account.role === role);
 }
+
+/**
+ * Mengonversi demoKey kota publik (`satpol-<kode>`) menjadi kunci sesuai peran portal (`satpol-<kode>` atau `dinas-<kode>`).
+ */
+export function resolveExtraCityDemoKey(satpolDemoKey: string, role: UserRole): string {
+  const code = satpolDemoKey.trim().replace(/^(?:satpol|dinas)-/, '');
+  return role === 'DINAS_UMKM' ? `dinas-${code}` : `satpol-${code}`;
+}

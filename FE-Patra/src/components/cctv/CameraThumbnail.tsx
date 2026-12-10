@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Radio, Video, WifiOff } from 'lucide-react';
 import {
+  buildHlsProxyFallbackUrl,
   extractHlsErrorHttpStatus,
   isFatalHttpStatus,
   isThumbnailFailureFresh,
@@ -122,6 +123,8 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
       return;
     }
     const { sourceUrl, startWithCors } = strategy;
+    const proxyFallbackUrl = buildHlsProxyFallbackUrl(rawCameraUrl);
+    const initialUsingProxy = sourceUrl.startsWith('/hls-proxy');
 
     let cancelled = false;
     let slotAcquired = false;
@@ -157,7 +160,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
       }
     };
 
-    const startGrab = (withCors: boolean) => {
+    const startGrab = (withCors: boolean, activeUrl: string, usingProxy: boolean) => {
       if (cancelled) {
         finishSlot();
         return;
@@ -189,6 +192,11 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
         if (attemptSettled || cancelled) return;
         attemptSettled = true;
         clearVideoHandlers();
+        if (!usingProxy && proxyFallbackUrl) {
+          cleanupHlsOnly();
+          startGrab(true, proxyFallbackUrl, true);
+          return;
+        }
         markUnavailable();
       };
 
@@ -274,10 +282,10 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
             fallbackOrFail();
           }
         });
-        hls.loadSource(sourceUrl);
+        hls.loadSource(activeUrl);
         hls.attachMedia(video);
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = sourceUrl;
+        video.src = activeUrl;
         video.onerror = fallbackOrFail;
       } else {
         attemptSettled = true;
@@ -292,7 +300,7 @@ export default function CameraThumbnail({ camera }: { camera: CctvCameraDto }) {
         return;
       }
       slotAcquired = true;
-      startGrab(startWithCors);
+      startGrab(startWithCors, sourceUrl, initialUsingProxy);
     });
 
     return () => {

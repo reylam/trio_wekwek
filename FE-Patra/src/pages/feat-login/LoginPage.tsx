@@ -16,6 +16,7 @@ import CitySearchCombobox from '@/components/public/CitySearchCombobox';
 import { PatraMark } from '@/components/ui/PatraLogo';
 import {
   filterDemoAccountsByRole,
+  resolveExtraCityDemoKey,
   resolvePostLoginPath,
 } from '@/lib/authRouting';
 import { useImagesReady } from '@/lib/imagePreloader';
@@ -99,7 +100,9 @@ export default function LoginPage({
     centerLng: 0,
     defaultZoom: 0,
   }));
-  const isExtraActive = EXTRA_PUBLIC_CITY_ACCOUNTS.some((i) => i.demoKey === activeDemoKey);
+  const isExtraActive = EXTRA_PUBLIC_CITY_ACCOUNTS.some(
+    (i) => resolveExtraCityDemoKey(i.demoKey, portalRole) === activeDemoKey,
+  );
 
   const notifyLoginSuccess = (fullName?: string | null) => {
     pushToast({
@@ -475,32 +478,36 @@ export default function LoginPage({
                 })}
               </div>
 
-              {!isSudin && (
-                <div className="mt-2.5 border-t border-accent/40 pt-2.5">
-                  <label
-                    className="block text-[9.5px] font-semibold uppercase tracking-wide text-slate-500"
-                  >
-                    Atau jelajahi Satpol PP kota publik lainnya (1.098 CCTV, 27 Kota)
-                  </label>
-                  <div className="mt-1">
-                    <CitySearchCombobox
-                      cities={extraCities}
-                      value="all"
-                      isLoading={Boolean(activeDemoKey) && isExtraActive}
-                      placeholder="Cari atau pilih kota publik lainnya..."
-                      allLabel="Semua kota publik"
-                      variant="hero"
-                      inlineDropdown
-                      onChange={(city) => {
-                        const target = EXTRA_PUBLIC_CITY_ACCOUNTS.find((i) => i.city === city);
-                        if (target && !isSubmitting && !activeDemoKey) {
-                          void handleDemoLogin(target.demoKey);
-                        }
-                      }}
-                    />
-                  </div>
+              <div className="mt-2.5 border-t border-accent/40 pt-2.5">
+                <label
+                  className="block text-[9.5px] font-semibold uppercase tracking-wide text-slate-500"
+                >
+                  {isSudin
+                    ? 'Atau jelajahi Sudin / Dinas UMKM kota publik lainnya (27 Kota)'
+                    : 'Atau jelajahi Satpol PP kota publik lainnya (1.098 CCTV, 27 Kota)'}
+                </label>
+                <div className="mt-1">
+                  <CitySearchCombobox
+                    cities={extraCities}
+                    value="all"
+                    isLoading={Boolean(activeDemoKey) && isExtraActive}
+                    placeholder={
+                      isSudin
+                        ? 'Cari atau pilih Sudin / Dinas kota lainnya...'
+                        : 'Cari atau pilih kota publik lainnya...'
+                    }
+                    allLabel="Semua kota publik"
+                    variant="hero"
+                    inlineDropdown
+                    onChange={(city) => {
+                      const target = EXTRA_PUBLIC_CITY_ACCOUNTS.find((i) => i.city === city);
+                      if (target && !isSubmitting && !activeDemoKey) {
+                        void handleDemoLogin(resolveExtraCityDemoKey(target.demoKey, portalRole));
+                      }
+                    }}
+                  />
                 </div>
-              )}
+              </div>
             </div>
           </div>
 

@@ -416,19 +416,30 @@ async function main() {
     teamByCode.set(team.code, row.id);
   }
 
-  // 2. Upsert 6 User demo pilot (multi-tim + Sudin) + User demo Satpol PP kota publik (bcrypt hash)
+  // 2. Upsert 6 User demo pilot (multi-tim + Sudin) + User demo Satpol PP & Sudin kota publik (bcrypt hash)
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const allDemoUsers = [
     ...SEED_USERS,
-    ...EXTRA_PUBLIC_REGIONS.map((r) => ({
-      regionCode: r.code,
-      teamCode: null,
-      email: `satpol.${r.code}@patra.demo`,
-      fullName: `Petugas ${r.satpolAgencyName}`,
-      role: 'SATPOL_PP' as const,
-      isDemo: true,
-      demoKey: `satpol-${r.code}`,
-    })),
+    ...EXTRA_PUBLIC_REGIONS.flatMap((r) => [
+      {
+        regionCode: r.code,
+        teamCode: null,
+        email: `satpol.${r.code}@patra.demo`,
+        fullName: `Petugas ${r.satpolAgencyName}`,
+        role: 'SATPOL_PP' as const,
+        isDemo: true,
+        demoKey: `satpol-${r.code}`,
+      },
+      {
+        regionCode: r.code,
+        teamCode: null,
+        email: `dinas.${r.code}@patra.demo`,
+        fullName: `Admin ${r.umkmAgencyName}`,
+        role: 'DINAS_UMKM' as const,
+        isDemo: true,
+        demoKey: `dinas-${r.code}`,
+      },
+    ]),
   ];
   const userByDemoKey = new Map<string, string>();
   for (const u of allDemoUsers) {

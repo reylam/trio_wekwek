@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   filterDemoAccountsByRole,
+  resolveExtraCityDemoKey,
   resolvePortalLoginPath,
   resolvePortalRole,
   resolvePostLoginPath,
@@ -56,4 +57,11 @@ test('resolvePortalRole and filterDemoAccountsByRole handle invalid portal keys 
   assert.equal(resolvePortalRole(''), null);
   assert.equal(resolvePortalRole('dishub'), null);
   assert.deepEqual(filterDemoAccountsByRole([], 'DINAS_UMKM'), []);
+});
+
+test('resolveExtraCityDemoKey maps extra public cities to satpol-* or dinas-* per active portal role', () => {
+  assert.equal(resolveExtraCityDemoKey('satpol-bandung', 'DINAS_UMKM'), 'dinas-bandung');
+  assert.equal(resolveExtraCityDemoKey('satpol-jkt-selatan', 'DINAS_UMKM'), 'dinas-jkt-selatan');
+  assert.equal(resolveExtraCityDemoKey('satpol-bandung', 'SATPOL_PP'), 'satpol-bandung');
+  assert.equal(resolveExtraCityDemoKey('dinas-padang', 'SATPOL_PP'), 'satpol-padang');
 });

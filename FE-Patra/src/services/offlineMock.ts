@@ -511,6 +511,16 @@ for (const item of EXTRA_PUBLIC_CITY_ACCOUNTS) {
       team: null,
       region,
     };
+    DEMO_USERS[`dinas-${code}`] = {
+      id: `u-dinas-${code}`,
+      email: `dinas.${code}@patra.demo`,
+      fullName: `Admin ${region.umkmAgencyName}`,
+      noTelp: null,
+      role: 'DINAS_UMKM',
+      isDemo: true,
+      team: null,
+      region,
+    };
   }
 }
 

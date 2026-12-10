@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "regions": ["sin1"],
   "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
@@ -10,19 +11,11 @@
       "destination": "https://restreamer.magelangkota.go.id/:path*"
     },
     {
-      "source": "/hls-proxy/indramayu/:path*",
-      "destination": "https://cctv.indramayukab.go.id/:path*"
+      "source": "/hls-proxy",
+      "destination": "/api/hls-proxy"
     },
     {
-      "source": "/hls-proxy/balangan/:path*",
-      "destination": "https://cctv.balangankab.go.id/:path*"
-    },
-    {
-      "source": "/hls-proxy/bandung-atcs/:path*",
-      "destination": "/api/hls-proxy?slug=bandung-atcs&path=:path*"
-    },
-    {
-      "source": "/((?!api/|models/|videos/|data/|images/|assets/|hls-proxy/|favicon).*)",
+      "source": "/((?!api/|models/|videos/|data/|images/|assets/|hls-proxy|favicon).*)",
       "destination": "/index.html"
     }
   ],
