@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createGeminiVisionVerifier,
+  normalizeGeminiDetectedBoxes,
   type GeminiInteractionRequest,
 } from './aiVerification.service.js';
 
@@ -168,4 +169,74 @@ test('Layer 2 Gemini returns SKIPPED when disabled or empty buffer falls back cl
   });
   assert.equal(emptyRes.status, 'FALLBACK_UNVERIFIED');
   assert.equal(emptyRes.fallbackReason, 'EMPTY_IMAGE_BUFFER');
+});
+
+test('Layer 2 Gemini falls back to secondary model when primary returns transient 503 error', async () => {
+  const tried: string[] = [];
+  const verifier = createGeminiVisionVerifier({
+    enabled: true,
+    model: 'gemini-3.5-flash-lite',
+    fallbackModels: ['gemini-3.5-flash'],
+    invokeInteraction: async (req) => {
+      tried.push(req.model);
+      if (req.model === 'gemini-3.5-flash-lite') {
+        throw new Error('503 UNAVAILABLE');
+      }
+      return {
+        output_text: JSON.stringify({
+          isValidPklViolation: true,
+          confidence: 0.91,
+          observedObjectType: 'PKL_GEROBAK',
+          estimatedPklCount: 1,
+          isOnRestrictedArea: true,
+          reason: 'Gerobak PKL terlihat jelas di bahu jalan.',
+        }),
+      };
+    },
+  });
+
+  const result = await verifier.verifyPklSnapshot(BASE_INPUT);
+  assert.deepEqual(tried, ['gemini-3.5-flash-lite', 'gemini-3.5-flash']);
+  assert.equal(result.status, 'VERIFIED_VALID');
+  assert.equal(result.model, 'gemini-3.5-flash');
+});
+
+test('Layer 2 Gemini scans surroundings, normalizes detectedBoxes (0..1000 -> 0..1), and counts missedByYolo carts', async () => {
+  const normalized = normalizeGeminiDetectedBoxes([
+    { label: 'Gerobak PKL', box_2d: [200, 100, 600, 350], missedByYolo: false },
+    { label: 'Gerobak Tambahan', box_2d: [250, 700, 650, 920], missedByYolo: true },
+    { label: 'Degenerate', box_2d: [500, 500, 500, 502], missedByYolo: true },
+  ]);
+  assert.equal(normalized.length, 2);
+  assert.deepEqual(normalized[1], {
+    x1: 0.7,
+    y1: 0.25,
+    x2: 0.92,
+    y2: 0.65,
+    label: 'Gerobak Tambahan',
+    missedByYolo: true,
+  });
+
+  const verifier = createGeminiVisionVerifier({
+    enabled: true,
+    invokeInteraction: async () => ({
+      output_text: JSON.stringify({
+        isValidPklViolation: true,
+        confidence: 0.93,
+        observedObjectType: 'PKL_GEROBAK',
+        estimatedPklCount: 2,
+        isOnRestrictedArea: true,
+        reason: 'Selain 1 gerobak YOLO, ditemukan 1 gerobak PKL tambahan di sisi kanan.',
+        detectedBoxes: [
+          { label: 'Gerobak PKL', box_2d: [200, 100, 600, 350], missedByYolo: false },
+          { label: 'Gerobak PKL', box_2d: [250, 700, 650, 920], missedByYolo: true },
+        ],
+      }),
+    }),
+  });
+  const res = await verifier.verifyPklSnapshot(BASE_INPUT);
+  assert.equal(res.status, 'VERIFIED_VALID');
+  assert.equal(res.estimatedPklCount, 2);
+  assert.equal(res.missedByYoloCount, 1);
+  assert.equal(res.detectedBoxes?.length, 2);
 });

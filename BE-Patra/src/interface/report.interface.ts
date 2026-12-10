@@ -36,6 +36,17 @@ export type AiObservedObjectType =
   | 'TIDAK_JELAS'
   | 'LAINNYA';
 
+export interface AiDetectedBoxDto {
+  /** Koordinat ternormalisasi 0..1 */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label: string;
+  /** True bila PKL ditemukan Gemini di sekitar area meski terlewat oleh YOLO Layer 1 */
+  missedByYolo: boolean;
+}
+
 export interface AiVerificationSummaryDto {
   status: AiVerificationStatus;
   model: string | null;
@@ -47,6 +58,8 @@ export interface AiVerificationSummaryDto {
   reason: string;
   latencyMs: number;
   fallbackReason?: string;
+  detectedBoxes?: AiDetectedBoxDto[];
+  missedByYoloCount?: number;
 }
 
 export const autoDetectPayloadSchema = z.object({

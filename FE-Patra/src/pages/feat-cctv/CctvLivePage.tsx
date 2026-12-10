@@ -107,9 +107,12 @@ export default function CctvLivePage() {
       void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: ['cctv'] });
 
+      const missedByYolo = res.aiVerification?.missedByYoloCount ?? 0;
+      const missedNote =
+        missedByYolo > 0 ? ` (+${missedByYolo} PKL sekitar dibantu box Gemini)` : '';
       const aiVerificationNote =
         res.aiVerification?.status === 'VERIFIED_VALID'
-          ? ` • Gemini Layer 2: Terverifikasi (${Math.round((res.aiVerification.confidence ?? 0) * 100)}%).`
+          ? ` • Gemini Layer 2: Terverifikasi (${Math.round((res.aiVerification.confidence ?? 0) * 100)}%)${missedNote}.`
           : res.aiVerification?.status === 'FALLBACK_UNVERIFIED'
             ? ` • Gemini Layer 2: Fallback (${res.aiVerification.fallbackReason ?? 'Unverified'}).`
             : '';
@@ -161,8 +164,8 @@ export default function CctvLivePage() {
             ? ` (${Math.round(res.aiVerification.confidence * 100)}%)`
             : '';
         pushToast({
-          variant: 'info',
-          title: 'Deteksi disaring sebagai False Positive (Gemini Layer 2)',
+          variant: 'warning',
+          title: 'Laporan ditolak evaluasi Gemini Layer 2 (False Positive)',
           description: `${res.aiVerification?.reason ?? 'Bukan pelanggaran PKL menetap.'} [${objLabel}${confPct}]`,
         });
       } else if (res.outcome === 'COOLDOWN_SUPPRESSED') {
@@ -177,6 +180,7 @@ export default function CctvLivePage() {
         outcome: res.outcome,
         reportId: res.report?.id,
         reportCode: res.report?.reportCode,
+        aiVerification: res.aiVerification,
       };
     },
     [pushToast, queryClient],

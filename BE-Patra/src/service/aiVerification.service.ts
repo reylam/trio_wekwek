@@ -2,6 +2,7 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 import config from '../config/config.js';
 import type {
+  AiDetectedBoxDto,
   AiObservedObjectType,
   AiVerificationSummaryDto,
 } from '../interface/index.js';
@@ -18,6 +19,17 @@ const AI_OBSERVED_OBJECT_TYPES = [
   'LAINNYA',
 ] as const satisfies readonly AiObservedObjectType[];
 
+const geminiDetectedBoxSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  box_2d: z.tuple([
+    z.number().min(0).max(1000),
+    z.number().min(0).max(1000),
+    z.number().min(0).max(1000),
+    z.number().min(0).max(1000),
+  ]),
+  missedByYolo: z.boolean().default(false),
+});
+
 export const geminiVerdictSchema = z.object({
   isValidPklViolation: z.boolean(),
   confidence: z.number().min(0).max(1),
@@ -25,7 +37,35 @@ export const geminiVerdictSchema = z.object({
   estimatedPklCount: z.number().int().min(0).max(500),
   isOnRestrictedArea: z.boolean(),
   reason: z.string().trim().min(1).max(400),
+  detectedBoxes: z.array(geminiDetectedBoxSchema).max(20).optional().default([]),
 });
+
+export function normalizeGeminiDetectedBoxes(
+  rawBoxes: ReadonlyArray<{
+    label: string;
+    box_2d: [number, number, number, number];
+    missedByYolo?: boolean;
+  }> = [],
+): AiDetectedBoxDto[] {
+  const out: AiDetectedBoxDto[] = [];
+  for (const item of rawBoxes) {
+    const [ymin, xmin, ymax, xmax] = item.box_2d;
+    const x1 = Math.max(0, Math.min(1, xmin / 1000));
+    const y1 = Math.max(0, Math.min(1, ymin / 1000));
+    const x2 = Math.max(0, Math.min(1, xmax / 1000));
+    const y2 = Math.max(0, Math.min(1, ymax / 1000));
+    if (x2 - x1 < 0.01 || y2 - y1 < 0.01) continue;
+    out.push({
+      x1: Number(x1.toFixed(4)),
+      y1: Number(y1.toFixed(4)),
+      x2: Number(x2.toFixed(4)),
+      y2: Number(y2.toFixed(4)),
+      label: item.label.trim() || 'PKL',
+      missedByYolo: Boolean(item.missedByYolo),
+    });
+  }
+  return out;
+}
 
 export type GeminiVerdictPayload = z.infer<typeof geminiVerdictSchema>;
 
@@ -72,24 +112,27 @@ export interface GeminiInteractionRequest {
 
 export type GeminiInteractionInvoker = (
   request: GeminiInteractionRequest,
+  signal?: AbortSignal,
 ) => Promise<GeminiInteractionResponseLike>;
 
 export interface GeminiVisionVerifierOptions {
   apiKey?: string;
   enabled?: boolean;
   model?: string;
+  fallbackModels?: string[];
   timeoutMs?: number;
   minRejectConfidence?: number;
   invokeInteraction?: GeminiInteractionInvoker;
 }
 
 const SYSTEM_INSTRUCTION = [
-  'Anda adalah verifier Vision Layer 2 untuk sistem PATRA (Pantauan Transparan Ruang Publik).',
-  'Detektor cepat Layer 1 (YOLO) pada frame CCTV telah mendeteksi kandidat Pedagang Kaki Lima (PKL) di dalam poligon ROI.',
-  'Pada gambar bisa terdapat kotak deteksi biru dan 1 atau lebih poligon garis putus-putus merah/oranye (ROI trotoar/bahu jalan).',
-  'Evaluasi dengan teliti apakah kandidat tersebut benar-benar PKL menetap (gerobak/tenda/lapak dagangan) di ruang publik terlarang (trotoar, bahu jalan, jalur pedestrian) atau False Positive seperti becak/bentor, water barrier/separator jalan, silau lampu kendaraan/glare malam, tiang rambu/panel listrik, bangku taman/street furniture, motor/mobil parkir, gerobak sampah, kendaraan melintas, pejalan kaki, atau dagangan di dalam teras ruko privat.',
-  'Jika visual sangat gelap/buram namun terlihat indikasi lapak atau gerobak di dalam ROI, berilah keyakinan sesuai kehati-hatian.',
-  'Berikan reason singkat, objektif, dalam bahasa Indonesia.',
+  'Anda adalah verifier & detector Vision Layer 2 untuk sistem PATRA (Pantauan Transparan Ruang Publik).',
+  'Pada gambar CCTV bisa terdapat kotak deteksi biru dari YOLO Layer 1 dan poligon garis putus-putus merah/oranye (ROI trotoar/bahu jalan).',
+  'Tugas Anda DUA hal sekaligus:',
+  '1) Validasi kotak biru YOLO (jika ada): pastikan benar-benar PKL menetap (gerobak/tenda/lapak dagangan di trotoar/bahu jalan), bukan False Positive seperti becak/bentor, water barrier/separator jalan, silau lampu kendaraan, tiang rambu/panel listrik, bangku taman, motor/mobil parkir, gerobak sampah, kendaraan melintas, pejalan kaki, atau dagangan di dalam teras ruko privat.',
+  '2) Periksa SELURUH area sekitar (terutama di dalam/tepi ROI trotoar & bahu jalan) apakah masih ada gerobak/tenda/lapak PKL lain yang TERLEWAT (belum punya kotak biru YOLO). Jika ada, masukkan bounding box-nya ke `detectedBoxes` dengan `missedByYolo: true` dan format `box_2d: [ymin, xmin, ymax, xmax]` skala 0..1000.',
+  'Untuk setiap PKL valid yang sudah punya kotak biru YOLO, masukkan juga ke `detectedBoxes` dengan `missedByYolo: false`. Jika tidak ada PKL valid sama sekali di seluruh area, kosongkan `detectedBoxes` dan set `isValidPklViolation: false`.',
+  'Berikan `reason` singkat, objektif, dalam bahasa Indonesia (sebutkan jika ada PKL tambahan di sekitar yang terlewat YOLO).',
 ].join(' ');
 
 const VERDICT_JSON_SCHEMA: Record<string, unknown> = {
@@ -98,7 +141,7 @@ const VERDICT_JSON_SCHEMA: Record<string, unknown> = {
     isValidPklViolation: {
       type: 'boolean',
       description:
-        'True hanya jika terlihat jelas pedagang kaki lima (gerobak/tenda/lapak dagangan) di trotoar/bahu jalan/area publik terlarang.',
+        'True jika terlihat pedagang kaki lima (gerobak/tenda/lapak dagangan) di trotoar/bahu jalan/area publik terlarang, baik yang sudah terdeteksi YOLO maupun yang baru ditemukan Gemini di sekitarnya.',
     },
     confidence: {
       type: 'number',
@@ -114,6 +157,7 @@ const VERDICT_JSON_SCHEMA: Record<string, unknown> = {
       type: 'integer',
       minimum: 0,
       maximum: 500,
+      description: 'Total seluruh PKL valid di area terlarang (termasuk yang terlewat YOLO).',
     },
     isOnRestrictedArea: {
       type: 'boolean',
@@ -124,6 +168,33 @@ const VERDICT_JSON_SCHEMA: Record<string, unknown> = {
       type: 'string',
       description: 'Alasan singkat dalam bahasa Indonesia (1-2 kalimat).',
     },
+    detectedBoxes: {
+      type: 'array',
+      description:
+        'Daftar bounding box seluruh PKL valid (gerobak/tenda/lapak) yang ditemukan pada gambar, termasuk yang terlewat oleh YOLO.',
+      items: {
+        type: 'object',
+        properties: {
+          label: {
+            type: 'string',
+            description: 'Nama singkat objek PKL, mis. "Gerobak PKL" atau "Lapak/Tenda PKL".',
+          },
+          box_2d: {
+            type: 'array',
+            description: 'Koordinat [ymin, xmin, ymax, xmax] dalam rentang integer/float 0..1000.',
+            items: { type: 'number' },
+            minItems: 4,
+            maxItems: 4,
+          },
+          missedByYolo: {
+            type: 'boolean',
+            description: 'True jika objek PKL ini belum memiliki kotak biru YOLO di gambar.',
+          },
+        },
+        required: ['label', 'box_2d', 'missedByYolo'],
+        additionalProperties: false,
+      },
+    },
   },
   required: [
     'isValidPklViolation',
@@ -132,6 +203,7 @@ const VERDICT_JSON_SCHEMA: Record<string, unknown> = {
     'estimatedPklCount',
     'isOnRestrictedArea',
     'reason',
+    'detectedBoxes',
   ],
   additionalProperties: false,
 };
@@ -202,6 +274,12 @@ export function createGeminiVisionVerifier(
     (hasCustomInvoker ? true : config.geminiVerificationEnabled);
   const model =
     (options.model ?? config.geminiVisionModel).trim() || 'gemini-3.5-flash-lite';
+  const rawFallbacks =
+    options.fallbackModels ??
+    (hasCustomInvoker ? [] : config.geminiVisionFallbackModels);
+  const modelChain = Array.from(
+    new Set([model, ...rawFallbacks.map((m) => m.trim()).filter(Boolean)]),
+  );
   const timeoutMs = Math.min(
     25000,
     Math.max(100, options.timeoutMs ?? config.geminiVerificationTimeoutMs),
@@ -214,7 +292,7 @@ export function createGeminiVisionVerifier(
   let cachedClient: GoogleGenAI | null = null;
   const invokeInteraction: GeminiInteractionInvoker =
     options.invokeInteraction ??
-    (async (request) => {
+    (async (request, signal) => {
       if (!cachedClient) {
         cachedClient = new GoogleGenAI({ apiKey });
       }
@@ -241,6 +319,7 @@ export function createGeminiVisionVerifier(
           responseJsonSchema: request.response_format.schema,
           temperature: 0.1,
           thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          ...(signal ? { abortSignal: signal } : {}),
         },
       });
       return { output_text: response.text ?? '' };
@@ -274,136 +353,173 @@ export function createGeminiVisionVerifier(
       }
 
       const startMs = Date.now();
+      const deadlineMs = startMs + timeoutMs;
       const promptText = [
         `Lokasi kamera: ${input.cameraName} (${input.address}).`,
-        `Layer 1 YOLO mendeteksi ${input.yoloDetectedCount} objek PKL (skor puncak ${(input.yoloMaxConfidence * 100).toFixed(0)}%, mode ${input.isSimulationMode ? 'simulasi' : 'live'}).`,
-        'Apakah benar ada PKL menetap di ruang publik terlarang pada gambar ini?',
+        `Layer 1 YOLO mendeteksi ${input.yoloDetectedCount} kandidat PKL (skor puncak ${(input.yoloMaxConfidence * 100).toFixed(0)}%, mode ${input.isSimulationMode ? 'simulasi' : 'live'}).`,
+        'Validasi kandidat YOLO DAN periksa seluruh area sekitar di gambar apakah ada gerobak/lapak PKL yang belum terdeteksi YOLO; kembalikan bounding box semua PKL valid di detectedBoxes.',
       ].join(' ');
 
-      const request: GeminiInteractionRequest = {
-        model,
-        store: false,
+      const baseRequest = {
+        store: false as const,
         system_instruction: SYSTEM_INSTRUCTION,
         input: [
-          { type: 'text', text: promptText },
+          { type: 'text' as const, text: promptText },
           {
-            type: 'image',
+            type: 'image' as const,
             data: input.imageBuffer.toString('base64'),
             mime_type: normalizeImageMimeType(input.mimeType),
           },
-        ],
+        ] as GeminiInteractionRequest['input'],
         response_format: {
-          type: 'text',
-          mime_type: 'application/json',
+          type: 'text' as const,
+          mime_type: 'application/json' as const,
           schema: VERDICT_JSON_SCHEMA,
         },
       };
 
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const modelPromise = invokeInteraction(request);
-        // Cegah unhandled rejection bila timeout menang lebih dulu
-        modelPromise.catch(() => {});
+      let lastErr: unknown = null;
+      let usedModel = model;
+      let response: GeminiInteractionResponseLike | null = null;
 
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          timeoutId = setTimeout(() => {
-            reject(new Error('GEMINI_VERIFICATION_TIMEOUT'));
-          }, timeoutMs);
-        });
-
-        const response = await Promise.race([modelPromise, timeoutPromise]);
-        const latencyMs = Math.max(0, Date.now() - startMs);
-        const rawText = stripJsonCodeFence(extractResponseText(response));
-        if (!rawText) {
-          return buildFallbackSummary(
-            model,
-            latencyMs,
-            'INVALID_MODEL_OUTPUT',
-            'Respons Layer 2 Gemini kosong; laporan diteruskan dengan mode fail-safe.',
-          );
+      for (let i = 0; i < modelChain.length; i++) {
+        const candidateModel = modelChain[i]!;
+        const remainingMs = deadlineMs - Date.now();
+        if (remainingMs <= 50) {
+          lastErr = new Error('GEMINI_VERIFICATION_TIMEOUT');
+          break;
         }
 
-        let parsedJson: unknown;
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        const attemptAbort = new AbortController();
         try {
-          parsedJson = JSON.parse(rawText);
-        } catch {
-          return buildFallbackSummary(
-            model,
-            latencyMs,
-            'INVALID_MODEL_OUTPUT',
-            'Output Layer 2 Gemini bukan JSON valid; laporan diteruskan dengan mode fail-safe.',
+          const modelPromise = invokeInteraction(
+            {
+              ...baseRequest,
+              model: candidateModel,
+            },
+            attemptAbort.signal,
           );
-        }
+          // Cegah unhandled rejection bila timeout menang lebih dulu
+          modelPromise.catch(() => {});
 
-        const validated = geminiVerdictSchema.safeParse(parsedJson);
-        if (!validated.success) {
-          return buildFallbackSummary(
-            model,
-            latencyMs,
-            'INVALID_MODEL_OUTPUT',
-            'Skema output Layer 2 Gemini tidak valid; laporan diteruskan dengan mode fail-safe.',
-          );
-        }
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            timeoutId = setTimeout(() => {
+              attemptAbort.abort();
+              reject(new Error('GEMINI_VERIFICATION_TIMEOUT'));
+            }, remainingMs);
+          });
 
-        const verdict = validated.data;
-        if (verdict.isValidPklViolation) {
-          return {
-            status: 'VERIFIED_VALID',
-            model,
-            isValidPklViolation: true,
-            confidence: verdict.confidence,
-            observedObjectType: verdict.observedObjectType,
-            estimatedPklCount: verdict.estimatedPklCount,
-            isOnRestrictedArea: verdict.isOnRestrictedArea,
-            reason: verdict.reason,
-            latencyMs,
-          };
+          response = await Promise.race([modelPromise, timeoutPromise]);
+          usedModel = candidateModel;
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          usedModel = candidateModel;
+          const isTimeout =
+            err instanceof Error && err.message === 'GEMINI_VERIFICATION_TIMEOUT';
+          if (isTimeout) break;
+          if (!hasCustomInvoker) {
+            console.warn(
+              `[Layer 2 Gemini] model ${candidateModel} error:`,
+              err instanceof Error ? err.message : err,
+            );
+          }
+        } finally {
+          if (timeoutId !== undefined) {
+            clearTimeout(timeoutId);
+          }
         }
+      }
 
-        if (verdict.confidence >= minRejectConfidence) {
-          return {
-            status: 'REJECTED_FALSE_POSITIVE',
-            model,
-            isValidPklViolation: false,
-            confidence: verdict.confidence,
-            observedObjectType: verdict.observedObjectType,
-            estimatedPklCount: verdict.estimatedPklCount,
-            isOnRestrictedArea: verdict.isOnRestrictedArea,
-            reason: verdict.reason,
-            latencyMs,
-          };
-        }
-
-        return buildFallbackSummary(
-          model,
-          latencyMs,
-          'LOW_CONFIDENCE_REJECTION',
-          verdict.reason,
-          verdict,
-        );
-      } catch (err) {
-        const latencyMs = Math.max(0, Date.now() - startMs);
+      const latencyMs = Math.max(0, Date.now() - startMs);
+      if (!response) {
         const isTimeout =
-          err instanceof Error && err.message === 'GEMINI_VERIFICATION_TIMEOUT';
-        if (!hasCustomInvoker && !isTimeout) {
-          console.warn(
-            '[Layer 2 Gemini] verification error:',
-            err instanceof Error ? err.message : err,
-          );
-        }
+          lastErr instanceof Error && lastErr.message === 'GEMINI_VERIFICATION_TIMEOUT';
         return buildFallbackSummary(
-          model,
+          usedModel,
           latencyMs,
           isTimeout ? 'TIMEOUT' : 'API_ERROR',
           isTimeout
             ? 'Verifikasi Layer 2 Gemini melebihi batas waktu; laporan diteruskan dengan mode fail-safe.'
             : 'Gangguan layanan Layer 2 Gemini; laporan diteruskan dengan mode fail-safe.',
         );
-      } finally {
-        if (timeoutId !== undefined) {
-          clearTimeout(timeoutId);
-        }
       }
+
+      const rawText = stripJsonCodeFence(extractResponseText(response));
+      if (!rawText) {
+        return buildFallbackSummary(
+          usedModel,
+          latencyMs,
+          'INVALID_MODEL_OUTPUT',
+          'Respons Layer 2 Gemini kosong; laporan diteruskan dengan mode fail-safe.',
+        );
+      }
+
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawText);
+      } catch {
+        return buildFallbackSummary(
+          usedModel,
+          latencyMs,
+          'INVALID_MODEL_OUTPUT',
+          'Output Layer 2 Gemini bukan JSON valid; laporan diteruskan dengan mode fail-safe.',
+        );
+      }
+
+      const validated = geminiVerdictSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        return buildFallbackSummary(
+          usedModel,
+          latencyMs,
+          'INVALID_MODEL_OUTPUT',
+          'Skema output Layer 2 Gemini tidak valid; laporan diteruskan dengan mode fail-safe.',
+        );
+      }
+
+      const verdict = validated.data;
+      const detectedBoxes = normalizeGeminiDetectedBoxes(verdict.detectedBoxes);
+      const missedByYoloCount = detectedBoxes.filter((b) => b.missedByYolo).length;
+      const hasValidViolation = verdict.isValidPklViolation || detectedBoxes.length > 0;
+
+      if (hasValidViolation) {
+        return {
+          status: 'VERIFIED_VALID',
+          model: usedModel,
+          isValidPklViolation: true,
+          confidence: verdict.confidence,
+          observedObjectType: verdict.observedObjectType,
+          estimatedPklCount: Math.max(verdict.estimatedPklCount, detectedBoxes.length),
+          isOnRestrictedArea: verdict.isOnRestrictedArea,
+          reason: verdict.reason,
+          latencyMs,
+          ...(detectedBoxes.length > 0 ? { detectedBoxes, missedByYoloCount } : {}),
+        };
+      }
+
+      if (verdict.confidence >= minRejectConfidence) {
+        return {
+          status: 'REJECTED_FALSE_POSITIVE',
+          model: usedModel,
+          isValidPklViolation: false,
+          confidence: verdict.confidence,
+          observedObjectType: verdict.observedObjectType,
+          estimatedPklCount: verdict.estimatedPklCount,
+          isOnRestrictedArea: verdict.isOnRestrictedArea,
+          reason: verdict.reason,
+          latencyMs,
+        };
+      }
+
+      return buildFallbackSummary(
+        usedModel,
+        latencyMs,
+        'LOW_CONFIDENCE_REJECTION',
+        verdict.reason,
+        verdict,
+      );
     },
   };
 }

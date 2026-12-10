@@ -32,6 +32,15 @@ export type AiObservedObjectType =
   | 'TIDAK_JELAS'
   | 'LAINNYA';
 
+export interface AiDetectedBoxDto {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label: string;
+  missedByYolo: boolean;
+}
+
 export interface AiVerificationSummaryDto {
   status: AiVerificationStatus;
   model: string | null;
@@ -43,6 +52,8 @@ export interface AiVerificationSummaryDto {
   reason: string;
   latencyMs: number;
   fallbackReason?: string;
+  detectedBoxes?: AiDetectedBoxDto[];
+  missedByYoloCount?: number;
 }
 
 export interface AutoDetectPayload {

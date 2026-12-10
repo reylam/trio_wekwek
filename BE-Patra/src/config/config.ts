@@ -30,12 +30,12 @@ export function isOriginAllowed(
 }
 
 const parsedTimeoutMs = Number.parseInt(
-  process.env.GEMINI_VERIFICATION_TIMEOUT_MS || '12000',
+  process.env.GEMINI_VERIFICATION_TIMEOUT_MS || '15000',
   10,
 );
 const geminiVerificationTimeoutMs = Number.isFinite(parsedTimeoutMs)
   ? Math.min(25000, Math.max(1000, parsedTimeoutMs))
-  : 12000;
+  : 15000;
 
 const parsedMinConfidence = Number.parseFloat(
   process.env.GEMINI_REJECT_MIN_CONFIDENCE || '0.65',
@@ -63,6 +63,10 @@ const config = {
   geminiVisionModel:
     (process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim() ||
     'gemini-3.5-flash-lite',
+  geminiVisionFallbackModels: (process.env.GEMINI_VISION_FALLBACK_MODELS || 'gemini-3.5-flash')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean),
   geminiVerificationTimeoutMs,
   geminiRejectMinConfidence,
 };

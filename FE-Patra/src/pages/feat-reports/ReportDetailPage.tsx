@@ -47,7 +47,12 @@ import {
   computePklResponseSummary,
   validateRelocationAllocationSelection,
 } from '@/lib/reportHelpers';
-import type { NearestRelocationSiteDto, ViolationReportDetailDto } from '@/types';
+import type {
+  AiDetectedBoxDto,
+  AiVerificationSummaryDto,
+  NearestRelocationSiteDto,
+  ViolationReportDetailDto,
+} from '@/types';
 import { cn } from '@/lib/utils';
 
 type SubmissionView = 'form' | 'success' | 'error';
@@ -712,8 +717,45 @@ export default function ReportDetailPage() {
                 <img
                   src={report.beforeImageUrl}
                   alt={`Bukti Before ${report.reportCode}`}
-                  className="aspect-video h-full w-full object-cover"
+                  className="aspect-video h-full w-full object-fill"
                 />
+                {(() => {
+                  const latestAi = [...(report.auditLogs ?? [])]
+                    .reverse()
+                    .map(
+                      (l) =>
+                        (l.metadata as { aiVerification?: AiVerificationSummaryDto } | null)
+                          ?.aiVerification,
+                    )
+                    .find((v) => v?.detectedBoxes && v.detectedBoxes.length > 0);
+                  const boxes: AiDetectedBoxDto[] = latestAi?.detectedBoxes ?? [];
+                  return boxes.map((box, idx) => (
+                    <div
+                      key={`gemini-box-${idx}`}
+                      className={cn(
+                        'pointer-events-none absolute rounded-sm border-2',
+                        box.missedByYolo
+                          ? 'border-dashed border-amber-400 bg-amber-400/10'
+                          : 'border-emerald-400 bg-emerald-400/10',
+                      )}
+                      style={{
+                        left: `${box.x1 * 100}%`,
+                        top: `${box.y1 * 100}%`,
+                        width: `${(box.x2 - box.x1) * 100}%`,
+                        height: `${(box.y2 - box.y1) * 100}%`,
+                      }}
+                    >
+                      <span
+                        className={cn(
+                          'absolute -top-4 left-0 whitespace-nowrap rounded px-1 py-0.5 font-mono text-[8px] font-bold text-white shadow',
+                          box.missedByYolo ? 'bg-amber-500' : 'bg-emerald-600',
+                        )}
+                      >
+                        {box.missedByYolo ? 'Gemini +PKL' : 'Gemini ✓'}
+                      </span>
+                    </div>
+                  ));
+                })()}
                 <span className="absolute left-2.5 top-2.5 rounded border border-accent/60 bg-slate-900/75 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                   PKL • {Math.round(report.maxConfidence * 100)}%
                 </span>

@@ -2073,7 +2073,7 @@ test('Report detail exposes all active availableRelocationSites sorted by distan
   }
 });
 
-test('Layer 2 Gemini Vision verifies AUTO_AI candidates, rejects false positives before upload, fail-safes on error, and skips MANUAL/NOOP', async () => {
+test('Layer 2 Gemini Vision verifies AUTO_AI and MANUAL reports, rejects false positives before upload, fail-safes on error, and skips NOOP', async () => {
   let verifyCalls = 0;
   let nextStatus: 'REJECT' | 'VALID' | 'FALLBACK' = 'REJECT';
 
@@ -2230,7 +2230,7 @@ test('Layer 2 Gemini Vision verifies AUTO_AI candidates, rejects false positives
     assert.equal((fbAudit.metadata as any)?.aiVerification?.fallbackReason, 'TIMEOUT');
     assert.match(fbAudit.note ?? '', /Fallback\/Unverified \(TIMEOUT\)/);
 
-    // 6. MANUAL capture melewati Layer 2 Gemini sama sekali
+    // 6. MANUAL capture juga dievaluasi Layer 2 Gemini (tolak jika false positive, simpan jika valid)
     const manualRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${SATPOL_JKT_TOKEN}` },
@@ -2242,9 +2242,27 @@ test('Layer 2 Gemini Vision verifies AUTO_AI candidates, rejects false positives
         isSimulationMode: false,
       }),
     });
-    // Wilayah berbeda -> test Semarang via token Semarang
+    // Wilayah berbeda -> ditolak RBAC sebelum Gemini dipanggil
     assert.equal(manualRes.status, 403);
+    assert.equal(verifyCalls, 4);
 
+    nextStatus = 'REJECT';
+    const manualFpRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${SATPOL_SMG_TOKEN}` },
+      body: makeSnapshotForm({
+        cameraId: 'cam-smg-1',
+        source: 'MANUAL',
+        currentActiveViolators: 1,
+        maxConfidence: 0.99,
+        isSimulationMode: false,
+      }),
+    });
+    assert.equal(manualFpRes.status, 200);
+    assert.equal(((await manualFpRes.json()) as any).data.outcome, 'FALSE_POSITIVE_REJECTED');
+    assert.equal(verifyCalls, 5);
+
+    nextStatus = 'VALID';
     const manualSmgRes = await fetch(`${baseUrl}/api/reports/auto-detect`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${SATPOL_SMG_TOKEN}` },
@@ -2257,7 +2275,9 @@ test('Layer 2 Gemini Vision verifies AUTO_AI candidates, rejects false positives
       }),
     });
     assert.equal(manualSmgRes.status, 201);
-    assert.equal(verifyCalls, 4);
+    const manualSmgJson = (await manualSmgRes.json()) as any;
+    assert.equal(manualSmgJson.data.aiVerification.status, 'VERIFIED_VALID');
+    assert.equal(verifyCalls, 6);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
   }

@@ -53,12 +53,30 @@ function formatAiVerificationAuditSuffix(
   }
   if (verification.status === 'VERIFIED_VALID') {
     const pct = Math.round((verification.confidence ?? 0) * 100);
-    return ` [Layer 2 Gemini: Terverifikasi ${pct}% - ${verification.reason}]`;
+    const missedSuffix =
+      verification.missedByYoloCount && verification.missedByYoloCount > 0
+        ? ` (+${verification.missedByYoloCount} PKL tambahan di sekitar dibantu box Gemini)`
+        : '';
+    return ` [Layer 2 Gemini: Terverifikasi ${pct}%${missedSuffix} - ${verification.reason}]`;
   }
   if (verification.status === 'FALLBACK_UNVERIFIED') {
     return ` [Layer 2 Gemini: Fallback/Unverified (${verification.fallbackReason ?? 'UNKNOWN'}) - perlu verifikasi petugas]`;
   }
   return '';
+}
+
+function resolveEffectiveViolatorsCount(
+  payloadCount: number,
+  verification?: AiVerificationSummaryDto,
+): number {
+  if (!verification || verification.status !== 'VERIFIED_VALID') {
+    return payloadCount;
+  }
+  return Math.max(
+    payloadCount,
+    verification.estimatedPklCount ?? 0,
+    verification.detectedBoxes?.length ?? 0,
+  );
 }
 
 function buildFalsePositiveRejectedResult(
@@ -478,9 +496,27 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           if (!file) {
             throw new AppError(400, 'SNAPSHOT_REQUIRED', 'Foto snapshot bukti wajib disertakan.');
           }
+          const aiVerification = await aiVerifier.verifyPklSnapshot({
+            imageBuffer: file.buffer,
+            mimeType: file.mimetype,
+            cameraName: camera.name,
+            address: camera.regionLabel || camera.name,
+            yoloDetectedCount: payload.currentActiveViolators,
+            yoloMaxConfidence: payload.maxConfidence,
+            isSimulationMode: payload.isSimulationMode,
+          });
+          if (aiVerification.status === 'REJECTED_FALSE_POSITIVE') {
+            return buildFalsePositiveRejectedResult(aiVerification);
+          }
+
           const newImageUrl = await storage.uploadEvidence('before', file);
-          const newCount = Math.max(active.detectedCount, payload.currentActiveViolators);
+          const effectiveViolators = resolveEffectiveViolatorsCount(
+            payload.currentActiveViolators,
+            aiVerification,
+          );
+          const newCount = Math.max(active.detectedCount, effectiveViolators);
           const newConf = Math.max(active.maxConfidence, payload.maxConfidence);
+          const includeAiVerification = aiVerification.status !== 'SKIPPED';
 
           let replanData: {
             recommendedRelocationSiteId?: string | null;
@@ -514,11 +550,12 @@ export function createReportService(deps: ReportServiceDeps = {}) {
               action: 'MANUAL_EVIDENCE_UPDATED',
               fromStatus: 'NEED_ACTION',
               toStatus: 'NEED_ACTION',
-              note: `Bukti manual ditambahkan ke laporan aktif (${newCount} PKL).`,
+              note: `Bukti manual ditambahkan ke laporan aktif (${newCount} PKL).${formatAiVerificationAuditSuffix(aiVerification)}`,
               metadata: {
                 previousBeforeImageUrl: active.beforeImageUrl,
                 previousCount: active.detectedCount,
                 newCount,
+                ...(includeAiVerification ? { aiVerification } : {}),
               },
             },
             replaceAllocations,
@@ -531,6 +568,7 @@ export function createReportService(deps: ReportServiceDeps = {}) {
               merged: true,
               escalated: true,
               suppressedByCooldown: false,
+              ...(includeAiVerification ? { aiVerification } : {}),
               report: toAutoDetectSummary(updated),
             },
           };
@@ -555,10 +593,14 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           }
 
           const newImageUrl = await storage.uploadEvidence('before', file);
+          const effectiveViolators = resolveEffectiveViolatorsCount(
+            payload.currentActiveViolators,
+            aiVerification,
+          );
           const newConf = Math.max(active.maxConfidence, payload.maxConfidence);
           const recomputed = await recomputeWaterfallForReport(
             camera,
-            payload.currentActiveViolators,
+            effectiveViolators,
             active.id,
           );
           const includeAiVerification = aiVerification.status !== 'SKIPPED';
@@ -566,7 +608,7 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           const updated = await repo.updateReportAndAppendAudit(
             active.id,
             {
-              detectedCount: payload.currentActiveViolators,
+              detectedCount: effectiveViolators,
               maxConfidence: newConf,
               beforeImageUrl: newImageUrl,
               recommendedRelocationSiteId: recomputed.plan.recommendedRelocationSiteId,
@@ -580,11 +622,11 @@ export function createReportService(deps: ReportServiceDeps = {}) {
               action: 'INCIDENT_ESCALATED',
               fromStatus: 'NEED_ACTION',
               toStatus: 'NEED_ACTION',
-              note: `Jumlah PKL aktif meningkat dari ${active.detectedCount} menjadi ${payload.currentActiveViolators}.${formatAiVerificationAuditSuffix(aiVerification)}`,
+              note: `Jumlah PKL aktif meningkat dari ${active.detectedCount} menjadi ${effectiveViolators}.${formatAiVerificationAuditSuffix(aiVerification)}`,
               metadata: {
                 previousBeforeImageUrl: active.beforeImageUrl,
                 previousCount: active.detectedCount,
-                newCount: payload.currentActiveViolators,
+                newCount: effectiveViolators,
                 ...(includeAiVerification ? { aiVerification } : {}),
               },
             },
@@ -646,20 +688,17 @@ export function createReportService(deps: ReportServiceDeps = {}) {
         throw new AppError(400, 'SNAPSHOT_REQUIRED', 'Foto snapshot bukti wajib disertakan.');
       }
 
-      let aiVerification: AiVerificationSummaryDto | undefined;
-      if (payload.source === 'AUTO_AI') {
-        aiVerification = await aiVerifier.verifyPklSnapshot({
-          imageBuffer: file.buffer,
-          mimeType: file.mimetype,
-          cameraName: camera.name,
-          address: camera.regionLabel || camera.name,
-          yoloDetectedCount: payload.currentActiveViolators,
-          yoloMaxConfidence: payload.maxConfidence,
-          isSimulationMode: payload.isSimulationMode,
-        });
-        if (aiVerification.status === 'REJECTED_FALSE_POSITIVE') {
-          return buildFalsePositiveRejectedResult(aiVerification);
-        }
+      const aiVerification = await aiVerifier.verifyPklSnapshot({
+        imageBuffer: file.buffer,
+        mimeType: file.mimetype,
+        cameraName: camera.name,
+        address: camera.regionLabel || camera.name,
+        yoloDetectedCount: payload.currentActiveViolators,
+        yoloMaxConfidence: payload.maxConfidence,
+        isSimulationMode: payload.isSimulationMode,
+      });
+      if (aiVerification.status === 'REJECTED_FALSE_POSITIVE') {
+        return buildFalsePositiveRejectedResult(aiVerification);
       }
 
       const [beforeImageUrl, zones, activeSites, fallbackTeamId] = await Promise.all([
@@ -670,11 +709,15 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           ? Promise.resolve<string | null>(null)
           : repo.findPatrolTeamIdByDistrict(camera.regionId, camera.district),
       ]);
+      const effectiveViolators = resolveEffectiveViolatorsCount(
+        payload.currentActiveViolators,
+        aiVerification,
+      );
       const zoneId = findMatchingZoneId(camera.lat, camera.lng, zones);
       const plan = selectRecommendedRelocationPlan(
         camera.lat,
         camera.lng,
-        payload.currentActiveViolators,
+        effectiveViolators,
         activeSites,
       );
       const includeAiVerification = Boolean(
@@ -683,7 +726,7 @@ export function createReportService(deps: ReportServiceDeps = {}) {
       const baseCreatedNote =
         payload.source === 'MANUAL'
           ? `Tangkapan bukti manual oleh petugas pada ${camera.name}.`
-          : `Terdeteksi ${payload.currentActiveViolators} PKL menetap pada ${camera.name}.`;
+          : `Terdeteksi ${effectiveViolators} PKL menetap pada ${camera.name}.`;
 
       const created = await repo.createReportWithAuditLog(
         {
@@ -697,7 +740,7 @@ export function createReportService(deps: ReportServiceDeps = {}) {
           address: camera.regionLabel || camera.name,
           lat: camera.lat,
           lng: camera.lng,
-          detectedCount: payload.currentActiveViolators,
+          detectedCount: effectiveViolators,
           maxConfidence: payload.maxConfidence,
           beforeImageUrl,
           isSimulationMode: payload.isSimulationMode,

@@ -1,5 +1,6 @@
 // Kontrak Integrasi Frontend <-> AI (<CctvPlayerWithAI />)
 // Single Source of Truth: .agent/rules/data_contract.md Section 5
+import type { AiVerificationSummaryDto } from './report';
 
 export type NormalizedPoint = [number, number]; // [x, y] dalam rentang 0..1
 export type NormalizedSinglePolygon = NormalizedPoint[];
@@ -93,6 +94,7 @@ export interface CctvPlayerWithAIProps {
       | 'FALSE_POSITIVE_REJECTED';
     reportId?: string;
     reportCode?: string;
+    aiVerification?: AiVerificationSummaryDto;
   }>;
   /** Opsional: melaporkan telemetri live ke bar status bawah video */
   onTelemetryChange?: (telemetry: CctvLiveTelemetry) => void;

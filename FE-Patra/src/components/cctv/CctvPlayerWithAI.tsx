@@ -43,6 +43,7 @@ import {
   type YoloBackend,
 } from '@/services/yolo/yoloInference';
 import type {
+  AiDetectedBoxDto,
   CctvLiveTelemetry,
   CctvPlayerWithAIProps,
   CctvStreamStatus,
@@ -123,6 +124,8 @@ export default function CctvPlayerWithAI({
   const draggingVertexRef = useRef<{ zoneIdx: number; ptIdx: number } | null>(null);
   const didDragRef = useRef(false);
   const tracksRef = useRef<TrackedObjectOverlay[]>([]);
+  const geminiBoxesRef = useRef<AiDetectedBoxDto[]>([]);
+  const geminiBoxesTimerRef = useRef<number | null>(null);
   const streamStatusRef = useRef<CctvStreamStatus>(streamStatus);
   const aiBackendRef = useRef<YoloBackend | null>(aiBackend);
   const inferenceInFlightRef = useRef(false);
@@ -137,6 +140,11 @@ export default function CctvPlayerWithAI({
     setSelectedZoneIdx(0);
     setRoiError(null);
     tracksRef.current = [];
+    geminiBoxesRef.current = [];
+    if (geminiBoxesTimerRef.current !== null) {
+      window.clearTimeout(geminiBoxesTimerRef.current);
+      geminiBoxesTimerRef.current = null;
+    }
   }, [camera.id, camera.roiPolygon]);
 
   useEffect(() => {
@@ -637,7 +645,56 @@ export default function CctvPlayerWithAI({
         ctx.restore();
       }
     }
+
+    // D. Bounding Box hasil evaluasi & pemindaian sekitar dari Gemini Layer 2 (termasuk PKL yang terlewat YOLO)
+    if (geminiBoxesRef.current.length > 0 && !isEditingRoiRef.current) {
+      for (const box of geminiBoxesRef.current) {
+        const x = box.x1 * w;
+        const y = box.y1 * h;
+        const bw = (box.x2 - box.x1) * w;
+        const bh = (box.y2 - box.y1) * h;
+        const color = box.missedByYolo ? '#F59E0B' : '#10B981';
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        if (box.missedByYolo) ctx.setLineDash([8, 4]);
+        ctx.strokeRect(x, y, bw, bh);
+        ctx.setLineDash([]);
+
+        const label = box.missedByYolo
+          ? `Gemini +PKL • ${box.label}`
+          : `Gemini ✓ • ${box.label}`;
+        ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+        const textW = ctx.measureText(label).width;
+        const badgeH = 22;
+        const badgeY = Math.max(4, y - badgeH);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, badgeY, textW + 14, badgeH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(label, x + 7, badgeY + 15);
+        ctx.restore();
+      }
+    }
   }, []);
+
+  const showGeminiDetectedBoxes = useCallback(
+    (boxes?: AiDetectedBoxDto[]) => {
+      if (geminiBoxesTimerRef.current !== null) {
+        window.clearTimeout(geminiBoxesTimerRef.current);
+        geminiBoxesTimerRef.current = null;
+      }
+      if (!boxes || boxes.length === 0) return;
+      geminiBoxesRef.current = boxes;
+      drawOverlay(tracksRef.current);
+      geminiBoxesTimerRef.current = window.setTimeout(() => {
+        geminiBoxesRef.current = [];
+        geminiBoxesTimerRef.current = null;
+        drawOverlay(tracksRef.current);
+      }, 12_000);
+    },
+    [drawOverlay],
+  );
 
   // Helper ambil snapshot frame live (terkompresi <= 1.5 MB JPEG)
   const captureSnapshotBlob = useCallback(async (): Promise<Blob> => {
@@ -767,7 +824,7 @@ export default function CctvPlayerWithAI({
           autoCaptureInFlightRef.current = true;
           try {
             const snapshotBlob = await captureSnapshotBlob();
-            await onViolationCapturedRef.current({
+            const captureRes = await onViolationCapturedRef.current({
               cameraId: camera.id,
               source: 'AUTO_AI',
               currentActiveViolators: Math.max(1, step.activeViolatorsCount),
@@ -776,6 +833,7 @@ export default function CctvPlayerWithAI({
               snapshotBlob,
               capturedAtIso: new Date().toISOString(),
             });
+            showGeminiDetectedBoxes(captureRes.aiVerification?.detectedBoxes);
             tracker.markReportedAsSuppressed();
           } catch {
             // Biarkan tracker mencoba lagi / petugas tetap dapat manual capture
@@ -821,6 +879,7 @@ export default function CctvPlayerWithAI({
     violationThresholdSec,
     occlusionGraceSec,
     drawOverlay,
+    showGeminiDetectedBoxes,
     captureSnapshotBlob,
   ]);
 
@@ -1004,7 +1063,7 @@ export default function CctvPlayerWithAI({
       const snapshotBlob = await captureSnapshotBlob();
       const maxConf =
         telemetry.tracks.reduce((acc, t) => Math.max(acc, t.confidence), 0) || 0.85;
-      await onViolationCaptured({
+      const captureRes = await onViolationCaptured({
         cameraId: camera.id,
         source: 'MANUAL',
         currentActiveViolators: Math.max(1, telemetry.inRoiCount || telemetry.activeViolatorsCount),
@@ -1013,6 +1072,7 @@ export default function CctvPlayerWithAI({
         snapshotBlob,
         capturedAtIso: new Date().toISOString(),
       });
+      showGeminiDetectedBoxes(captureRes.aiVerification?.detectedBoxes);
     } finally {
       setIsCapturing(false);
     }
