@@ -420,6 +420,34 @@ class TestCctvHarvester(unittest.TestCase):
         for field in ("camera_quality", "has_pkl", "detections", "box_2d"):
             self.assertIn(field, SYSTEM_PROMPT, f"Field JSON wajib hilang dari SYSTEM_PROMPT: {field}")
 
+    def test_screenshot_brutal_decode_and_save(self) -> None:
+        from screenshot_brutal import decode_multiclass_onnx, ensure_brutal_dirs, save_sample
+
+        # Simulasi output raw [1, 11, 3] (4 bbox + 7 kelas): 1 Gerobak (cls 0), 1 becak (cls 6), 1 noise low-conf
+        raw = np.zeros((1, 11, 3), dtype=np.float32)
+        raw[0, 0:4, 0] = [480.0, 272.0, 120.0, 100.0]
+        raw[0, 4 + 0, 0] = 0.82
+        raw[0, 0:4, 1] = [200.0, 200.0, 80.0, 90.0]
+        raw[0, 4 + 6, 1] = 0.65
+        raw[0, 0:4, 2] = [100.0, 100.0, 50.0, 50.0]
+        raw[0, 4 + 0, 2] = 0.12
+
+        dets = decode_multiclass_onnx(raw, orig_w=960, orig_h=544, scale=1.0, pad_left=0, pad_top=0, conf_thresh=0.35)
+        self.assertEqual([d["class_id"] for d in dets], [0, 6])
+        self.assertAlmostEqual(dets[0]["cx"], 0.5, places=4)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = ensure_brutal_dirs(Path(tmp))
+            frame = np.full((544, 960, 3), 120, dtype=np.uint8)
+            save_sample(paths, "test_cam_01", frame, dets)
+            self.assertTrue((paths["images"] / "test_cam_01.jpg").exists())
+            self.assertTrue((paths["previews"] / "test_cam_01.jpg").exists())
+            lbl_lines = (paths["labels"] / "test_cam_01.txt").read_text(encoding="utf-8").strip().splitlines()
+            self.assertEqual(len(lbl_lines), 2)
+            self.assertTrue(lbl_lines[0].startswith("0 0.500000"))
+            self.assertTrue(lbl_lines[1].startswith("6 "))
+            self.assertTrue((Path(tmp) / "data.yaml").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
