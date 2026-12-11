@@ -59,11 +59,11 @@ const DEFAULT_THRESHOLD_SEC = Number(
 /** Ambang deteksi mentah: lebih rendah agar track yang sudah ada tidak putus saat conf turun sesaat */
 const INFERENCE_CONF_THRESH = 0.25;
 /**
- * Ambang untuk MEMBUAT track baru (hysteresis). Model v12b_7cls_v5 (yolo26n 544x960, 7 kelas confuser,
- * test mAP50 0.4389 / mAP50-95 0.2268): sweet spot di conf 0.50 (Precision 78.3%, 3x lebih sedikit FP
- * dibanding v10b pada recall setara).
+ * Ambang untuk MEMBUAT track baru (hysteresis). Model m5_y26_tightbox_full (yolo26n 544x960,
+ * 7 kelas confuser, 0% camera leakage, unseen test mAP50 0.4597 / mAP50-95 0.2302):
+ * conf 0.40 menjaga Precision 70.4% dengan recall lebih baik daripada 0.50 (tetap disaring Gemini Layer 2).
  */
-const TRACKER_BIRTH_CONF = 0.5;
+const TRACKER_BIRTH_CONF = 0.4;
 /** Inferensi hanya pada area ROI trotoar (+margin) agar PKL kecil tampil lebih besar */
 const ROI_CROP_INFERENCE = true;
 
