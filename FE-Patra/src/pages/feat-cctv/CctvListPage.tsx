@@ -16,6 +16,7 @@ import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { cctvApi } from '@/services/api';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import CameraThumbnail from '@/components/cctv/CameraThumbnail';
+import { PaginationEllipsisInput } from '@/components/ui/PaginationEllipsisInput';
 import {
   buildCctvListSearchParams,
   buildCctvListUrl,
@@ -496,12 +497,11 @@ export default function CctvListPage() {
 
                 {buildPaginationItems(pageData.currentPage, pageData.totalPages).map((item, idx) =>
                   item === 'ellipsis' ? (
-                    <span
+                    <PaginationEllipsisInput
                       key={`ellipsis-${idx}`}
-                      className="px-1.5 text-xs font-semibold text-primary/60"
-                    >
-                      ...
-                    </span>
+                      totalPages={pageData.totalPages}
+                      onJump={handlePageChange}
+                    />
                   ) : (
                     <button
                       key={item}

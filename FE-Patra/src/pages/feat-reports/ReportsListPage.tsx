@@ -14,6 +14,7 @@ import { getUserScopeKey } from '@/lib/capacityHelpers';
 import { reportApi } from '@/services/api';
 import { SatpolTopHeader } from '@/components/layout/SatpolLayout';
 import { SatpolRadioOfficerSvg } from '@/components/reports/SatpolIllustrations';
+import { PaginationEllipsisInput } from '@/components/ui/PaginationEllipsisInput';
 import { formatWibDateTime } from '@/lib/formatters';
 import {
   buildPaginationItems,
@@ -458,12 +459,12 @@ export default function ReportsListPage() {
               <div className="inline-flex items-center gap-1 rounded-full bg-[#E9F1FD] px-2 py-1">
                 {paginationItems.map((item, idx) =>
                   item === 'ellipsis' ? (
-                    <span
+                    <PaginationEllipsisInput
                       key={`ellipsis-${idx}`}
-                      className="px-1.5 text-xs font-semibold text-primary/70"
-                    >
-                      ...
-                    </span>
+                      totalPages={totalPages}
+                      onJump={setPage}
+                      compact
+                    />
                   ) : (
                     <button
                       key={item}

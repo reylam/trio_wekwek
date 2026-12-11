@@ -181,6 +181,24 @@ export function buildPaginationItems(
 }
 
 /**
+ * Memvalidasi input nomor halaman tujuan untuk lompat halaman (clamp ke 1..totalPages).
+ */
+export function parseJumpPageInput(raw: string, totalPages: number): number | null {
+  if (!Number.isFinite(totalPages) || totalPages < 1) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return null;
+  }
+  return Math.min(Math.floor(totalPages), parsed);
+}
+
+/**
  * Menyusun rencana alokasi awal berbasis algoritma waterfall (urut jarak terdekat)
  * menggunakan sisa kapasitas efektif setiap Lokasi Binaan.
  */

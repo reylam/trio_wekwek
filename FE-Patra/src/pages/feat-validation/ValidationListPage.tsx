@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { DinasTopHeader } from '@/components/layout/DinasLayout';
+import { PaginationEllipsisInput } from '@/components/ui/PaginationEllipsisInput';
 import { useAuth } from '@/context/AuthContext';
 import { getUserScopeKey } from '@/lib/capacityHelpers';
 import {
@@ -563,12 +564,12 @@ export default function ValidationListPage() {
                     <div className="inline-flex items-center gap-1 rounded-full bg-[#E9F1FD] px-2 py-1">
                       {paginationItems.map((item, idx) =>
                         item === 'ellipsis' ? (
-                          <span
+                          <PaginationEllipsisInput
                             key={`ellipsis-${idx}`}
-                            className="px-1.5 text-xs font-semibold text-primary/70"
-                          >
-                            ...
-                          </span>
+                            totalPages={pagination.totalPages}
+                            onJump={setPage}
+                            compact
+                          />
                         ) : (
                           <button
                             key={item}

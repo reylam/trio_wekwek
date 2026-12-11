@@ -4,6 +4,7 @@ import {
   buildAutoRelocationAllocations,
   buildGoogleMapsRouteUrl,
   buildPaginationItems,
+  parseJumpPageInput,
   computeDurationDisplay,
   computePklResponseSummary,
   computeReportCounts,
@@ -144,6 +145,17 @@ test('buildPaginationItems menghasilkan daftar halaman ringkas untuk berbagai pa
   assert.deepEqual(buildPaginationItems(1, 7), [1, 2, 3, 'ellipsis', 6, 7]);
   assert.deepEqual(buildPaginationItems(4, 7), [1, 'ellipsis', 3, 4, 5, 'ellipsis', 7]);
   assert.deepEqual(buildPaginationItems(7, 7), [1, 2, 'ellipsis', 5, 6, 7]);
+});
+
+test('parseJumpPageInput memvalidasi nomor halaman tujuan dan meng-clamp ke totalPages', () => {
+  assert.equal(parseJumpPageInput('2', 7), 2);
+  assert.equal(parseJumpPageInput(' 6 ', 7), 6);
+  assert.equal(parseJumpPageInput('99', 7), 7);
+  assert.equal(parseJumpPageInput('0', 7), null);
+  assert.equal(parseJumpPageInput('', 7), null);
+  assert.equal(parseJumpPageInput('abc', 7), null);
+  assert.equal(parseJumpPageInput('-3', 7), null);
+  assert.equal(parseJumpPageInput('2', 0), null);
 });
 
 test('buildAutoRelocationAllocations memilih lokasi terdekat yang cukup dan otomatis split bila perlu', () => {
