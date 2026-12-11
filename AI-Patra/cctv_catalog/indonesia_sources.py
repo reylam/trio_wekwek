@@ -748,7 +748,7 @@ def fetch_jakarta_cameras(timeout: int = 12) -> tuple[list[PublicCamera], int]:
                 card_chunks.append(chunk)
 
     card_pattern = re.compile(
-        r'<div class="card">.*?<iframe[^>]+src="(https?://[^"]+)"[^>]*>.*?'
+        r'<div class="card[^"]*">.*?<iframe[^>]+src="(https?://[^"]+)"[^>]*>.*?'
         r'<div class="title">(.*?)</div>.*?'
         r'(?:<span class="badge">(.*?)</span>)?.*?</div>\s*</div>',
         re.S,
@@ -1421,7 +1421,7 @@ def fetch_indramayu_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]
     return cameras, excluded_tol
 
 
-def fetch_bogor_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+def fetch_bogor_cameras(timeout: int = 25) -> tuple[list[PublicCamera], int]:
     """Fetch public Kota Bogor (Jawa Barat) CCTV cameras from bsw.kotabogor.go.id/cctv."""
     resp = requests.get(
         "https://bsw.kotabogor.go.id/cctv",
@@ -1633,6 +1633,274 @@ def fetch_kalimantan_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int
     return cameras, 0
 
 
+def fetch_pematangsiantar_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+    """Fetch public street HLS cameras in Kota Pematangsiantar (Sumut) from cctv.pematangsiantar.go.id (ACAO: *)."""
+    resp = requests.get(
+        "https://cctv.pematangsiantar.go.id",
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT},
+    )
+    resp.raise_for_status()
+    pattern = re.compile(
+        r"title\s*:\s*'([^']+)'[^\}]{0,240}?streamPath\s*:\s*'([^']+)'[^\}]{0,260}?coordinates\s*:\s*\[\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*\]",
+        re.S,
+    )
+    cameras: list[PublicCamera] = []
+    excluded_tol = 0
+    seen_urls: set[str] = set()
+
+    for m in pattern.finditer(resp.text):
+        name = html_lib.unescape(m.group(1)).strip()
+        slug = m.group(2).strip().strip("/")
+        lat, lng = float(m.group(3)), float(m.group(4))
+        stream_url = f"https://stream.rekasadigital.id/{slug}/index.m3u8"
+        if stream_url in seen_urls or is_indoor_non_road_camera(name):
+            continue
+        if is_toll_camera(name, stream_url):
+            excluded_tol += 1
+            continue
+        seen_urls.add(stream_url)
+        cameras.append(
+            PublicCamera(
+                id=sanitize_id(f"pms_{len(cameras)+1:03d}_{name[:28]}"),
+                name=name,
+                city="Kota Pematangsiantar",
+                province="Sumatera Utara",
+                island="Sumatera",
+                region="Kota Pematangsiantar, Sumatera Utara",
+                stream_url=stream_url,
+                stream_type="hls",
+                lat=lat,
+                lng=lng,
+                coords_exact=True,
+                needs_cors_proxy=False,
+                attribution="Diskominfo Kota Pematangsiantar (PELINTAS)",
+                source_portal="https://cctv.pematangsiantar.go.id",
+            )
+        )
+
+    logger.info("Pematangsiantar: loaded %d non-toll cameras (excluded_tol=%d)", len(cameras), excluded_tol)
+    return cameras, excluded_tol
+
+
+def fetch_bukittinggi_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+    """Fetch public street HLS cameras in Kota Bukittinggi (Sumbar) from hls.bukittinggikota.go.id (ACAO: *)."""
+    resp = requests.get(
+        "https://hls.bukittinggikota.go.id/api/get-list-camera",
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT},
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    locs = payload.get("data", payload) if isinstance(payload, dict) else payload
+
+    cameras: list[PublicCamera] = []
+    excluded_tol = 0
+    seen_urls: set[str] = set()
+
+    for loc in locs if isinstance(locs, list) else []:
+        loc_name = str(loc.get("nama_lokasi") or "").strip()
+        try:
+            lat = float(loc.get("latitude"))
+            lng = float(loc.get("longitude"))
+            exact = True
+        except (TypeError, ValueError):
+            lat, lng, exact = -0.3056, 100.3692, False
+
+        cam_list = loc.get("listCamera") or []
+        for idx_c, cam in enumerate(cam_list, start=1):
+            stream_url = str(cam.get("stream_url") or "").strip()
+            if not stream_url.startswith("https://") or ".m3u8" not in stream_url or stream_url in seen_urls:
+                continue
+            cam_tag = str(cam.get("nama_kamera") or "").strip()
+            name = f"{loc_name} {cam_tag}".strip() if cam_tag and len(cam_list) > 1 else (loc_name or f"Bukittinggi #{len(cameras)+1}")
+            if is_indoor_non_road_camera(name):
+                continue
+            if is_toll_camera(name, stream_url):
+                excluded_tol += 1
+                continue
+            seen_urls.add(stream_url)
+            # Slight offset for multi-camera poles so map pins remain distinct
+            offset = (idx_c - 1) * 0.00004
+            cameras.append(
+                PublicCamera(
+                    id=sanitize_id(f"bkt_{len(cameras)+1:03d}_{name[:28]}"),
+                    name=name,
+                    city="Kota Bukittinggi",
+                    province="Sumatera Barat",
+                    island="Sumatera",
+                    region="Kota Bukittinggi, Sumatera Barat",
+                    stream_url=stream_url,
+                    stream_type="hls",
+                    lat=round(lat + offset, 6),
+                    lng=round(lng + offset, 6),
+                    coords_exact=exact,
+                    needs_cors_proxy=False,
+                    attribution="Diskominfo Kota Bukittinggi",
+                    source_portal="https://cctv.bukittinggikota.go.id",
+                )
+            )
+
+    logger.info("Bukittinggi: loaded %d non-toll cameras (excluded_tol=%d)", len(cameras), excluded_tol)
+    return cameras, excluded_tol
+
+
+def fetch_banyumas_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+    """Fetch public street ATCS HLS cameras in Kabupaten Banyumas (Jateng) from atcs.banyumaskab.go.id (ACAO: *)."""
+    resp = requests.get(
+        "https://atcs.banyumaskab.go.id",
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT},
+    )
+    resp.raise_for_status()
+    pattern = re.compile(
+        r'url\s*:\s*"(https://cctv\.dev\.banyumaskab\.go\.id/[^"]+\.m3u8)"[^\}]{0,180}?name\s*:\s*"([^"]+)"[^\}]{0,220}?lat\s*:\s*(-?\d+\.\d+)\s*,\s*lng\s*:\s*(-?\d+\.\d+)',
+        re.S,
+    )
+    cameras: list[PublicCamera] = []
+    excluded_tol = 0
+    seen_urls: set[str] = set()
+
+    for m in pattern.finditer(resp.text):
+        stream_url = m.group(1).strip()
+        name = html_lib.unescape(m.group(2)).strip()
+        lat, lng = float(m.group(3)), float(m.group(4))
+        if stream_url in seen_urls or is_indoor_non_road_camera(name):
+            continue
+        if is_toll_camera(name, stream_url):
+            excluded_tol += 1
+            continue
+        seen_urls.add(stream_url)
+        cameras.append(
+            PublicCamera(
+                id=sanitize_id(f"bms_{len(cameras)+1:03d}_{name[:28]}"),
+                name=name,
+                city="Kabupaten Banyumas",
+                province="Jawa Tengah",
+                island="Jawa",
+                region="Kabupaten Banyumas, Jawa Tengah",
+                stream_url=stream_url,
+                stream_type="hls",
+                lat=lat,
+                lng=lng,
+                coords_exact=True,
+                needs_cors_proxy=False,
+                attribution="Dishub Kabupaten Banyumas (ATCS)",
+                source_portal="https://atcs.banyumaskab.go.id",
+            )
+        )
+
+    logger.info("Banyumas: loaded %d non-toll cameras (excluded_tol=%d)", len(cameras), excluded_tol)
+    return cameras, excluded_tol
+
+
+def fetch_bima_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+    """Fetch public street HLS cameras in Kota Bima (NTB) from cctv.bimakota.go.id (ACAO: *)."""
+    resp = requests.get(
+        "https://cctv.bimakota.go.id",
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT},
+    )
+    resp.raise_for_status()
+    pattern = re.compile(
+        r'data-src="https://stream\.bimakota\.go\.id:?/CCTVKotaBima/play\.html\?name=([a-zA-Z0-9_-]+)"[^>]*>(.*?)</a>',
+        re.S,
+    )
+    cameras: list[PublicCamera] = []
+    excluded_tol = 0
+    seen_urls: set[str] = set()
+
+    for m in pattern.finditer(resp.text):
+        slug = m.group(1).strip()
+        name = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+        name = html_lib.unescape(name) or slug
+        stream_url = f"https://stream.bimakota.go.id/CCTVKotaBima/streams/{slug}.m3u8"
+        if stream_url in seen_urls or is_indoor_non_road_camera(name):
+            continue
+        if is_toll_camera(name, stream_url):
+            excluded_tol += 1
+            continue
+        seen_urls.add(stream_url)
+        # Distribute deterministic city-center coordinates around Kota Bima
+        angle = len(cameras) * 0.6
+        lat = round(-8.4606 + 0.004 * math.cos(angle), 6)
+        lng = round(118.7267 + 0.004 * math.sin(angle), 6)
+        cameras.append(
+            PublicCamera(
+                id=sanitize_id(f"bma_{len(cameras)+1:03d}_{name[:28]}"),
+                name=name,
+                city="Kota Bima",
+                province="Nusa Tenggara Barat",
+                island="Bali & Nusa Tenggara",
+                region="Kota Bima, Nusa Tenggara Barat",
+                stream_url=stream_url,
+                stream_type="hls",
+                lat=lat,
+                lng=lng,
+                coords_exact=False,
+                needs_cors_proxy=False,
+                attribution="Diskominfo Kota Bima",
+                source_portal="https://cctv.bimakota.go.id",
+            )
+        )
+
+    logger.info("Kota Bima: loaded %d non-toll cameras (excluded_tol=%d)", len(cameras), excluded_tol)
+    return cameras, excluded_tol
+
+
+def fetch_bekasi_cameras(timeout: int = 15) -> tuple[list[PublicCamera], int]:
+    """Fetch public street HLS cameras in Kota Bekasi (Jabar) from bekasikota.go.id/api/cctv (eofficev2 ACAO: *)."""
+    resp = requests.get(
+        "https://bekasikota.go.id/api/cctv",
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT},
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    items = payload.get("data") or []
+
+    cameras: list[PublicCamera] = []
+    excluded_tol = 0
+    seen_urls: set[str] = set()
+
+    for it in items if isinstance(items, list) else []:
+        slug = str(it.get("name") or "").strip()
+        if not slug:
+            continue
+        name = html_lib.unescape(str(it.get("title") or slug.replace("_", " "))).strip()
+        stream_url = f"https://eofficev2.bekasikota.go.id/backupcctv/m3/{slug}.m3u8"
+        if stream_url in seen_urls or is_indoor_non_road_camera(name):
+            continue
+        if is_toll_camera(name, stream_url):
+            excluded_tol += 1
+            continue
+        seen_urls.add(stream_url)
+        angle = len(cameras) * 0.55
+        lat = round(-6.2383 + 0.012 * math.cos(angle), 6)
+        lng = round(106.9924 + 0.012 * math.sin(angle), 6)
+        cameras.append(
+            PublicCamera(
+                id=sanitize_id(f"bks_{len(cameras)+1:03d}_{name[:28]}"),
+                name=name,
+                city="Kota Bekasi",
+                province="Jawa Barat",
+                island="Jawa",
+                region="Kota Bekasi, Jawa Barat",
+                stream_url=stream_url,
+                stream_type="hls",
+                lat=lat,
+                lng=lng,
+                coords_exact=False,
+                needs_cors_proxy=False,
+                attribution="Diskominfostandi Kota Bekasi",
+                source_portal="https://bekasikota.go.id/cctv",
+            )
+        )
+
+    logger.info("Kota Bekasi: loaded %d non-toll cameras (excluded_tol=%d)", len(cameras), excluded_tol)
+    return cameras, excluded_tol
+
+
 def fetch_live_env_indonesia_cameras(timeout: int = 25) -> tuple[list[PublicCamera], int]:
     """Fetch curated open Indonesian municipal HLS streams from Live-Environment-Streams GeoJSON."""
     resp = requests.get(LIVE_ENV_GEOJSON_URL, timeout=timeout, headers={"User-Agent": USER_AGENT})
@@ -1744,6 +2012,11 @@ def aggregate_indonesia_cameras(
         ("Kabupaten Garut (Diskominfo Jabar)", fetch_garut_cameras),
         ("Kota Serang (Diskominfo Banten)", fetch_serang_cameras),
         ("Kalimantan (Samarinda, Banjarmasin, Paser, dll)", fetch_kalimantan_cameras),
+        ("Kota Pematangsiantar (PELINTAS Sumut)", fetch_pematangsiantar_cameras),
+        ("Kota Bukittinggi (Diskominfo Sumbar)", fetch_bukittinggi_cameras),
+        ("Kabupaten Banyumas (ATCS Dishub Jateng)", fetch_banyumas_cameras),
+        ("Kota Bekasi (Diskominfostandi Jabar)", fetch_bekasi_cameras),
+        ("Kota Bima (Diskominfo NTB)", fetch_bima_cameras),
         ("Indonesia Multi-Kota (ATCS Publik)", fetch_live_env_indonesia_cameras),
     ]
 
